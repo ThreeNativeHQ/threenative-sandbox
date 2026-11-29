@@ -173,3 +173,36 @@ Evidence: `tools/capture-deck-perf.mjs` reports the split (own = parts + proxy, 
 proves the proxy submits in the shadow pass only; `tools/compare-frames.mjs` diffs the three
 frozen views against stock. Baseline `docs/perf/deck-baseline-20260922.json`; this lane's numbers
 and the PRD are `docs/PRDs/PRD-midway-render-cpu-20260922.md` (AC-4, Phase 2).
+
+## 2026-11-29 — Engine 0.3.28 revamp: three gaps found while adopting the installed look
+
+1. **`WaterSurface3D.reflectionAt` has no coverage channel.** The mirrored pass draws the sky as
+   well as the hulls, sharp and unaware of the water's normals, so a wind sea mirrored the clouds
+   like a pond. The game needs the planar image only where a reflected object is, and its own
+   normal-aware sky elsewhere. With no alpha or hit mask, `src/render/ocean.ts` guesses coverage by
+   comparing the planar sample with the undistorted mirrored sky. A `reflectionCoverageAt()` (or an
+   option to draw the mirrored pass without its background) would make that exact. Same gap in the
+   `realistic-ocean` template, which adds the mirror on top of its sky reflection.
+2. **Engine telemetry is blocked by the page's own COEP.** Every boot logs
+   `net::ERR_BLOCKED_BY_RESPONSE.NotSameOriginAfterDefaultedToSameOriginByCoep` for
+   `https://threenative.com/api/telemetry`, a console error a game's zero-error capture gate must
+   filter (`tools/capture-look.mjs`).
+3. **The core look lifts a dark scene.** `qualityPreset` plus the metered exposure (key 0.36) and
+   local exposure raised the deck frame's 5th-percentile value from 15 to 56 against the ACES
+   frame it replaced, and a fresh judge read it as a regression. Midway keeps the engine look with
+   named overrides (`WorldView.LOOK`): no local exposure, key 0.7 stop lower, a mild grade.
+
+The ocean revamp reused the `realistic-ocean` template asset's `realisticSpectrum.ts` and
+`realisticSeaMaps.ts` unchanged on the **owned** engine (its README asks for `engine: "threejs"`;
+the fragment storage reads ran fine here), shading only: the analytic `WaveField` swell still owns
+every CPU height.
+4. **Fullscreen left a band under the game (engine bug, fixed upstream).** At pixel ratio 1 and
+   resolution scale 1 the renderer's resize echo guard read every real layout as an echo and
+   pinned the canvas to its boot size in px, so the canvas stopped following the window. Fixed in
+   `packages/core/src/renderer.ts` (engine commit `ff2648abb`, with a red-green test in
+   `game-pixel-ratio.spec.ts`). Midway gets it with the next `@threenative/core` release; the game
+   needs no change.
+5. **`VirtualShadowNode` did not pay here.** Swapped in for the ±80 m sun map
+   (`clipExtents: [20, 80, 320, 1280]`, the carrier shadow proxy tracked as a mover), the deck
+   frame went greyer, the crew contact shadows faded, and its own stats read `rendersTotal: 0` at
+   frame 171. Reverted. Unverified whether the owned engine honours `light.shadow.shadowNode`.

@@ -142,12 +142,12 @@ const decks = Object.fromEntries(b.ships.filter((s) => s.kind === "carrier").map
 assert.deepEqual(
   decks,
   {
-    "USS Enterprise": 20.06,
-    "USS Hornet": 20.06,
+    "USS Enterprise": 16.3,
+    "USS Hornet": 16.3,
     // CV-5 draws her sister's `hornet.glb` hull, so she carries their datum. The imported
     // `carrier.yorktown.glb` measured 12.54 and is still a correct import; it is simply not what
     // this ship is drawn from. See src/render/imported-ships.ts for why.
-    "USS Yorktown": 20.06,
+    "USS Yorktown": 16.3,
     Akagi: 20.06,
     Kaga: 15.76,
     Soryu: 12.89,
@@ -155,10 +155,10 @@ assert.deepEqual(
   },
   "carrier deck datums must be each ship's own measurement",
 );
-// Four, not five: CV-5, CV-6, CV-8 and Akagi share the two supplied hulls and therefore share a
-// datum, which is the point — a datum belongs to the model a ship is drawn from. What this guards
-// is that there is no single global deck height, which was the bug it was written for.
-assert.equal(new Set(Object.values(decks)).size, 4, "four distinct deck datums, not one global height");
+// Five: CV-5, CV-6 and CV-8 share `hornet.glb` and so share a datum — a datum belongs to the model
+// a ship is drawn from — and Akagi no longer matches it, because `hornet.glb` is sunk to its class
+// draught and `akagi.glb` is not. What this guards is that there is no single global deck height.
+assert.equal(new Set(Object.values(decks)).size, 5, "five distinct deck datums, not one global height");
 // And every imported datum is that measurement in the world's frame rather than the model's: the
 // deck's own midpoint along the corridor, less the class draught the hull is sunk by in
 // src/render/world.ts. Both tables come from `node tools/measure-decks.mjs`; this is the arithmetic

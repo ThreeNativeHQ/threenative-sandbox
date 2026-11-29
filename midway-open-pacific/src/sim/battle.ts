@@ -431,13 +431,15 @@ interface IDeck {
  * copies of a measurement is how they drift.
  */
 const CARRIER_DECKS: Readonly<Record<string, IDeck>> = Object.freeze({
-  "USS Enterprise": { deckLength: 220, deckWidth: 20, deckHeight: 20.06, deckBeam: 32.4, deckOffset: 0 },
-  "USS Hornet": { deckLength: 220, deckWidth: 20, deckHeight: 20.06, deckBeam: 32.4, deckOffset: 0 },
+  // Surveyed at 20.06 m in the model's frame, less the 3.76 m `hornet.glb` now sinks to put the
+  // Yorktown-class 7.9 m draught under the sea (`HORNET_WATERLINE` in src/render/world.ts).
+  "USS Enterprise": { deckLength: 220, deckWidth: 20, deckHeight: 16.3, deckBeam: 32.4, deckOffset: 0 },
+  "USS Hornet": { deckLength: 220, deckWidth: 20, deckHeight: 16.3, deckBeam: 32.4, deckOffset: 0 },
   // Akagi's original stern deck slopes down ~1.4 m; the datum is its central deck.
   Akagi: { deckLength: 220, deckWidth: 20, deckHeight: 20.06, deckBeam: 31.3, deckOffset: 0 },
   // CV-5 is drawn from the same `hornet.glb` sister hull as CV-6 and CV-8 — see the note in
   // src/render/imported-ships.ts — so she carries their deck, not the imported Tripo Yorktown's.
-  "USS Yorktown": { deckLength: 220, deckWidth: 20, deckHeight: 20.06, deckBeam: 32.4, deckOffset: 0 },
+  "USS Yorktown": { deckLength: 220, deckWidth: 20, deckHeight: 16.3, deckBeam: 32.4, deckOffset: 0 },
   // Measured: deck 22.91..23.61, midpoint 23.26, less 7.5 m draught. Kaga's Tripo island is a
   // 20 m wide, 48 m long, 23 m tall block whose inboard face touches the centreline — above
   // deck+6 m it spans X -20.44..-0.43, Y -39.9..+7.8 — so the clear deck is not centred: amidships

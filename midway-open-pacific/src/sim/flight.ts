@@ -34,7 +34,8 @@ export function axesOf(p: { attitude?: IFlightState["attitude"]; heading: number
 /** Sea-level wind the whole battle shares. */
 export const SEA_WIND = Object.freeze({ x: 1.2, y: 0, z: 11 });
 
-export const DECK_HEIGHT = 20.06;
+/** The Yorktown-class flight deck above the sea, the deck the player launches from. */
+export const DECK_HEIGHT = 16.3;
 
 const AIRFRAMES: Record<string, IAircraftAirframe> = Object.freeze({
   sbd: {

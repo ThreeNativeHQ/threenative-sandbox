@@ -1,6 +1,6 @@
 /** The battle's Three.js world, built into the scene the framework owns. */
 import * as T from "three";
-import { addInSlices, mergeParts } from "@threenative/core";
+import { addInSlices, exposureSettings, mergeParts, qualityPreset, WorldEnvironment, type IWorldEnvironmentOptions, type OutputRenderer } from "@threenative/core";
 import { shipClass } from "../sim/catalog.js";
 import { ROLE_AIRFRAMES } from "../sim/battle.js";
 import { REAR_RELOAD_SECONDS } from "../sim/armament.js";
@@ -196,20 +196,23 @@ function spinParked(m: T.Group, dt: number): void {
  *
  * `classId` is present exactly where the hull is an imported one, and it is what sinks the model by
  * that class's draught: the importer bakes the keel on y = 0, so a hull left where it loads floats
- * with its whole anti-fouling band above the sea. The three supplied models have no class and are
- * not sunk, because they already bake the waterline at y = 0 — `tools/inspect-glb.mjs` measures
- * `hornet.glb` at min.y -4.14 and `akagi.glb` at -7.55, which is their draught, below it.
+ * with its whole anti-fouling band above the sea. `akagi.glb` bakes its waterline at y = 0 (keel at
+ * -7.55) and is not sunk. `hornet.glb` does **not**: its keel is at -4.14 but a Yorktown-class hull
+ * draws 7.9 m, so left at y = 0 it rode 3.76 m high with the red bottom paint in daylight. Measured
+ * on the drawn hull: the model is 250 m long at the deck (the class is 251.4 m overall) and reaches
+ * the class's 234.7 m waterline length only at y = +3.5..+5, and its bottom paint ends there too.
+ * `waterline` is that offset, so the hull sinks to its class draught like every other one.
  */
-const CARRIER_MODEL: Readonly<Record<string, { id: CarrierModelId; classId?: string; lod?: string }>> = {
+const HORNET_WATERLINE = 7.9 - 4.14;
+const CARRIER_MODEL: Readonly<Record<string, { id: CarrierModelId; classId?: string; lod?: string; waterline?: number }>> = {
   // `lod` names the shared model a stand-in is keyed by. The three Yorktown class carriers all draw
   // `hornet.glb`, so they build one merged hull between them instead of one 347k-triangle copy each.
-  "USS Enterprise": { id: "enterprise", lod: "hornet" },
-  "USS Hornet": { id: "hornet", lod: "hornet" },
+  "USS Enterprise": { id: "enterprise", lod: "hornet", waterline: HORNET_WATERLINE },
+  "USS Hornet": { id: "hornet", lod: "hornet", waterline: HORNET_WATERLINE },
   Akagi: { id: "akagi" },
   // No `classId`, deliberately: CV-5 is drawn from the supplied `hornet.glb` like her two sisters,
-  // and that model bakes its waterline at y = 0 rather than its keel, so sinking it by a class
-  // draught would put her 7.9 m under.
-  "USS Yorktown": { id: "yorktown", lod: "hornet" },
+  // and that model's keel is not at y = 0, so a full class draught would put her 4.14 m too deep.
+  "USS Yorktown": { id: "yorktown", lod: "hornet", waterline: HORNET_WATERLINE },
   Kaga: { id: "kaga", classId: "kaga" },
   Soryu: { id: "soryu", classId: "soryu" },
   Hiryu: { id: "hiryu", classId: "hiryu" },
@@ -556,8 +559,6 @@ export class WorldView {
     this.renderer = host.renderer.raw as T.WebGLRenderer;
     setStandInRenderer(this.renderer);
     this.renderer.outputColorSpace = T.SRGBColorSpace;
-    this.renderer.toneMapping = T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.surfaceFog = new T.FogExp2(new T.Color(0x8fa9b4).convertLinearToSRGB(), 0.000028);
@@ -591,6 +592,33 @@ export class WorldView {
     this.particles = new CombatParticles(this.scene);
     this.freezeNode(this.particles.smokeBatch.mesh);
     this.freezeNode(this.particles.glowBatch.mesh);
+    this.applyLook();
+  }
+
+  private postChain: { dispose?: () => void } | undefined;
+
+  /**
+   * Named overrides of the engine's Unreal look, judged against the pre-revamp ACES frames. The
+   * core look lifted every dark hull (deck p5 15 -> 56): local exposure brightens exactly the dark
+   * regions this game is made of, and the meter's 0.36 key opens a pale dawn sky ~0.7 stop past the
+   * fixed exposure it replaced. SSR is off because the sea's planar mirror already carries the hulls.
+   */
+  private static readonly LOOK: IWorldEnvironmentOptions = {
+    ssrEnabled: false,
+    localExposureEnabled: false,
+    exposurePolicy: { ...exposureSettings, key: exposureSettings.key * 2 ** -0.7 },
+    colorGrade: { global: { contrast: [1, 1, 1, 1.12], saturation: [1, 1, 1, 1.15] } },
+  };
+
+  /**
+   * The engine's post chain at this game's quality: filmic tone curve, metered exposure, ambient
+   * occlusion, screen-space GI and bloom, each stage reported in `TN_RENDER_CHAIN`. Rebuilt when
+   * the player changes quality, so a stage the tier drops stops costing anything.
+   */
+  private applyLook(): void {
+    this.postChain?.dispose?.();
+    const tier = this.quality === "balanced" ? "medium" : this.quality;
+    this.postChain = new WorldEnvironment({ ...qualityPreset(tier), ...WorldView.LOOK }).apply(this.host.renderer as unknown as OutputRenderer, this.scene, this.camera);
   }
 
   makeSky(): void {
@@ -605,7 +633,7 @@ export class WorldView {
   }
 
   makeOcean(): void {
-    this.ocean = createOcean({ rippleHeight: this.ripples.heightNode, rippleNormal: this.ripples.normalNode, rippleFoam: this.ripples.foamNode, rippleFlow: this.ripples.flowNode });
+    this.ocean = createOcean({ add: this.host.add, rippleHeight: this.ripples.heightNode, rippleNormal: this.ripples.normalNode, rippleFoam: this.ripples.foamNode, rippleFlow: this.ripples.flowNode });
     this.sea = this.ocean.mesh;
     this.scene.add(this.sea);
   }
@@ -711,7 +739,7 @@ export class WorldView {
         // air. `CARRIER_DECKS` in src/sim/battle.ts now carries each imported deck datum in the
         // world's frame — the surveyed elevation less this same draught — so the two move together
         // and `sink` is the only place the two frames meet.
-        const sink = draughtOf(model?.classId);
+        const sink = draughtOf(model?.classId) + (model?.waterline ?? 0);
         detailed.position.y = -sink;
         mesh = new T.Group();
         mesh.add(detailed);
@@ -1327,6 +1355,7 @@ export class WorldView {
     this.quality = q;
     this.renderer.setPixelRatio(q === "low" ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, q === "high" ? 2 : 1.5));
     this.renderer.shadowMap.enabled = q !== "low";
+    this.applyLook();
   }
 
   reset(b: any): void {

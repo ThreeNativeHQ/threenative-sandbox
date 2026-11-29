@@ -128,7 +128,10 @@ for (const loadout of ["bomb", "torpedo"]) for (const manoeuvre of [false, true]
   }
   assert.notEqual(departedAt, null);
   assert.equal(launch.status, 'playing');
-  assert.ok(minAltitude > 20, 'shorter deck run must clear the bow safely');
+  // Against the launching deck's own datum, not a fixed 20 m: the same 0.06 m margin the 20.06 m
+  // Yorktown-class deck had before her hull was sunk to its 7.9 m draught.
+  const launchDeck = launch.ships.find((s) => s.id === launch.player.home);
+  assert.ok(minAltitude > launchDeck.deckHeight - .06, 'shorter deck run must clear the bow safely');
   assert.ok(Math.abs(launch.player.roll) < .01 && Math.abs(launch.player.rollRate) < .01, 'released controls must not retain bank or roll rate');
   assert.ok(maxRoll < (manoeuvre ? .2 : .01), 'climb-out must avoid unexpected wing rocking');
   console.log(JSON.stringify({ loadout, manoeuvre, departedAt, maxRoll, maxRollRate, minAltitude, finalAltitude: launch.player.y }));

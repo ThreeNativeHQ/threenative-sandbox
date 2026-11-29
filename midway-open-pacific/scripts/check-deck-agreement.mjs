@@ -87,13 +87,13 @@ const GEOMETRY = ["hullLength", "hullBeam", "draught", "deckHeight", "deckLength
  * the file so a table edit has to move this check with it rather than drift silently.
  */
 const RECORDED_DECKS = {
-  "USS Enterprise": { deckLength: 220, deckWidth: 20, deckHeight: 20.06, deckBeam: 32.4 },
-  "USS Hornet": { deckLength: 220, deckWidth: 20, deckHeight: 20.06, deckBeam: 32.4 },
+  "USS Enterprise": { deckLength: 220, deckWidth: 20, deckHeight: 16.3, deckBeam: 32.4 },
+  "USS Hornet": { deckLength: 220, deckWidth: 20, deckHeight: 16.3, deckBeam: 32.4 },
   Akagi: { deckLength: 220, deckWidth: 20, deckHeight: 20.06, deckBeam: 31.3 },
   // CV-5 is drawn from the supplied `hornet.glb` sister hull (src/render/imported-ships.ts), so she
   // carries CV-6 and CV-8's deck. The retired `carrier.yorktown.glb` measured 240 x 32 / 12.54 and
   // remains a correct import; it is simply no longer the model this ship is drawn from.
-  "USS Yorktown": { deckLength: 220, deckWidth: 20, deckHeight: 20.06, deckBeam: 32.4 },
+  "USS Yorktown": { deckLength: 220, deckWidth: 20, deckHeight: 16.3, deckBeam: 32.4 },
   Kaga: { deckLength: 230, deckWidth: 18, deckHeight: 15.76, deckBeam: 52 },
   Soryu: { deckLength: 220, deckWidth: 14, deckHeight: 12.89, deckBeam: 34 },
   Hiryu: { deckLength: 220, deckWidth: 14, deckHeight: 12.92, deckBeam: 40 },
@@ -246,7 +246,7 @@ claim("AC-6 a diversion recovers on the second deck's own datum and corridor", (
   // old "below the taller launch deck" contrast cannot exist. The diversion still reads the diverted
   // ship's own corrected record: its 20.06 m datum, not the retired model's 12.54 m.
   assert.equal(deck.deckHeight, launchedFrom.deckHeight, "CV-5 now carries her sisters' datum");
-  assert.equal(deck.deckHeight, 20.06, "the corrected Yorktown-class datum, not the retired model's 12.54 m");
+  assert.equal(deck.deckHeight, 16.3, "the Yorktown-class datum at her 7.9 m draught, not the retired model's 12.54 m");
   const local = {
     right: (b.player.x - deck.x) * Math.cos(deck.heading) + (b.player.z - deck.z) * Math.sin(deck.heading),
     forward: (b.player.x - deck.x) * Math.sin(deck.heading) - (b.player.z - deck.z) * Math.cos(deck.heading),

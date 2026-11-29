@@ -115,10 +115,10 @@ try {
           const from = new T.Vector3(x, 70, probeZ).applyMatrix4(mesh.matrixWorld);
           const hit = new T.Raycaster(from, down).intersectObject(detailed, true)[0];
           if (!hit) continue;
-          // The flight deck sits at 20.06 in the ship's frame; above is the island, below is
+          // The flight deck sits at 16.3 in the ship's frame; above is the island, below is
           // the hangar deck and the sponsons.
           const local = mesh.worldToLocal(hit.point.clone());
-          if (local.y > 19 && local.y < 21.5) {
+          if (local.y > 15.24 && local.y < 17.74) {
             edge = +x.toFixed(2);
             break;
           }
