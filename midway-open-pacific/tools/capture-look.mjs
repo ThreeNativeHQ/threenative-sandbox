@@ -38,6 +38,8 @@ try {
     }
     if (!window.midway) throw new Error("Loaded game has no scene");
   });
+  // An A/B arm: merge MIDWAY_LOOK (JSON) into the world's look and rebuild the post chain.
+  if (process.env.MIDWAY_LOOK) await page.evaluate((o) => { const W = window.midway.world; W.constructor.LOOK = { ...W.constructor.LOOK, ...o }; W.applyLook(); }, JSON.parse(process.env.MIDWAY_LOOK));
   const adapter = await page.evaluate(async () => {
     const a = await navigator.gpu.requestAdapter();
     return { vendor: a.info.vendor, architecture: a.info.architecture, description: a.info.description };

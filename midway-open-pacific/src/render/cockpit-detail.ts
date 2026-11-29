@@ -56,8 +56,6 @@ function cockpitTextures(): [string, string, boolean][] {
   ];
 }
 
-/** The cockpit's logical paths, for a `prefetch` ahead of `ensureCockpitMaterials`. */
-export const cockpitTexturePaths = (): string[] => cockpitTextures().map(([, file]) => `cockpit/${file}`);
 
 export async function loadCockpitMaterials(
   ctx: Pick<ICtx, "assets">,

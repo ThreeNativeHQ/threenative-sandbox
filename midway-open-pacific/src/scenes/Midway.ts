@@ -8,7 +8,7 @@ import { LOADOUTS } from "../sim/armament.js";
 import { ASSIGNMENTS, type Assignment } from "../sim/sortie.js";
 import { clamp, distance2 } from "../sim/math.js";
 import { loadAkagi, loadImportedShips } from "../render/imported-ships.js";
-import { cockpitTexturePaths, ensureCockpitMaterials } from "../render/cockpit-detail.js";
+import { ensureCockpitMaterials } from "../render/cockpit-detail.js";
 import { loadEnvironment } from "../render/environment.js";
 import { loadImportedAircraft } from "../render/imported-aircraft.js";
 import { ATOLL_URLS, hullUrls, LATE_HULLS, loadImportedFleet, loadImportedHulls, loadMidwayAtoll, SPAWN_HULLS } from "../render/imported-fleet.js";
@@ -234,6 +234,9 @@ export class Midway extends Scene<GameState, undefined> {
       timed("deck-crew", loadDeckCrew(ctx)),
       timed("environment", loadEnvironment(ctx)),
       timed("audio", Soundscape.load(ctx.assets)),
+      // The cockpit is one key away from the first frame, so it loads before the reveal: streamed
+      // after it, the first C press showed an empty canopy shell for seconds.
+      timed("cockpit", ensureCockpitMaterials(ctx, (ctx.renderer.raw as { getMaxAnisotropy?: () => number }).getMaxAnisotropy?.() ?? 8)),
     ]);
     this.audioBuffers = buffers;
     this.stopReporting = stopReporting;
@@ -248,18 +251,13 @@ export class Midway extends Scene<GameState, undefined> {
    * a load after the reveal that was not prefetched reports `TN_ASSET_LATE`, the pop-in line.
    */
   private async streamFleet(ctx: ICtx<GameState, undefined>): Promise<void> {
-    // Prefetch order is arrival order: the cockpit first (the player can switch to it at once),
-    // then the escorts, then sound, then the far fleet and the atoll.
+    // Prefetch order is arrival order: the escorts, then sound, then the far fleet and the atoll.
     void ctx.assets.prefetch([
-      ...cockpitTexturePaths(),
       ...hullUrls(LATE_HULLS),
       ...Soundscape.latePaths,
       "akagi.glb",
       ...ATOLL_URLS,
     ]);
-    const anisotropy = (ctx.renderer.raw as { getMaxAnisotropy?: () => number }).getMaxAnisotropy?.() ?? 8;
-    await ensureCockpitMaterials(ctx, anisotropy);
-    await this.world.attachCockpits();
     await Promise.all([
       Soundscape.loadLate(ctx.assets, this.audioBuffers),
       loadImportedHulls(ctx, LATE_HULLS),
@@ -330,6 +328,8 @@ export class Midway extends Scene<GameState, undefined> {
     const startup = ctx.startup as { hold?: (label: string, work: Promise<unknown>, budgetMs?: number) => void };
     const held = typeof startup.hold === "function";
     if (held) startup.hold!("midway-warm-passes", Promise.resolve().then(() => this.world.warmUpViews()), 45000);
+    const cockpits = this.world.attachCockpits();
+    if (held) startup.hold!("midway-cockpit", cockpits, 45000);
     console.log(`TN_LOAD_STEP:{"label":"enter","ms":${performance.now().toFixed(1)}}`);
     void ctx.startup.whenReady().then(() => {
       void this.streamFleet(ctx);

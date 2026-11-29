@@ -469,6 +469,9 @@ export interface IWorldHost {
   add: (object: T.Object3D) => unknown;
 }
 
+/** Deck-run speed (m/s) at which the abeam deck view hands over to the chase: the run is ~35 m on, clear of the park. */
+const DECK_CHASE_SPEED = 15;
+
 export class WorldView {
   battle: any;
   host: IWorldHost;
@@ -1792,10 +1795,12 @@ export class WorldView {
       // aircraft is *parked* on deck the view is taken abeam (port, clear of the island) and
       // above. The moment the deck run starts the aft park is behind the camera, so the takeoff
       // roll uses the regular chase, exactly as it does once airborne; only a stopped deck,
-      // an arrestment and a service stay abeam.
+      // an arrestment and a service stay abeam. "Starts" is DECK_CHASE_SPEED, not walking pace:
+      // at 2 m/s the chase point was still in the park and the camera flew through a parked
+      // aircraft's engine on every launch.
       const onDeck =
         !briefing &&
-        (p.mode === "arrest" || p.mode === "service" || (p.mode === "deck" && (p.deckSpeed ?? 0) < 2));
+        (p.mode === "arrest" || p.mode === "service" || (p.mode === "deck" && (p.deckSpeed ?? 0) < DECK_CHASE_SPEED));
       const wide = this.cameraMode === 2;
       // Mode 3 is the "look down on your aircraft" view: high above and astern, pitched down onto
       // the machine and the sea it is attacking, so a bomb hit or a ship going up stays in shot.
