@@ -1,0 +1,6 @@
+# Regenerable: the editor cache, the release export and the shared meshes (tools/run.py export rebuilds them).
+.godot/
+build/
+meshes/
+rows/*.csv
+*.import

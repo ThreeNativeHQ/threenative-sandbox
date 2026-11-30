@@ -1,15 +1,13 @@
 // Writes meshes/stress-meshes.gltf: the stress lab's three.js primitives with the exact parameters of
-// `stress-lab/src/render/stress.ts`, so Unreal draws the same triangles. Run: node tools/export_meshes.mjs
+// `stress-lab/src/render/stress.ts`, so Unreal and Godot draw the same triangles.
+// Run: node tools/export_meshes.mjs [out.gltf]   (default meshes/stress-meshes.gltf; the Godot arm passes its own path)
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  BoxGeometry,
-  ConeGeometry,
-  CylinderGeometry,
-  DodecahedronGeometry,
-  PlaneGeometry,
-} from "../../stress-lab/node_modules/three/build/three.module.js";
+// TN_THREE names another three.js build (same version as stress-lab/package.json) when the lab has no node_modules.
+const { BoxGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, PlaneGeometry } = await import(
+  process.env.TN_THREE ?? "../../stress-lab/node_modules/three/build/three.module.js"
+);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MESHES = {
@@ -91,7 +89,7 @@ const gltf = {
   bufferViews,
   accessors,
 };
-const out = join(here, "..", "meshes", "stress-meshes.gltf");
+const out = process.argv[2] ?? join(here, "..", "meshes", "stress-meshes.gltf");
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(gltf));
 console.log(`wrote ${out}`, JSON.stringify(triangles));

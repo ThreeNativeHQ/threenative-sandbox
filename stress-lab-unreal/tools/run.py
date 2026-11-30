@@ -143,7 +143,7 @@ def read_csv(path):
         try:
             frames.append({name: float(row[i]) for i, name in enumerate(header) if i < len(row) and row[i] != ""
                            and name in ("FrameTime", "GameThreadTime", "RenderThreadTime", "RHIThreadTime",
-                                        "GPUTime")})
+                                        "GPUTime", "CpuTime")})
         except ValueError:
             break  # the metadata rows at the end
     for name in ("FrameTime", "GameThreadTime", "RenderThreadTime", "GPUTime"):
@@ -165,6 +165,10 @@ def median(values):
 def metrics_of(frames):
     """The stress report's definitions: per 120-frame window p50/p95, then the median of the windows."""
     def cpu(f):
+        # Unreal's threads overlap, so the CPU frame is the slowest one. An engine that runs them in series on one
+        # thread (Godot) writes the sum as CpuTime.
+        if "CpuTime" in f:
+            return f["CpuTime"]
         return max(f["GameThreadTime"], f["RenderThreadTime"], f.get("RHIThreadTime", 0.0))
     windows = [frames[i:i + WINDOW_FRAMES] for i in range(0, len(frames) - WINDOW_FRAMES + 1, WINDOW_FRAMES)]
     if not windows:
@@ -259,7 +263,7 @@ def measure(setup, run):
         f"gpu p95 {m['gpuP95Ms']} void {result['void']}")
 
 
-def mean(paths, out):
+def mean(paths, out, engine="Unreal 5.8.3", lab="stress-lab-unreal"):
     runs = [json.load(open(p)) for p in paths]
     valid = [r for r in runs if r["void"] is None]
     if not valid:
@@ -274,11 +278,11 @@ def mean(paths, out):
     foreign = [x for r in valid for x in r["load"]]
     names = [os.path.basename(p) for p, r in zip(paths, runs) if r["void"] is None]
     voided = [f"{os.path.basename(p)} ({r['void']})" for p, r in zip(paths, runs) if r["void"] is not None]
-    notes = (f"Unreal 5.8.3 {first['setup']}, {first['pass']} pass, 1280x720 windowed on :0, 60 s settle + 15 s CSV "
+    notes = (f"{engine} {first['setup']}, {first['pass']} pass, 1280x720 windowed on :0, 60 s settle + 15 s CSV "
              f"profile, mean of {len(valid)} valid run(s) {names}; foreign load avg {sum(foreign) / len(foreign):.2f} "
              f"peak {max(foreign):.2f} (loadavg1 peak {max(r['loadavg1Peak'] for r in valid):.2f}); void (foreign "
              f"avg>12 or peak>18): {voided or 'none'}; gate: no stress-loop fair, load<12 for 60 s, VRAM free>=3 GB + "
-             f"util<10% x5 s, measure.lock held. runs: sandbox/stress-lab-unreal/rows/")
+             f"util<10% x5 s, measure.lock held. runs: sandbox/{lab}/rows/")
     with open(out, "w") as f:
         json.dump({**first, "report": report, "load": foreign, "notes": notes}, f, indent=1)
     log(f"wrote {out}\n{notes}")
