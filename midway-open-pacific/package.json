@@ -19,7 +19,7 @@
     "verify": "pnpm typecheck && pnpm verify:audio && pnpm verify:hud"
   },
   "dependencies": {
-    "@threenative/core": "0.3.28",
+    "@threenative/core": "file:vendor/threenative-core-0.3.28-ripple-settle.tgz",
     "@threenative/physics": "0.3.28",
     "@threenative/ui": "0.3.28",
     "react": "19.2.0",

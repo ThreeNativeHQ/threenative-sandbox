@@ -1,6 +1,7 @@
 /**
  * You fly, this records. Opens Midway on the real display and records ONLY the game tab at 60 fps.
- * It skips the briefing and drops you airborne. F8 puts you in a dive on the Japanese carrier.
+ * It skips the briefing and drops you airborne. F8 puts you in a dive on the Japanese carrier,
+ * F7 puts you 250 m behind a Zero.
  *   F9  start a take; F9 again saves it to $MIDWAY_REEL as take-01.mp4, take-02.mp4, ...
  *   Close the window to finish.
  *
@@ -17,10 +18,11 @@ await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch({
   headless: false,
   args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--disable-gpu-sandbox", "--ignore-gpu-blocklist",
-    "--ozone-platform=x11", "--auto-select-tab-capture-source-by-title=midway-open-pacific"],
+    "--ozone-platform=x11", "--window-position=0,0", "--auto-select-tab-capture-source-by-title=midway-open-pacific"],
 });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, acceptDownloads: true });
-let n = 0;
+import { readdirSync } from "node:fs";
+let n = readdirSync(OUT).filter((f) => /^take-\d+/.test(f)).length; // never overwrite an earlier take
 page.on("download", async (d) => {
   const path = `${OUT}/take-${String(++n).padStart(2, "0")}.${d.suggestedFilename().split(".").pop()}`;
   await d.saveAs(path);
@@ -47,6 +49,17 @@ await page.evaluate(async () => {
     p.brakes = true;
     p.bombs = Math.max(p.bombs ?? 0, 1);
   }, true);
+  // F7: a Zero 250 m ahead at the player's height and heading, flying away.
+  addEventListener("keydown", (e) => {
+    if (e.code !== "F7" || e.repeat) return;
+    e.preventDefault();
+    const b = window.midway.battle, p = b.player, h = p.heading, sp = Math.max(85, p.speed);
+    Object.assign(p, { mode: "flight", y: Math.max(500, p.y), pitch: 0, roll: 0, vx: Math.sin(h) * sp, vy: 0, vz: -Math.cos(h) * sp, speed: sp });
+    p.flight?.setAttitude?.(h, 0, 0);
+    b.aircraft.push({ id: `rec-zero-${Math.round(b.time * 10)}`, team: "jp", kind: "fighter", airframe: "zero", home: "nowhere",
+      x: p.x + Math.sin(h) * 250, y: p.y + 10, z: p.z - Math.cos(h) * 250, heading: h, pitch: 0, roll: 0, speed: sp - 8,
+      hp: 60, maxHp: 60, ammo: 100, fuel: 100, mode: "flight", age: 0, think: 0, target: null, gunTimer: 0, attackCooldown: 0, wing: false, phase: 0, vx: 0, vy: 0, vz: 0 });
+  }, true);
 });
 await page.evaluate(() => {
   let rec = null;
@@ -71,7 +84,7 @@ await page.evaluate(() => {
   window.__toggle = () => { if (rec?.state === "recording") { rec.stop(); rec = null; } else start(); };
   addEventListener("keydown", (e) => { if (e.code === "F9" && !e.repeat) { e.preventDefault(); window.__toggle(); } }, true);
 });
-console.log(`F8 = dive on the Japanese carrier. F9 starts and stops a take; takes go to ${OUT}. Close the window to finish.`);
+console.log(`F7 = behind a Zero. F8 = dive on the Japanese carrier. F9 starts and stops a take; takes go to ${OUT}. Close the window to finish.`);
 if (TEST) {
   await page.waitForTimeout(3000);
   await page.keyboard.press("F8");

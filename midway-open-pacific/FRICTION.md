@@ -1,5 +1,14 @@
 # Engine friction
 
+## 2026-11-29 — A RippleField never went back to sleep after its first splash
+
+`RippleField` skipped all work only while `#empty`, and only `reset()` or a whole-patch jump set it
+again. A wave that scrolled out of the moving patch left exact zeros, but the field kept solving
+every cell and bumping `version`, so the game re-uploaded the ripple texture forever: 139 versions
+per second, 114 s after the last splash, with energy 0. Engine fix: the field clears itself once
+every cell is under `settle` (1e-4 m default, `settle: false` overrides), red-green tested,
+ThreeNativeHQ/threenative-engine PR #817. Midway pins the packed fix in `vendor/` until it ships.
+
 ## 2026-09-14 — Preparation before presentation must preserve batching
 
 The installed `Scene.render` callback runs after the ordinary draw, so it cannot prepare the current frame. Capability discovery found no matching before-presentation lifecycle hook.
