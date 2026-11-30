@@ -50,7 +50,10 @@ def build():
     subprocess.check_call(["node", os.path.join(LAB, "tools/dequantize.mjs"),
                            os.path.join(SANDBOX, "stress-lab/assets/mannequin.glb"), os.path.join(ASSETS, "mannequin.glb")],
                           env={**os.environ, "NODE_PATH": os.path.join(ENGINE, "node_modules")})
-    os.makedirs(os.path.dirname(BINARY), exist_ok=True)
+    # Godot imports every file under the project at export: a frame CSV would become a translation table.
+    for folder in ("rows", "meshes", "build", "judge"):
+        os.makedirs(os.path.join(LAB, folder), exist_ok=True)
+        open(os.path.join(LAB, folder, ".gdignore"), "a").close()
     # Release template: a debug export costs several times the frame time (PRD-066).
     out = subprocess.run([GODOT, "--headless", "--path", LAB, "--export-release", "Linux", BINARY],
                          capture_output=True, text=True)
