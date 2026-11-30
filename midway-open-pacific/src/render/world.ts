@@ -1190,6 +1190,19 @@ export class WorldView {
       this.warmAircraftAnimator(m);
       built.push(m);
     }
+    // The splash pool (8 water curtains, cavities and fronts) stays hidden until a bomb or a burst
+    // hits the water, so each slot built its program on its first splash: 7 late builds measured
+    // in one dive. Each curtain has its own `age` uniform, so each is its own program.
+    const { sheets, cavities, fronts } = this.ripples.effects;
+    for (const mesh of [...sheets.map((s) => s.mesh), ...cavities, ...fronts]) {
+      const { visible, frustumCulled } = mesh;
+      mesh.visible = true;
+      mesh.frustumCulled = false;
+      restore.push(() => {
+        mesh.visible = visible;
+        mesh.frustumCulled = frustumCulled;
+      });
+    }
     const camera = new T.PerspectiveCamera(this.camera.fov, this.camera.aspect, this.camera.near, this.camera.far);
     camera.layers.mask = this.camera.layers.mask;
     camera.position.set(origin.x, origin.y + 320, origin.z + 520);
