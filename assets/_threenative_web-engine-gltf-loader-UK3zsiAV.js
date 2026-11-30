@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/GLTFLoader-CwGPOaOx.js","assets/_threenative_web-engine-D2ubo2UY.js","assets/rolldown-runtime-DK3Fl9T5.js","assets/SkeletonUtils-CEv31kEM.js","assets/web-engine-gltf-loader-D4PI9Z1r.js"])))=>i.map(i=>d[i]);
+import{Hw as e}from"./_threenative_web-engine-D2ubo2UY.js";var{GLTFLoader:t}=globalThis.__tnWebEngineFallback?await e(()=>import(`./GLTFLoader-CwGPOaOx.js`),__vite__mapDeps([0,1,2,3])):await e(()=>import(`./web-engine-gltf-loader-D4PI9Z1r.js`),__vite__mapDeps([4,1,2]));export{t as GLTFLoader};

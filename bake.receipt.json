@@ -1,0 +1,3431 @@
+{
+  "outputs": [
+    {
+      "bytes": 206288,
+      "path": "aircraft.b5n2-kate.217f805d.glb",
+      "producer": "audio+ktx2+model",
+      "source": "aircraft.b5n2-kate.glb"
+    },
+    {
+      "bytes": 67784,
+      "path": "aircraft.b5n2-kate.coarse.b3a765f0.glb",
+      "producer": "coarse",
+      "source": "aircraft.b5n2-kate.glb"
+    },
+    {
+      "bytes": 368796,
+      "path": "aircraft.douglas-sbd3.b69019a9.glb",
+      "producer": "audio+ktx2+model",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 247472,
+      "path": "aircraft.douglas-sbd3.coarse.db1b8681.glb",
+      "producer": "coarse",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 204480,
+      "path": "aircraft.mitsubishi-a6m3.93131682.glb",
+      "producer": "audio+ktx2+model",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 75600,
+      "path": "aircraft.mitsubishi-a6m3.coarse.2ffa6c55.glb",
+      "producer": "coarse",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 179340,
+      "path": "aircraft.tbd-devastator.ai.35990047.glb",
+      "producer": "audio+ktx2+model",
+      "source": "aircraft.tbd-devastator.ai.glb"
+    },
+    {
+      "bytes": 166468,
+      "path": "aircraft.tbd-devastator.ai.coarse.cf76a7f6.glb",
+      "producer": "coarse",
+      "source": "aircraft.tbd-devastator.ai.glb"
+    },
+    {
+      "bytes": 86576,
+      "path": "aircraft.tbd-devastator.coarse.56c21f45.glb",
+      "producer": "coarse",
+      "source": "aircraft.tbd-devastator.glb"
+    },
+    {
+      "bytes": 554636,
+      "path": "aircraft.tbd-devastator.d01f6fa1.glb",
+      "producer": "audio+ktx2+model",
+      "source": "aircraft.tbd-devastator.glb"
+    },
+    {
+      "bytes": 5191408,
+      "path": "akagi.0a75c7e2.glb",
+      "producer": "audio+ktx2+model",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 823340,
+      "path": "akagi.coarse.53a62c63.glb",
+      "producer": "coarse",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 20794,
+      "path": "audio/aa-11.d4792734.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/aa-11.ogg"
+    },
+    {
+      "bytes": 18623,
+      "path": "audio/aa-20.cb5a4139.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/aa-20.ogg"
+    },
+    {
+      "bytes": 22498,
+      "path": "audio/aa-25.e22668ac.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/aa-25.ogg"
+    },
+    {
+      "bytes": 37819,
+      "path": "audio/aa-heavy.e0864ddc.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/aa-heavy.ogg"
+    },
+    {
+      "bytes": 44005,
+      "path": "audio/aircraft-crash.8d1d39ea.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/aircraft-crash.ogg"
+    },
+    {
+      "bytes": 81423,
+      "path": "audio/airflow-cockpit.65af5942.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/airflow-cockpit.ogg"
+    },
+    {
+      "bytes": 106049,
+      "path": "audio/airflow-exterior.599d39dd.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/airflow-exterior.ogg"
+    },
+    {
+      "bytes": 54643,
+      "path": "audio/airframe-buffet.838cfc29.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/airframe-buffet.ogg"
+    },
+    {
+      "bytes": 10822,
+      "path": "audio/airframe-hit.de2da19e.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/airframe-hit.ogg"
+    },
+    {
+      "bytes": 45951,
+      "path": "audio/albatross.73dbaf94.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/albatross.ogg"
+    },
+    {
+      "bytes": 50934,
+      "path": "audio/bomb-deck.094ca748.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/bomb-deck.ogg"
+    },
+    {
+      "bytes": 10873,
+      "path": "audio/bomb-shackle.54014666.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/bomb-shackle.ogg"
+    },
+    {
+      "bytes": 43995,
+      "path": "audio/bomb-underwater.03efec10.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/bomb-underwater.ogg"
+    },
+    {
+      "bytes": 43207,
+      "path": "audio/bomb-water.852ed6be.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/bomb-water.ogg"
+    },
+    {
+      "bytes": 10645,
+      "path": "audio/bullet-near.31e1ca26.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/bullet-near.ogg"
+    },
+    {
+      "bytes": 19064,
+      "path": "audio/cannon-20.f1f3feb6.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/cannon-20.ogg"
+    },
+    {
+      "bytes": 102265,
+      "path": "audio/catalina-engine-exterior-cruise-01.efb32ef0.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/catalina-engine-exterior-cruise-01.ogg"
+    },
+    {
+      "bytes": 100781,
+      "path": "audio/catalina-engine-exterior-idle-01.a5ed8305.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/catalina-engine-exterior-idle-01.ogg"
+    },
+    {
+      "bytes": 98240,
+      "path": "audio/catalina-engine-exterior-power-01.6afc4451.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/catalina-engine-exterior-power-01.ogg"
+    },
+    {
+      "bytes": 140823,
+      "path": "audio/cockpit-rattle.690639f6.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/cockpit-rattle.ogg"
+    },
+    {
+      "bytes": 67585,
+      "path": "audio/deck-roll.e442c9b3.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/deck-roll.ogg"
+    },
+    {
+      "bytes": 20515,
+      "path": "audio/deck-touchdown.0d41d4e6.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/deck-touchdown.ogg"
+    },
+    {
+      "bytes": 47137,
+      "path": "audio/depth-charge.217afa7d.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/depth-charge.ogg"
+    },
+    {
+      "bytes": 60767,
+      "path": "audio/engine-rough.ea816898.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/engine-rough.ogg"
+    },
+    {
+      "bytes": 39881,
+      "path": "audio/engine-seize.ff50ad07.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/engine-seize.ogg"
+    },
+    {
+      "bytes": 27527,
+      "path": "audio/flak-airburst.5c6611f8.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/flak-airburst.ogg"
+    },
+    {
+      "bytes": 20118,
+      "path": "audio/flap-travel.df5baa8f.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/flap-travel.ogg"
+    },
+    {
+      "bytes": 91396,
+      "path": "audio/fuel-fire.a2e91f52.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/fuel-fire.ogg"
+    },
+    {
+      "bytes": 28426,
+      "path": "audio/gear-travel.28925339.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/gear-travel.ogg"
+    },
+    {
+      "bytes": 45490,
+      "path": "audio/general-alarm.d9cabe99.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/general-alarm.ogg"
+    },
+    {
+      "bytes": 6356,
+      "path": "audio/gun-30.192c8f83.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/gun-30.ogg"
+    },
+    {
+      "bytes": 15827,
+      "path": "audio/gun-50.5398be31.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/gun-50.ogg"
+    },
+    {
+      "bytes": 23469,
+      "path": "audio/gun-77.20caee05.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/gun-77.ogg"
+    },
+    {
+      "bytes": 50183,
+      "path": "audio/hull-collapse.ff4c2cd3.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/hull-collapse.ogg"
+    },
+    {
+      "bytes": 82439,
+      "path": "audio/hull-wash.b1f7861d.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/hull-wash.ogg"
+    },
+    {
+      "bytes": 81823,
+      "path": "audio/kate-engine-exterior-cruise-01.0d936fef.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/kate-engine-exterior-cruise-01.ogg"
+    },
+    {
+      "bytes": 81812,
+      "path": "audio/kate-engine-exterior-idle-01.2b9886fa.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/kate-engine-exterior-idle-01.ogg"
+    },
+    {
+      "bytes": 77734,
+      "path": "audio/kate-engine-exterior-power-01.aa0bcce3.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/kate-engine-exterior-power-01.ogg"
+    },
+    {
+      "bytes": 213838,
+      "path": "audio/ocean-wind.8745a419.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/ocean-wind.ogg"
+    },
+    {
+      "bytes": 90983,
+      "path": "audio/prop-windmill.f6dbe6f9.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/prop-windmill.ogg"
+    },
+    {
+      "bytes": 12727,
+      "path": "audio/radio-key.8ddd1bf1.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/radio-key.ogg"
+    },
+    {
+      "bytes": 83135,
+      "path": "audio/radio-static.15edc666.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/radio-static.ogg"
+    },
+    {
+      "bytes": 106278,
+      "path": "audio/reef-surf.4853969c.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/reef-surf.ogg"
+    },
+    {
+      "bytes": 57130,
+      "path": "audio/sbd-dive-brake.86ba1c1c.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/sbd-dive-brake.ogg"
+    },
+    {
+      "bytes": 102271,
+      "path": "audio/sbd-engine-exterior-cruise-01.c6d188cf.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/sbd-engine-exterior-cruise-01.ogg"
+    },
+    {
+      "bytes": 98098,
+      "path": "audio/sbd-engine-exterior-idle-01.cc7b4f6d.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/sbd-engine-exterior-idle-01.ogg"
+    },
+    {
+      "bytes": 94646,
+      "path": "audio/sbd-engine-exterior-power-01.43733977.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/sbd-engine-exterior-power-01.ogg"
+    },
+    {
+      "bytes": 69418,
+      "path": "audio/sbd-engine-interior-cruise-01.95f48cde.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/sbd-engine-interior-cruise-01.ogg"
+    },
+    {
+      "bytes": 65490,
+      "path": "audio/sbd-engine-interior-idle-01.b563e0aa.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/sbd-engine-interior-idle-01.ogg"
+    },
+    {
+      "bytes": 78039,
+      "path": "audio/sbd-engine-interior-power-01.7c3da2b7.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/sbd-engine-interior-power-01.ogg"
+    },
+    {
+      "bytes": 68608,
+      "path": "audio/sbd-engine-start.9e9db3ea.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/sbd-engine-start.ogg"
+    },
+    {
+      "bytes": 41152,
+      "path": "audio/sbd-engine-stop.47219da1.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/sbd-engine-stop.ogg"
+    },
+    {
+      "bytes": 35036,
+      "path": "audio/secondary-blast.a757b176.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/secondary-blast.ogg"
+    },
+    {
+      "bytes": 63101,
+      "path": "audio/ship-machinery.da91c2c1.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/ship-machinery.ogg"
+    },
+    {
+      "bytes": 10963,
+      "path": "audio/steel-hit.b7eeaef4.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/steel-hit.ogg"
+    },
+    {
+      "bytes": 88649,
+      "path": "audio/tbd-engine-exterior-cruise-01.62ebc5a0.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/tbd-engine-exterior-cruise-01.ogg"
+    },
+    {
+      "bytes": 90414,
+      "path": "audio/tbd-engine-exterior-idle-01.8dfef6a7.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/tbd-engine-exterior-idle-01.ogg"
+    },
+    {
+      "bytes": 76455,
+      "path": "audio/tbd-engine-exterior-power-01.8eccf446.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/tbd-engine-exterior-power-01.ogg"
+    },
+    {
+      "bytes": 88824,
+      "path": "audio/tbd-engine-interior-cruise-01.6acc7318.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/tbd-engine-interior-cruise-01.ogg"
+    },
+    {
+      "bytes": 65152,
+      "path": "audio/tbd-engine-interior-idle-01.36a5ee89.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/tbd-engine-interior-idle-01.ogg"
+    },
+    {
+      "bytes": 66773,
+      "path": "audio/tbd-engine-interior-power-01.f2908efd.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/tbd-engine-interior-power-01.ogg"
+    },
+    {
+      "bytes": 75128,
+      "path": "audio/tbd-engine-start.f4e492c6.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/tbd-engine-start.ogg"
+    },
+    {
+      "bytes": 38056,
+      "path": "audio/tbd-engine-stop.b39499a5.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/tbd-engine-stop.ogg"
+    },
+    {
+      "bytes": 19803,
+      "path": "audio/torpedo-entry.edab01ef.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/torpedo-entry.ogg"
+    },
+    {
+      "bytes": 58465,
+      "path": "audio/torpedo-hit.14a498a5.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/torpedo-hit.ogg"
+    },
+    {
+      "bytes": 11022,
+      "path": "audio/torpedo-release.7ad4357b.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/torpedo-release.ogg"
+    },
+    {
+      "bytes": 81157,
+      "path": "audio/val-engine-exterior-cruise-01.0947d847.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/val-engine-exterior-cruise-01.ogg"
+    },
+    {
+      "bytes": 75032,
+      "path": "audio/val-engine-exterior-idle-01.a4147ecc.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/val-engine-exterior-idle-01.ogg"
+    },
+    {
+      "bytes": 113841,
+      "path": "audio/val-engine-exterior-power-01.958cec69.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/val-engine-exterior-power-01.ogg"
+    },
+    {
+      "bytes": 50052,
+      "path": "audio/voice/p01.80401188.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/p01.ogg"
+    },
+    {
+      "bytes": 64076,
+      "path": "audio/voice/p02.b26716b6.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/p02.ogg"
+    },
+    {
+      "bytes": 49651,
+      "path": "audio/voice/p03.616171c5.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/p03.ogg"
+    },
+    {
+      "bytes": 48393,
+      "path": "audio/voice/p04.61ac5d06.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/p04.ogg"
+    },
+    {
+      "bytes": 43237,
+      "path": "audio/voice/p05.5f2f0428.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/p05.ogg"
+    },
+    {
+      "bytes": 62932,
+      "path": "audio/voice/r01.1ebaf94b.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r01.ogg"
+    },
+    {
+      "bytes": 67844,
+      "path": "audio/voice/r02-east.7285ce25.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r02-east.ogg"
+    },
+    {
+      "bytes": 61688,
+      "path": "audio/voice/r02-north.59446fa3.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r02-north.ogg"
+    },
+    {
+      "bytes": 65923,
+      "path": "audio/voice/r02-northeast.8e797734.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r02-northeast.ogg"
+    },
+    {
+      "bytes": 68473,
+      "path": "audio/voice/r02-northwest.c281ebfb.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r02-northwest.ogg"
+    },
+    {
+      "bytes": 65255,
+      "path": "audio/voice/r02-south.d26275c6.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r02-south.ogg"
+    },
+    {
+      "bytes": 70376,
+      "path": "audio/voice/r02-southeast.1fa1f9f4.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r02-southeast.ogg"
+    },
+    {
+      "bytes": 76080,
+      "path": "audio/voice/r02-southwest.46952681.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r02-southwest.ogg"
+    },
+    {
+      "bytes": 61223,
+      "path": "audio/voice/r02-west.975f024e.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r02-west.ogg"
+    },
+    {
+      "bytes": 64059,
+      "path": "audio/voice/r03.df33e721.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r03.ogg"
+    },
+    {
+      "bytes": 74854,
+      "path": "audio/voice/r04.5bd23755.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r04.ogg"
+    },
+    {
+      "bytes": 75539,
+      "path": "audio/voice/r05-east.110689aa.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r05-east.ogg"
+    },
+    {
+      "bytes": 69864,
+      "path": "audio/voice/r05-north.144ee613.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r05-north.ogg"
+    },
+    {
+      "bytes": 81773,
+      "path": "audio/voice/r05-northeast.d363b5f0.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r05-northeast.ogg"
+    },
+    {
+      "bytes": 72547,
+      "path": "audio/voice/r05-northwest.d1d0f40e.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r05-northwest.ogg"
+    },
+    {
+      "bytes": 66108,
+      "path": "audio/voice/r05-south.51cd0e93.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r05-south.ogg"
+    },
+    {
+      "bytes": 73172,
+      "path": "audio/voice/r05-southeast.79049d00.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r05-southeast.ogg"
+    },
+    {
+      "bytes": 74380,
+      "path": "audio/voice/r05-southwest.fc58f6d6.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r05-southwest.ogg"
+    },
+    {
+      "bytes": 68872,
+      "path": "audio/voice/r05-west.af52235c.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r05-west.ogg"
+    },
+    {
+      "bytes": 67695,
+      "path": "audio/voice/r06.31b9feae.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r06.ogg"
+    },
+    {
+      "bytes": 79981,
+      "path": "audio/voice/r07.1ada6e65.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r07.ogg"
+    },
+    {
+      "bytes": 76378,
+      "path": "audio/voice/r08.3712dccb.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r08.ogg"
+    },
+    {
+      "bytes": 57197,
+      "path": "audio/voice/r09.c611580c.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r09.ogg"
+    },
+    {
+      "bytes": 69750,
+      "path": "audio/voice/r10.42bb47fb.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r10.ogg"
+    },
+    {
+      "bytes": 71814,
+      "path": "audio/voice/r11.bd67e5cb.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r11.ogg"
+    },
+    {
+      "bytes": 68544,
+      "path": "audio/voice/r12-akagi.b7cdf739.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r12-akagi.ogg"
+    },
+    {
+      "bytes": 58923,
+      "path": "audio/voice/r12-enterprise.813559d8.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r12-enterprise.ogg"
+    },
+    {
+      "bytes": 57249,
+      "path": "audio/voice/r12-hiryu.07984cf9.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r12-hiryu.ogg"
+    },
+    {
+      "bytes": 52858,
+      "path": "audio/voice/r12-hornet.b8fcb48a.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r12-hornet.ogg"
+    },
+    {
+      "bytes": 66121,
+      "path": "audio/voice/r12-kaga.893af202.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r12-kaga.ogg"
+    },
+    {
+      "bytes": 66690,
+      "path": "audio/voice/r12-soryu.8c539abc.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r12-soryu.ogg"
+    },
+    {
+      "bytes": 63167,
+      "path": "audio/voice/r12-yorktown.d8131e43.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r12-yorktown.ogg"
+    },
+    {
+      "bytes": 31423,
+      "path": "audio/voice/r13.a02221c1.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r13.ogg"
+    },
+    {
+      "bytes": 33905,
+      "path": "audio/voice/r14.3fd98cc7.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r14.ogg"
+    },
+    {
+      "bytes": 44978,
+      "path": "audio/voice/r15-akagi.7c02858a.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r15-akagi.ogg"
+    },
+    {
+      "bytes": 47477,
+      "path": "audio/voice/r15-enterprise.49472717.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r15-enterprise.ogg"
+    },
+    {
+      "bytes": 47936,
+      "path": "audio/voice/r15-hiryu.ca2c4eb6.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r15-hiryu.ogg"
+    },
+    {
+      "bytes": 43870,
+      "path": "audio/voice/r15-hornet.5b8a85a7.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r15-hornet.ogg"
+    },
+    {
+      "bytes": 46856,
+      "path": "audio/voice/r15-kaga.9fba1be9.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r15-kaga.ogg"
+    },
+    {
+      "bytes": 43535,
+      "path": "audio/voice/r15-soryu.3c1d7cda.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r15-soryu.ogg"
+    },
+    {
+      "bytes": 45402,
+      "path": "audio/voice/r15-yorktown.276c9108.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r15-yorktown.ogg"
+    },
+    {
+      "bytes": 43306,
+      "path": "audio/voice/r16.8b6486fd.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r16.ogg"
+    },
+    {
+      "bytes": 14456,
+      "path": "audio/voice/r17.4d988a47.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r17.ogg"
+    },
+    {
+      "bytes": 55382,
+      "path": "audio/voice/r18.1b6a5706.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r18.ogg"
+    },
+    {
+      "bytes": 32454,
+      "path": "audio/voice/r19.2773bbc9.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r19.ogg"
+    },
+    {
+      "bytes": 56170,
+      "path": "audio/voice/r20.39b74d00.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r20.ogg"
+    },
+    {
+      "bytes": 53040,
+      "path": "audio/voice/r21.f47a822f.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r21.ogg"
+    },
+    {
+      "bytes": 36806,
+      "path": "audio/voice/r22.75cc7ea1.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r22.ogg"
+    },
+    {
+      "bytes": 69661,
+      "path": "audio/voice/r23.d21f1046.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r23.ogg"
+    },
+    {
+      "bytes": 37848,
+      "path": "audio/voice/r24.6d44b2e0.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r24.ogg"
+    },
+    {
+      "bytes": 53456,
+      "path": "audio/voice/r25.90ee7ec5.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r25.ogg"
+    },
+    {
+      "bytes": 47446,
+      "path": "audio/voice/r26.50c7bab1.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r26.ogg"
+    },
+    {
+      "bytes": 64138,
+      "path": "audio/voice/r27.a51a9029.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r27.ogg"
+    },
+    {
+      "bytes": 37806,
+      "path": "audio/voice/r28.5fbfaf74.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r28.ogg"
+    },
+    {
+      "bytes": 71150,
+      "path": "audio/voice/r29.f5115071.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r29.ogg"
+    },
+    {
+      "bytes": 69746,
+      "path": "audio/voice/r30.3a2d7517.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r30.ogg"
+    },
+    {
+      "bytes": 52578,
+      "path": "audio/voice/r31.6275e6d3.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r31.ogg"
+    },
+    {
+      "bytes": 65921,
+      "path": "audio/voice/r32.1b6c8cca.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r32.ogg"
+    },
+    {
+      "bytes": 41672,
+      "path": "audio/voice/r33.e8370060.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r33.ogg"
+    },
+    {
+      "bytes": 69589,
+      "path": "audio/voice/r34.5c6d0960.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r34.ogg"
+    },
+    {
+      "bytes": 68921,
+      "path": "audio/voice/r35.018205b7.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r35.ogg"
+    },
+    {
+      "bytes": 52868,
+      "path": "audio/voice/r36.2a5f4d43.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r36.ogg"
+    },
+    {
+      "bytes": 51043,
+      "path": "audio/voice/r37.b7727fdc.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/voice/r37.ogg"
+    },
+    {
+      "bytes": 45544,
+      "path": "audio/water-column-fall.5abffc02.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/water-column-fall.ogg"
+    },
+    {
+      "bytes": 18897,
+      "path": "audio/water-fragments.444c7861.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/water-fragments.ogg"
+    },
+    {
+      "bytes": 87442,
+      "path": "audio/wildcat-engine-exterior-cruise-01.4d969344.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/wildcat-engine-exterior-cruise-01.ogg"
+    },
+    {
+      "bytes": 75812,
+      "path": "audio/wildcat-engine-exterior-idle-01.86b6f2f5.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/wildcat-engine-exterior-idle-01.ogg"
+    },
+    {
+      "bytes": 80934,
+      "path": "audio/wildcat-engine-exterior-power-01.2a8eca20.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/wildcat-engine-exterior-power-01.ogg"
+    },
+    {
+      "bytes": 27577,
+      "path": "audio/wire-catch.b60ad9c5.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/wire-catch.ogg"
+    },
+    {
+      "bytes": 115129,
+      "path": "audio/zero-engine-exterior-cruise-01.a594d804.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/zero-engine-exterior-cruise-01.ogg"
+    },
+    {
+      "bytes": 104535,
+      "path": "audio/zero-engine-exterior-idle-01.36fb5007.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/zero-engine-exterior-idle-01.ogg"
+    },
+    {
+      "bytes": 79048,
+      "path": "audio/zero-engine-exterior-power-01.8b3695ca.ogg",
+      "producer": "audio+ktx2+model",
+      "source": "audio/zero-engine-exterior-power-01.ogg"
+    },
+    {
+      "bytes": 154960,
+      "path": "b25-mitchell.coarse.14c8a370.glb",
+      "producer": "coarse",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 443120,
+      "path": "b25-mitchell.d6ce5d0e.glb",
+      "producer": "audio+ktx2+model",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 57529,
+      "path": "basis/basis_transcoder.js",
+      "producer": "basis-transcoder",
+      "source": null
+    },
+    {
+      "bytes": 527333,
+      "path": "basis/basis_transcoder.wasm",
+      "producer": "basis-transcoder",
+      "source": null
+    },
+    {
+      "bytes": 2955536,
+      "path": "boat.pt59.4a9dfba1.glb",
+      "producer": "audio+ktx2+model",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 1181352,
+      "path": "boat.pt59.coarse.057a66e0.glb",
+      "producer": "coarse",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 329636,
+      "path": "carrier-aircraft-pilot.8f09b16e.glb",
+      "producer": "audio+ktx2+model",
+      "source": "carrier-aircraft-pilot.glb"
+    },
+    {
+      "bytes": 315016,
+      "path": "carrier.hiryu.36519517.glb",
+      "producer": "audio+ktx2+model",
+      "source": "carrier.hiryu.glb"
+    },
+    {
+      "bytes": 15664,
+      "path": "carrier.hiryu.coarse.799b315d.glb",
+      "producer": "coarse",
+      "source": "carrier.hiryu.glb"
+    },
+    {
+      "bytes": 558188,
+      "path": "carrier.kaga.81e97e14.glb",
+      "producer": "audio+ktx2+model",
+      "source": "carrier.kaga.glb"
+    },
+    {
+      "bytes": 21972,
+      "path": "carrier.kaga.coarse.714d4912.glb",
+      "producer": "coarse",
+      "source": "carrier.kaga.glb"
+    },
+    {
+      "bytes": 300004,
+      "path": "carrier.soryu.5d626377.glb",
+      "producer": "audio+ktx2+model",
+      "source": "carrier.soryu.glb"
+    },
+    {
+      "bytes": 15280,
+      "path": "carrier.soryu.coarse.b5a9e36a.glb",
+      "producer": "coarse",
+      "source": "carrier.soryu.glb"
+    },
+    {
+      "bytes": 3597092,
+      "path": "carrier.yorktown.399d1298.glb",
+      "producer": "audio+ktx2+model",
+      "source": "carrier.yorktown.glb"
+    },
+    {
+      "bytes": 994060,
+      "path": "carrier.yorktown.coarse.6d02e1a2.glb",
+      "producer": "coarse",
+      "source": "carrier.yorktown.glb"
+    },
+    {
+      "bytes": 3292,
+      "path": "cockpit/attitude-moving.2e0374c6.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/attitude-moving.png"
+    },
+    {
+      "bytes": 3438,
+      "path": "cockpit/attitude-overlay.45198281.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/attitude-overlay.png"
+    },
+    {
+      "bytes": 33143,
+      "path": "cockpit/black-metal-basecolor.7388d20d.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/black-metal-basecolor.jpg"
+    },
+    {
+      "bytes": 264846,
+      "path": "cockpit/black-metal-normal.e0c3d660.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/black-metal-normal.png"
+    },
+    {
+      "bytes": 23172,
+      "path": "cockpit/black-metal-orm.e19e5b43.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/black-metal-orm.png"
+    },
+    {
+      "bytes": 94943,
+      "path": "cockpit/black-panel-basecolor.f254a35d.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/black-panel-basecolor.jpg"
+    },
+    {
+      "bytes": 1025843,
+      "path": "cockpit/black-panel-normal.1b78470c.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/black-panel-normal.png"
+    },
+    {
+      "bytes": 82760,
+      "path": "cockpit/black-panel-orm.caf497d0.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/black-panel-orm.png"
+    },
+    {
+      "bytes": 46770,
+      "path": "cockpit/dial-airspeed.888c6779.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/dial-airspeed.png"
+    },
+    {
+      "bytes": 42748,
+      "path": "cockpit/dial-altimeter.11747897.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/dial-altimeter.png"
+    },
+    {
+      "bytes": 41531,
+      "path": "cockpit/dial-attitude.78f45992.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/dial-attitude.png"
+    },
+    {
+      "bytes": 38215,
+      "path": "cockpit/dial-climb.39df54eb.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/dial-climb.png"
+    },
+    {
+      "bytes": 43608,
+      "path": "cockpit/dial-compass.39901c27.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/dial-compass.png"
+    },
+    {
+      "bytes": 36407,
+      "path": "cockpit/dial-fuel.5b7b9a41.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/dial-fuel.png"
+    },
+    {
+      "bytes": 42804,
+      "path": "cockpit/dial-manifold.500a2dd0.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/dial-manifold.png"
+    },
+    {
+      "bytes": 41850,
+      "path": "cockpit/dial-oil.665c2cdb.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/dial-oil.png"
+    },
+    {
+      "bytes": 41962,
+      "path": "cockpit/dial-rpm.e560712d.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/dial-rpm.png"
+    },
+    {
+      "bytes": 11653,
+      "path": "cockpit/glass-normal.e35e7c12.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/glass-normal.png"
+    },
+    {
+      "bytes": 7354,
+      "path": "cockpit/label-dive.f82f16d1.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-dive.png"
+    },
+    {
+      "bytes": 11933,
+      "path": "cockpit/label-electric.8c73339b.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-electric.png"
+    },
+    {
+      "bytes": 15344,
+      "path": "cockpit/label-engine.7abd45d9.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-engine.png"
+    },
+    {
+      "bytes": 12505,
+      "path": "cockpit/label-fuel.bc9de90c.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-fuel.png"
+    },
+    {
+      "bytes": 11904,
+      "path": "cockpit/label-gear.50d6e387.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-gear.png"
+    },
+    {
+      "bytes": 12151,
+      "path": "cockpit/label-instruments.e4d53967.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-instruments.png"
+    },
+    {
+      "bytes": 8288,
+      "path": "cockpit/label-oxygen.98886f90.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-oxygen.png"
+    },
+    {
+      "bytes": 19686,
+      "path": "cockpit/label-serial.c325a6bd.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-serial.png"
+    },
+    {
+      "bytes": 920,
+      "path": "cockpit/label-switch-off.41a9fe42.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-switch-off.png"
+    },
+    {
+      "bytes": 1036,
+      "path": "cockpit/label-switch-on.d65424ce.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-switch-on.png"
+    },
+    {
+      "bytes": 10821,
+      "path": "cockpit/label-trim.37500e1a.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-trim.png"
+    },
+    {
+      "bytes": 9352,
+      "path": "cockpit/label-warning.0a6aaa25.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/label-warning.png"
+    },
+    {
+      "bytes": 57726,
+      "path": "cockpit/leather-basecolor.960c5981.jpg",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/leather-basecolor.jpg"
+    },
+    {
+      "bytes": 317868,
+      "path": "cockpit/leather-normal.708c9270.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/leather-normal.png"
+    },
+    {
+      "bytes": 25587,
+      "path": "cockpit/leather-orm.facc1b06.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/leather-orm.png"
+    },
+    {
+      "bytes": 99698,
+      "path": "cockpit/olive-body-basecolor.71445764.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/olive-body-basecolor.jpg"
+    },
+    {
+      "bytes": 1026486,
+      "path": "cockpit/olive-body-normal.a8330534.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/olive-body-normal.png"
+    },
+    {
+      "bytes": 78168,
+      "path": "cockpit/olive-body-orm.b787c96d.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/olive-body-orm.png"
+    },
+    {
+      "bytes": 76464,
+      "path": "cockpit/olive-frame-basecolor.21a15ff1.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/olive-frame-basecolor.jpg"
+    },
+    {
+      "bytes": 764928,
+      "path": "cockpit/olive-frame-normal.41fea786.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/olive-frame-normal.png"
+    },
+    {
+      "bytes": 61452,
+      "path": "cockpit/olive-frame-orm.f92ef7a6.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/olive-frame-orm.png"
+    },
+    {
+      "bytes": 34081,
+      "path": "cockpit/red-paint-basecolor.8732dc24.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/red-paint-basecolor.jpg"
+    },
+    {
+      "bytes": 265153,
+      "path": "cockpit/red-paint-normal.c5529259.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/red-paint-normal.png"
+    },
+    {
+      "bytes": 23142,
+      "path": "cockpit/red-paint-orm.0a37d793.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/red-paint-orm.png"
+    },
+    {
+      "bytes": 28550,
+      "path": "cockpit/rubber-basecolor.a4cb7300.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/rubber-basecolor.jpg"
+    },
+    {
+      "bytes": 265452,
+      "path": "cockpit/rubber-normal.6bfd27c9.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/rubber-normal.png"
+    },
+    {
+      "bytes": 30982,
+      "path": "cockpit/rubber-orm.4df98014.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/rubber-orm.png"
+    },
+    {
+      "bytes": 42755,
+      "path": "cockpit/seat-leather-basecolor.a132996a.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/seat-leather-basecolor.jpg"
+    },
+    {
+      "bytes": 317793,
+      "path": "cockpit/seat-leather-normal.c4a8bb46.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/seat-leather-normal.png"
+    },
+    {
+      "bytes": 26648,
+      "path": "cockpit/seat-leather-orm.9e176a9b.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/seat-leather-orm.png"
+    },
+    {
+      "bytes": 36316,
+      "path": "cockpit/steel-basecolor.c6839247.jpg",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/steel-basecolor.jpg"
+    },
+    {
+      "bytes": 86612,
+      "path": "cockpit/steel-normal.a278663b.png",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/steel-normal.png"
+    },
+    {
+      "bytes": 37595,
+      "path": "cockpit/steel-orm.2acfb567.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "cockpit/steel-orm.png"
+    },
+    {
+      "bytes": 622056,
+      "path": "cruiser.mogami.9a235dd9.glb",
+      "producer": "audio+ktx2+model",
+      "source": "cruiser.mogami.glb"
+    },
+    {
+      "bytes": 23640,
+      "path": "cruiser.mogami.coarse.a4e36b19.glb",
+      "producer": "coarse",
+      "source": "cruiser.mogami.glb"
+    },
+    {
+      "bytes": 23472,
+      "path": "cruiser.tone.coarse.c52995fe.glb",
+      "producer": "coarse",
+      "source": "cruiser.tone.glb"
+    },
+    {
+      "bytes": 578208,
+      "path": "cruiser.tone.d0ec0277.glb",
+      "producer": "audio+ktx2+model",
+      "source": "cruiser.tone.glb"
+    },
+    {
+      "bytes": 4978718,
+      "path": "dawn-sky.c9d6529a.hdr",
+      "producer": "audio+ktx2+model",
+      "source": "dawn-sky.hdr"
+    },
+    {
+      "bytes": 905716,
+      "path": "deck-crew.68427696.glb",
+      "producer": "audio+ktx2+model",
+      "source": "deck-crew.glb"
+    },
+    {
+      "bytes": 323548,
+      "path": "destroyer.hammann.9f12e45a.glb",
+      "producer": "audio+ktx2+model",
+      "source": "destroyer.hammann.glb"
+    },
+    {
+      "bytes": 16392,
+      "path": "destroyer.hammann.coarse.d24eac20.glb",
+      "producer": "coarse",
+      "source": "destroyer.hammann.glb"
+    },
+    {
+      "bytes": 310020,
+      "path": "destroyer.kagero.3dfc42c9.glb",
+      "producer": "audio+ktx2+model",
+      "source": "destroyer.kagero.glb"
+    },
+    {
+      "bytes": 15620,
+      "path": "destroyer.kagero.coarse.cc10f8b5.glb",
+      "producer": "coarse",
+      "source": "destroyer.kagero.glb"
+    },
+    {
+      "bytes": 397552,
+      "path": "destroyer.samidare.5646ca9d.glb",
+      "producer": "audio+ktx2+model",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 196120,
+      "path": "destroyer.samidare.coarse.7e8c015f.glb",
+      "producer": "coarse",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 510920,
+      "path": "enterprise.53cdfadc.glb",
+      "producer": "audio+ktx2+model",
+      "source": "enterprise.glb"
+    },
+    {
+      "bytes": 45048,
+      "path": "enterprise.coarse.f619a2a2.glb",
+      "producer": "coarse",
+      "source": "enterprise.glb"
+    },
+    {
+      "bytes": 308564,
+      "path": "flight-deck-director.287554ab.glb",
+      "producer": "audio+ktx2+model",
+      "source": "flight-deck-director.glb"
+    },
+    {
+      "bytes": 6163688,
+      "path": "hornet.a270544c.glb",
+      "producer": "audio+ktx2+model",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 1027728,
+      "path": "hornet.coarse.e6c94deb.glb",
+      "producer": "coarse",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 167904,
+      "path": "midway-atoll.c600273e.glb",
+      "producer": "audio+ktx2+model",
+      "source": "midway-atoll.glb"
+    },
+    {
+      "bytes": 14896,
+      "path": "midway-atoll.coarse.e6d89f03.glb",
+      "producer": "coarse",
+      "source": "midway-atoll.glb"
+    },
+    {
+      "bytes": 299024,
+      "path": "ocean-normal.5cbca7f5.ktx2",
+      "producer": "audio+ktx2+model",
+      "source": "ocean-normal.png"
+    },
+    {
+      "bytes": 3042,
+      "path": "shared/images/015acfb0b240401a.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 619,
+      "path": "shared/images/02aa3e2268d914f6.uastc.ktx2",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 41346,
+      "path": "shared/images/048ca977cbdf616f.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 298,
+      "path": "shared/images/04ab09fea0a07053.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 36448,
+      "path": "shared/images/05b6dcf0c4c8517f.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 158496,
+      "path": "shared/images/06f0b9fbe4006966.none.webp",
+      "producer": "image",
+      "source": "carrier.soryu.glb"
+    },
+    {
+      "bytes": 4345,
+      "path": "shared/images/098ad9dcfbf305b0.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 3304,
+      "path": "shared/images/0994d496a020aae1.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 22283,
+      "path": "shared/images/0b56a77b92c974df.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 3219,
+      "path": "shared/images/0bd338f0d0155dfd.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 165146,
+      "path": "shared/images/0c79a85271e233bd.none.webp",
+      "producer": "image",
+      "source": "aircraft.b5n2-kate.glb"
+    },
+    {
+      "bytes": 661107,
+      "path": "shared/images/0c8929e6e2b74080.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 25659,
+      "path": "shared/images/0e573307fa9c5eb6.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 30932,
+      "path": "shared/images/0f31ad39a10f33de.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 195509,
+      "path": "shared/images/1052ba2e3e85070a.etc1s.ktx2",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 52886,
+      "path": "shared/images/10776e81eb955ed5.none.jpg",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 10246,
+      "path": "shared/images/114080a6314c5dc9.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 5486,
+      "path": "shared/images/11f7dd2187a8eed1.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 288764,
+      "path": "shared/images/141e1ba8a4f66c25.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 202,
+      "path": "shared/images/144b0d0530d8a6b7.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 4884,
+      "path": "shared/images/175f7d74729368c3.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 22070,
+      "path": "shared/images/1772bde74a8e8144.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 90320,
+      "path": "shared/images/1867a0c6e30a39b1.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 279170,
+      "path": "shared/images/19bb7589b34b974f.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 4088,
+      "path": "shared/images/19bd95574936c1b6.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 9076,
+      "path": "shared/images/1a05edefe0b2bd72.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 1841,
+      "path": "shared/images/1ab71c79b93be0f6.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 1973,
+      "path": "shared/images/1afa6f2676bc8be8.none.png",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 124104,
+      "path": "shared/images/1b62cafeeeb95ef4.none.webp",
+      "producer": "image",
+      "source": "deck-crew.glb"
+    },
+    {
+      "bytes": 574978,
+      "path": "shared/images/1b7e59f68ab3743e.none.webp",
+      "producer": "image",
+      "source": "aircraft.tbd-devastator.ai.glb"
+    },
+    {
+      "bytes": 167498,
+      "path": "shared/images/1b80aecc6821a410.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 81652,
+      "path": "shared/images/1bb2f6947aec73da.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 8058,
+      "path": "shared/images/1cc56c8054cb503f.none.jpg",
+      "producer": "image",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 685,
+      "path": "shared/images/1cf7ff81761c9371.uastc.ktx2",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 7830,
+      "path": "shared/images/1d3183e11d6f9efd.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 664354,
+      "path": "shared/images/1dede56747db3b1d.none.webp",
+      "producer": "image",
+      "source": "weapon.torpedo.glb"
+    },
+    {
+      "bytes": 95454,
+      "path": "shared/images/1f3bbbde9da7b019.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 1962,
+      "path": "shared/images/1f744983e1ff2643.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 2772,
+      "path": "shared/images/200eb5d79932c982.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 53742,
+      "path": "shared/images/2014da83d5b0e684.none.jpg",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 2154,
+      "path": "shared/images/20bf383988508185.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 120,
+      "path": "shared/images/2248fd3173c92a5d.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 237580,
+      "path": "shared/images/235c271e32c7202e.none.webp",
+      "producer": "image",
+      "source": "destroyer.kagero.glb"
+    },
+    {
+      "bytes": 25423,
+      "path": "shared/images/24f834186184f76f.none.jpg",
+      "producer": "image",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 2421,
+      "path": "shared/images/250bb4531aa8df02.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 178,
+      "path": "shared/images/2594c7853260999f.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 1650,
+      "path": "shared/images/263d42985e1a9f96.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 282926,
+      "path": "shared/images/2640f93d0426c718.none.webp",
+      "producer": "image",
+      "source": "weapon.rear-gun.glb"
+    },
+    {
+      "bytes": 305721,
+      "path": "shared/images/26576521b106b78b.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 8472,
+      "path": "shared/images/2675307cd84a76a0.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 518428,
+      "path": "shared/images/26bdeecfdc0be216.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 9451,
+      "path": "shared/images/297ca40f8a203275.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 1989,
+      "path": "shared/images/2993d73cdf38a867.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 298,
+      "path": "shared/images/2a71602ab62ee46c.none.jpg",
+      "producer": "image",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 47222,
+      "path": "shared/images/2b4856179deabd47.etc1s.ktx2",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 171828,
+      "path": "shared/images/2b6a89bfb569de58.none.webp",
+      "producer": "image",
+      "source": "flight-deck-director.glb"
+    },
+    {
+      "bytes": 1746,
+      "path": "shared/images/2bb9efb1b0a48e2e.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 31852,
+      "path": "shared/images/2bbdd62537b80253.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 228367,
+      "path": "shared/images/2ce7d07f1fb8b039.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 5375,
+      "path": "shared/images/2d17a375ad72c8c2.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 276298,
+      "path": "shared/images/2efe2c316a469b00.none.webp",
+      "producer": "image",
+      "source": "destroyer.kagero.glb"
+    },
+    {
+      "bytes": 51691,
+      "path": "shared/images/2f695644e9068932.etc1s.ktx2",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 148880,
+      "path": "shared/images/3137b0b92e5e1b7f.none.webp",
+      "producer": "image",
+      "source": "cruiser.mogami.glb"
+    },
+    {
+      "bytes": 10770,
+      "path": "shared/images/31645284310838ed.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 61248,
+      "path": "shared/images/327e6d82ae210841.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 195418,
+      "path": "shared/images/33156e1158005ad7.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 204,
+      "path": "shared/images/33289103980a42f7.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 516,
+      "path": "shared/images/344a05235376b6a7.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 267196,
+      "path": "shared/images/34dd216a42ecc73c.none.webp",
+      "producer": "image",
+      "source": "aircraft.b5n2-kate.glb"
+    },
+    {
+      "bytes": 81587,
+      "path": "shared/images/358b7c515b977024.none.jpg",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 806,
+      "path": "shared/images/38f8b46d9a45e441.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 20314,
+      "path": "shared/images/39b5d144142e0af5.none.jpg",
+      "producer": "image",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 19028,
+      "path": "shared/images/3abbfa2cc96caf57.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 38697,
+      "path": "shared/images/3b38c7e2c43596bc.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 1041,
+      "path": "shared/images/3b57cb07d43b77b6.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 536321,
+      "path": "shared/images/3c33f727147204b9.none.png",
+      "producer": "image",
+      "source": "enterprise.glb"
+    },
+    {
+      "bytes": 3474,
+      "path": "shared/images/3d9a0fcc6fc88395.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 658052,
+      "path": "shared/images/3dd4d66a90617598.none.webp",
+      "producer": "image",
+      "source": "carrier.soryu.glb"
+    },
+    {
+      "bytes": 257214,
+      "path": "shared/images/3e5de15eb69d7da1.none.webp",
+      "producer": "image",
+      "source": "carrier.yorktown.glb"
+    },
+    {
+      "bytes": 959,
+      "path": "shared/images/3e9d23806a74a034.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 4108,
+      "path": "shared/images/3f1f120de4ef21fd.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 134648,
+      "path": "shared/images/402219ccfba98c90.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 1183,
+      "path": "shared/images/404855c231a7b8d3.none.jpg",
+      "producer": "image",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 2392,
+      "path": "shared/images/407ab63dbc70ca53.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 28182,
+      "path": "shared/images/408aa7d6bbbdc2f5.etc1s.ktx2",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 3035,
+      "path": "shared/images/41c123dae898d35a.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 67078,
+      "path": "shared/images/421814a2a160b1fe.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 1062404,
+      "path": "shared/images/42c3e8eab0a21373.none.jpg",
+      "producer": "image",
+      "source": "structures.garrison-camp.glb"
+    },
+    {
+      "bytes": 682110,
+      "path": "shared/images/43ab73e8bb151544.none.webp",
+      "producer": "image",
+      "source": "destroyer.hammann.glb"
+    },
+    {
+      "bytes": 966,
+      "path": "shared/images/44a246320b528974.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 166542,
+      "path": "shared/images/452ad6bb2ce8563d.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 47644,
+      "path": "shared/images/4561d216da67e7e2.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 366891,
+      "path": "shared/images/45b2e25edd33e024.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 744396,
+      "path": "shared/images/46e558c36440051f.none.webp",
+      "producer": "image",
+      "source": "destroyer.kagero.glb"
+    },
+    {
+      "bytes": 114447,
+      "path": "shared/images/473302d2b3f60641.none.jpg",
+      "producer": "image",
+      "source": "structures.garrison-camp.glb"
+    },
+    {
+      "bytes": 11147,
+      "path": "shared/images/478826e26b9399e2.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 32262,
+      "path": "shared/images/49d9ed32887b9666.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 316,
+      "path": "shared/images/4a738df9a7f46ec5.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 8849,
+      "path": "shared/images/4b11323e04fc81f4.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 668982,
+      "path": "shared/images/4b29d5162277fdad.none.webp",
+      "producer": "image",
+      "source": "cruiser.mogami.glb"
+    },
+    {
+      "bytes": 169442,
+      "path": "shared/images/4d0ef9e6fa408716.none.webp",
+      "producer": "image",
+      "source": "carrier-aircraft-pilot.glb"
+    },
+    {
+      "bytes": 25696,
+      "path": "shared/images/4d29144764ccca76.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 861,
+      "path": "shared/images/50f4c3e6211217af.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 11043,
+      "path": "shared/images/51af0b827c4e5055.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 2601,
+      "path": "shared/images/51c8861e1b5b5faf.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 11482,
+      "path": "shared/images/52c750eb2b27e540.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 320222,
+      "path": "shared/images/53be13838e32d53c.none.webp",
+      "producer": "image",
+      "source": "submarine.nautilus.glb"
+    },
+    {
+      "bytes": 97427,
+      "path": "shared/images/5498eb3367999e2d.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 26318,
+      "path": "shared/images/559c2427c5c7ed77.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 249390,
+      "path": "shared/images/562a8bda252f24ac.none.webp",
+      "producer": "image",
+      "source": "weapon.rear-gun.glb"
+    },
+    {
+      "bytes": 640966,
+      "path": "shared/images/56d1b6b720d9af5d.none.webp",
+      "producer": "image",
+      "source": "submarine.i168.glb"
+    },
+    {
+      "bytes": 8247,
+      "path": "shared/images/5af8cb6100464d81.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 494646,
+      "path": "shared/images/5b5e77f571eca69e.none.webp",
+      "producer": "image",
+      "source": "aircraft.b5n2-kate.glb"
+    },
+    {
+      "bytes": 77665,
+      "path": "shared/images/5be1254c5126fd6f.none.jpg",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 229227,
+      "path": "shared/images/5c62f7c3c232862a.uastc.ktx2",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 199264,
+      "path": "shared/images/5c88e6885ab3230b.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 218890,
+      "path": "shared/images/5d983b92f5429085.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 137821,
+      "path": "shared/images/5e460121abdc39a5.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 619,
+      "path": "shared/images/607c2f6079718880.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 171234,
+      "path": "shared/images/610afea1deccbadb.etc1s.ktx2",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 99812,
+      "path": "shared/images/62304d348609eeff.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 2435,
+      "path": "shared/images/62ea7b05225263a9.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 47583,
+      "path": "shared/images/6476471541ca5d94.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 28982,
+      "path": "shared/images/650d4aefe799dbf5.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 817,
+      "path": "shared/images/659247e56b66fa66.uastc.ktx2",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 963,
+      "path": "shared/images/6604730bb6ebdd9a.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 3714,
+      "path": "shared/images/6734ba996bd45540.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 83497,
+      "path": "shared/images/6ae68e986de390e9.none.jpg",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 880,
+      "path": "shared/images/6b0e2ccf46caa228.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 75804,
+      "path": "shared/images/6bb6ced67cf06dbf.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 10778,
+      "path": "shared/images/6bbfbbe8272fb8da.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 75658,
+      "path": "shared/images/6bf7b4e681aaed3c.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 1456,
+      "path": "shared/images/6c130738cd277d7f.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 33468,
+      "path": "shared/images/6cd56890148a0912.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 215370,
+      "path": "shared/images/6cf5f087ebe94b56.none.webp",
+      "producer": "image",
+      "source": "carrier.kaga.glb"
+    },
+    {
+      "bytes": 250700,
+      "path": "shared/images/6d607328954cfb60.none.webp",
+      "producer": "image",
+      "source": "aircraft.tbd-devastator.ai.glb"
+    },
+    {
+      "bytes": 2879,
+      "path": "shared/images/6feebe8b78909f6a.none.jpg",
+      "producer": "image",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 565710,
+      "path": "shared/images/7031e86d51cda35d.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 2039,
+      "path": "shared/images/707fa0772a8076b0.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 822,
+      "path": "shared/images/7177b8b6f513d726.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 3028,
+      "path": "shared/images/71848f46b3c5b084.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 1774,
+      "path": "shared/images/73004be680094800.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 5411656,
+      "path": "shared/images/730f4a8fbd344168.none.png",
+      "producer": "image",
+      "source": "midway-atoll.glb"
+    },
+    {
+      "bytes": 223702,
+      "path": "shared/images/73217e6c4025e044.none.webp",
+      "producer": "image",
+      "source": "deck-crew.glb"
+    },
+    {
+      "bytes": 1111,
+      "path": "shared/images/7468d4e229083eca.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 639171,
+      "path": "shared/images/74b48644efb8bc9d.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 75278,
+      "path": "shared/images/75157a874dc6c50b.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 3005,
+      "path": "shared/images/7795dbc76d23538d.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 90590,
+      "path": "shared/images/77af3dae943f6654.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 134368,
+      "path": "shared/images/781dad8353dfb414.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 237746,
+      "path": "shared/images/791db08ac412e30f.none.webp",
+      "producer": "image",
+      "source": "destroyer.hammann.glb"
+    },
+    {
+      "bytes": 66160,
+      "path": "shared/images/7ab8375ada0eec68.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 685,
+      "path": "shared/images/7acdf20b2c8faef1.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 196252,
+      "path": "shared/images/7c258ea4235a6cde.none.webp",
+      "producer": "image",
+      "source": "carrier.hiryu.glb"
+    },
+    {
+      "bytes": 809,
+      "path": "shared/images/7c7f70f87f46802f.uastc.ktx2",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 593,
+      "path": "shared/images/7f011fff85fc9f21.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 2256,
+      "path": "shared/images/7f4232dba5cc3e13.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 108964,
+      "path": "shared/images/805174921e5febc3.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 8208,
+      "path": "shared/images/805f885970ccd5e4.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 727,
+      "path": "shared/images/80939f3487cd9c08.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 116165,
+      "path": "shared/images/80a43606022aa816.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 402,
+      "path": "shared/images/80c0c009d6ee0b11.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 11241,
+      "path": "shared/images/81128c8d25787fcd.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 665,
+      "path": "shared/images/81fd0af7e01f336f.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 780,
+      "path": "shared/images/82a89838b58c1d0f.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 388,
+      "path": "shared/images/83360c41b9f6bc66.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 4530,
+      "path": "shared/images/83a34c903ece1546.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 1352,
+      "path": "shared/images/8428d4f2aef88815.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 7179,
+      "path": "shared/images/84fe0fc41b94f9e9.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 139532,
+      "path": "shared/images/86bb7db0999c2c18.none.webp",
+      "producer": "image",
+      "source": "carrier.kaga.glb"
+    },
+    {
+      "bytes": 1539,
+      "path": "shared/images/86f1f88003b5c3ab.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 371,
+      "path": "shared/images/86feeb7d4d9d7ed4.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 277738,
+      "path": "shared/images/87fab793baca2e8e.none.webp",
+      "producer": "image",
+      "source": "carrier-aircraft-pilot.glb"
+    },
+    {
+      "bytes": 190638,
+      "path": "shared/images/88e2bfb5c5f3b273.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 550,
+      "path": "shared/images/894f869268000b9e.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 652,
+      "path": "shared/images/89634674426adbf2.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 36081,
+      "path": "shared/images/8c31e699653a2705.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 209750,
+      "path": "shared/images/8ca3a53806453477.none.webp",
+      "producer": "image",
+      "source": "submarine.i168.glb"
+    },
+    {
+      "bytes": 88244,
+      "path": "shared/images/8e03ce0c09a4421e.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 146951,
+      "path": "shared/images/8f28b4d4b3c782d3.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 34874,
+      "path": "shared/images/9055c4b73d951ef2.none.jpg",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 124347,
+      "path": "shared/images/90e9b0cd8e90c8e4.none.jpg",
+      "producer": "image",
+      "source": "enterprise.glb"
+    },
+    {
+      "bytes": 112,
+      "path": "shared/images/91cd4b8846236659.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 701221,
+      "path": "shared/images/92a13c93818dd2cf.none.jpg",
+      "producer": "image",
+      "source": "structures.garrison-camp.glb"
+    },
+    {
+      "bytes": 2108,
+      "path": "shared/images/952f570365b9f716.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 669086,
+      "path": "shared/images/9535be2bd9bb3b91.none.webp",
+      "producer": "image",
+      "source": "carrier-aircraft-pilot.glb"
+    },
+    {
+      "bytes": 35488,
+      "path": "shared/images/965f059d083578c7.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 597180,
+      "path": "shared/images/96ab87757907c40c.none.webp",
+      "producer": "image",
+      "source": "carrier.kaga.glb"
+    },
+    {
+      "bytes": 15793,
+      "path": "shared/images/97479ffc228b721a.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 457,
+      "path": "shared/images/9ac4016720e1f461.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 2021,
+      "path": "shared/images/9b448063e64355ac.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 35825,
+      "path": "shared/images/9bd361131c6b47b5.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 23596,
+      "path": "shared/images/9be7389123eeecc2.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 10498,
+      "path": "shared/images/9c023899c4ddb36b.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 2226,
+      "path": "shared/images/9c251470d256126e.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 4316,
+      "path": "shared/images/9f052bc99a6250fe.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 503140,
+      "path": "shared/images/9fff0cf91ca7729a.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 719647,
+      "path": "shared/images/a00a5233bda99a29.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 619,
+      "path": "shared/images/a0502927a2e3a0ad.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 903,
+      "path": "shared/images/a36579d68e7e0b32.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 2820,
+      "path": "shared/images/a3e33a0df6e1479f.none.jpg",
+      "producer": "image",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 56906,
+      "path": "shared/images/a4870bb7361f31c5.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 397236,
+      "path": "shared/images/a4b375009fbb4fe9.none.webp",
+      "producer": "image",
+      "source": "destroyer.hammann.glb"
+    },
+    {
+      "bytes": 89899,
+      "path": "shared/images/a5c5270cb5dc2e4c.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 338144,
+      "path": "shared/images/a5ddbef566a0c9de.none.webp",
+      "producer": "image",
+      "source": "submarine.i168.glb"
+    },
+    {
+      "bytes": 857144,
+      "path": "shared/images/a77961305f297e17.none.webp",
+      "producer": "image",
+      "source": "carrier.yorktown.glb"
+    },
+    {
+      "bytes": 1275,
+      "path": "shared/images/a91af9bee3211eed.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 174318,
+      "path": "shared/images/ac02a6e616c8d100.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 685,
+      "path": "shared/images/ad2f51f14d1590f5.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 12574,
+      "path": "shared/images/af645f42d53ed2ae.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 5790,
+      "path": "shared/images/b0155bc32fad9658.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 117050,
+      "path": "shared/images/b0be6704e5997d6e.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 1954,
+      "path": "shared/images/b0d25b81b37958a5.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 183627,
+      "path": "shared/images/b0df92065d105353.etc1s.ktx2",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 27589,
+      "path": "shared/images/b12370e6bc121d38.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 271762,
+      "path": "shared/images/b19925da8ad4f9b5.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 169854,
+      "path": "shared/images/b1b9193fb0e57173.none.webp",
+      "producer": "image",
+      "source": "weapon.torpedo.glb"
+    },
+    {
+      "bytes": 8578,
+      "path": "shared/images/b224b80acedbcc39.none.png",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 316072,
+      "path": "shared/images/b28801194b3267c9.none.webp",
+      "producer": "image",
+      "source": "cruiser.mogami.glb"
+    },
+    {
+      "bytes": 2240,
+      "path": "shared/images/b327e5bd8035bc5d.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 2356,
+      "path": "shared/images/b3a2ff9baabca332.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 1399,
+      "path": "shared/images/b3e9e03a65f224c7.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 1066,
+      "path": "shared/images/b5bd0cc167075b80.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 5212,
+      "path": "shared/images/b5d0fa0356e1d38d.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 139709,
+      "path": "shared/images/b7640221ec4c577a.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 1789,
+      "path": "shared/images/b978190ae5369d0f.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 8410,
+      "path": "shared/images/b9e36bce68f90ca9.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 5176,
+      "path": "shared/images/ba34de020eafe357.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 1268940,
+      "path": "shared/images/ba53c48d3aed46c2.none.png",
+      "producer": "image",
+      "source": "midway-atoll.glb"
+    },
+    {
+      "bytes": 159122,
+      "path": "shared/images/bb6aea0f3850b176.none.webp",
+      "producer": "image",
+      "source": "flight-deck-director.glb"
+    },
+    {
+      "bytes": 146,
+      "path": "shared/images/bcb7414b5d5026c6.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 5054,
+      "path": "shared/images/bcf595f4a46c0da1.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 108781,
+      "path": "shared/images/be11f667dea93c8b.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 18890,
+      "path": "shared/images/be3dc63b56e2c445.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 733988,
+      "path": "shared/images/be56bbea612138c3.none.webp",
+      "producer": "image",
+      "source": "submarine.nautilus.glb"
+    },
+    {
+      "bytes": 307146,
+      "path": "shared/images/c05ac8509d7dd2a0.none.webp",
+      "producer": "image",
+      "source": "weapon.rear-gun.glb"
+    },
+    {
+      "bytes": 515,
+      "path": "shared/images/c0b72247ba7af14a.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 1974,
+      "path": "shared/images/c11820e30fd40fd9.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 153188,
+      "path": "shared/images/c134974b52b34dbf.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 190782,
+      "path": "shared/images/c1701bbec377ea1c.none.webp",
+      "producer": "image",
+      "source": "weapon.torpedo.glb"
+    },
+    {
+      "bytes": 22997,
+      "path": "shared/images/c2818656becbc874.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 645034,
+      "path": "shared/images/c2d0bf60d1291428.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 29384,
+      "path": "shared/images/c341ca1519e839cd.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 601848,
+      "path": "shared/images/c348322f0629b53d.none.webp",
+      "producer": "image",
+      "source": "flight-deck-director.glb"
+    },
+    {
+      "bytes": 1030521,
+      "path": "shared/images/c35fe100e4e85a09.none.jpg",
+      "producer": "image",
+      "source": "structures.garrison-camp.glb"
+    },
+    {
+      "bytes": 2972538,
+      "path": "shared/images/c46fdd54c933e10d.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 283942,
+      "path": "shared/images/c6967a7eb6b51493.none.webp",
+      "producer": "image",
+      "source": "carrier.hiryu.glb"
+    },
+    {
+      "bytes": 753,
+      "path": "shared/images/c6f3e5b4bac71272.uastc.ktx2",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 3242,
+      "path": "shared/images/c7f7551a4ed9e6aa.none.png",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 489456,
+      "path": "shared/images/c810df754e99ba62.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 174441,
+      "path": "shared/images/c8779aa95c824dfd.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 264626,
+      "path": "shared/images/c8bdb24a9eb4df31.none.webp",
+      "producer": "image",
+      "source": "carrier.soryu.glb"
+    },
+    {
+      "bytes": 8642,
+      "path": "shared/images/caab185b804b6e8d.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 2848,
+      "path": "shared/images/cacf09af9bf49bf3.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 65819,
+      "path": "shared/images/cc4ccf238cb362b0.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 78640,
+      "path": "shared/images/cca4424e7f246ffa.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 543902,
+      "path": "shared/images/cd307d492d5b79ce.none.jpg",
+      "producer": "image",
+      "source": "structures.garrison-camp.glb"
+    },
+    {
+      "bytes": 470911,
+      "path": "shared/images/cdb55c972b8655c2.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 161475,
+      "path": "shared/images/ce46da04b2b95a89.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 132786,
+      "path": "shared/images/d04838854c412f68.none.webp",
+      "producer": "image",
+      "source": "aircraft.tbd-devastator.ai.glb"
+    },
+    {
+      "bytes": 512,
+      "path": "shared/images/d1073d62adc43f45.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 60744,
+      "path": "shared/images/d1581d844bc4b346.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 16737,
+      "path": "shared/images/d191300484b0ac48.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 56746,
+      "path": "shared/images/d2e4d448bb421fdc.none.png",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 619863,
+      "path": "shared/images/d3cbc401abb317f3.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 1448787,
+      "path": "shared/images/d3e025d9d5daf9b8.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 393130,
+      "path": "shared/images/d45ca63edac431f0.none.webp",
+      "producer": "image",
+      "source": "carrier.yorktown.glb"
+    },
+    {
+      "bytes": 254642,
+      "path": "shared/images/d496f6118a70a91e.none.webp",
+      "producer": "image",
+      "source": "submarine.nautilus.glb"
+    },
+    {
+      "bytes": 44895,
+      "path": "shared/images/d525d308636cafc2.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 13138,
+      "path": "shared/images/d5880238e89b3d61.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 50936,
+      "path": "shared/images/d594c18daef04583.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 427926,
+      "path": "shared/images/d69ea99d7e3aae02.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 2322,
+      "path": "shared/images/d9158f26aad1f910.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 8454,
+      "path": "shared/images/d9bbb348d2c9e92e.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 29649,
+      "path": "shared/images/dadff636e55f68a9.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 2738,
+      "path": "shared/images/db8efa2f41586142.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 14064,
+      "path": "shared/images/dba1d644b69dd0cd.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 6605,
+      "path": "shared/images/dcdb411db93864d1.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 12468,
+      "path": "shared/images/dcebf6a9b14e1338.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 65279,
+      "path": "shared/images/de0ee68c668c68b2.none.jpg",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 159520,
+      "path": "shared/images/de8627ebd3106e41.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 566,
+      "path": "shared/images/e11c84d372c88a80.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 3772,
+      "path": "shared/images/e1c26de5ed27e40b.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 2961,
+      "path": "shared/images/e2fbc885b895bd42.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 56142,
+      "path": "shared/images/e30a9ef5c79fe2ef.etc1s.ktx2",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 192703,
+      "path": "shared/images/e32e453c75493038.etc1s.ktx2",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 24407,
+      "path": "shared/images/e3d01c5bfd70794e.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 685,
+      "path": "shared/images/e54563de6debb9b0.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 1908,
+      "path": "shared/images/e5cf8adcf5e694ce.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 4831,
+      "path": "shared/images/e7c1c869b67496e4.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 213333,
+      "path": "shared/images/e8bb1dc1247a102e.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 4354,
+      "path": "shared/images/e8d2e6dab35bc6a5.none.jpg",
+      "producer": "image",
+      "source": "aircraft.mitsubishi-a6m3.glb"
+    },
+    {
+      "bytes": 25262,
+      "path": "shared/images/e8e235ff1dd62838.none.png",
+      "producer": "image",
+      "source": "enterprise.glb"
+    },
+    {
+      "bytes": 1529,
+      "path": "shared/images/e9a45c70f013ea5e.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 886,
+      "path": "shared/images/eb773891d9c2d99f.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 90763,
+      "path": "shared/images/ebd85b44c0963132.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 743686,
+      "path": "shared/images/eca1f439bfafbc83.none.webp",
+      "producer": "image",
+      "source": "carrier.hiryu.glb"
+    },
+    {
+      "bytes": 2698,
+      "path": "shared/images/eceb6185676b7207.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 1175,
+      "path": "shared/images/ed141eedc1c39d06.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 26386,
+      "path": "shared/images/ee414a207da92f93.none.jpg",
+      "producer": "image",
+      "source": "b25-mitchell.glb"
+    },
+    {
+      "bytes": 685,
+      "path": "shared/images/ee81d5bc2587d762.uastc.ktx2",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 2135,
+      "path": "shared/images/ef1ac48e14a7b03a.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 779306,
+      "path": "shared/images/ef7079cf19cf9157.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 60849,
+      "path": "shared/images/f223caa84843b974.none.jpg",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 536,
+      "path": "shared/images/f3ac69f856b0e6e1.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 7157,
+      "path": "shared/images/f73afad74ce92370.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 92318,
+      "path": "shared/images/f79044696262ee6c.none.webp",
+      "producer": "image",
+      "source": "deck-crew.glb"
+    },
+    {
+      "bytes": 3199,
+      "path": "shared/images/f8011cf658a81294.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 2964,
+      "path": "shared/images/f9159841a7741e3d.none.jpg",
+      "producer": "image",
+      "source": "hornet.glb"
+    },
+    {
+      "bytes": 15144,
+      "path": "shared/images/fa13a437a39c526e.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 188045,
+      "path": "shared/images/fa48f500b387e4a2.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 14756,
+      "path": "shared/images/fbf1bae716aac7be.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 681831,
+      "path": "shared/images/fc3d84caa0711113.none.png",
+      "producer": "image",
+      "source": "destroyer.samidare.glb"
+    },
+    {
+      "bytes": 30723,
+      "path": "shared/images/fd54add031bb04f7.none.jpg",
+      "producer": "image",
+      "source": "akagi.glb"
+    },
+    {
+      "bytes": 5614,
+      "path": "shared/images/fde9c2b8affe54d9.none.webp",
+      "producer": "image",
+      "source": "boat.pt59.glb"
+    },
+    {
+      "bytes": 183313,
+      "path": "shared/images/ff38bc2b7abf6f6f.none.png",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 2370,
+      "path": "shared/images/ffdccc4f4eb97f8a.none.jpg",
+      "producer": "image",
+      "source": "aircraft.douglas-sbd3.glb"
+    },
+    {
+      "bytes": 24756,
+      "path": "structures.garrison-camp.623b822c.glb",
+      "producer": "audio+ktx2+model",
+      "source": "structures.garrison-camp.glb"
+    },
+    {
+      "bytes": 16488,
+      "path": "structures.radar-station.6aed4746.glb",
+      "producer": "audio+ktx2+model",
+      "source": "structures.radar-station.glb"
+    },
+    {
+      "bytes": 312304,
+      "path": "submarine.i168.849093a7.glb",
+      "producer": "audio+ktx2+model",
+      "source": "submarine.i168.glb"
+    },
+    {
+      "bytes": 15344,
+      "path": "submarine.i168.coarse.ad194b1a.glb",
+      "producer": "coarse",
+      "source": "submarine.i168.glb"
+    },
+    {
+      "bytes": 15952,
+      "path": "submarine.nautilus.coarse.c6cac9a7.glb",
+      "producer": "coarse",
+      "source": "submarine.nautilus.glb"
+    },
+    {
+      "bytes": 312748,
+      "path": "submarine.nautilus.ee9bebaf.glb",
+      "producer": "audio+ktx2+model",
+      "source": "submarine.nautilus.glb"
+    },
+    {
+      "bytes": 74580,
+      "path": "weapon.rear-gun.6cdb9fb4.glb",
+      "producer": "audio+ktx2+model",
+      "source": "weapon.rear-gun.glb"
+    },
+    {
+      "bytes": 30448,
+      "path": "weapon.rear-gun.coarse.18fd6c29.glb",
+      "producer": "coarse",
+      "source": "weapon.rear-gun.glb"
+    },
+    {
+      "bytes": 255584,
+      "path": "weapon.torpedo.8b9093c2.glb",
+      "producer": "audio+ktx2+model",
+      "source": "weapon.torpedo.glb"
+    },
+    {
+      "bytes": 25232,
+      "path": "weapon.torpedo.coarse.4d581468.glb",
+      "producer": "coarse",
+      "source": "weapon.torpedo.glb"
+    }
+  ],
+  "pipelineVersion": 10
+}
