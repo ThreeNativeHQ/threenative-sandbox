@@ -1,6 +1,6 @@
 /**
  * Gameplay reel: short clips filmed frame-stepped on a fake page clock, so the video is a smooth
- * 30 fps whatever the host draws in real time. Keys drive the aircraft where a person would
+ * 60 fps whatever the host draws in real time. Keys drive the aircraft where a person would
  * (throttle, stick, guns, bomb, views); the dives and the gunner's aim are scripted for framing.
  *
  *   MIDWAY_URL=... MIDWAY_REEL=~/Downloads/x tools/capture-lock.sh node tools/capture-reel.mjs
@@ -11,7 +11,8 @@ import { chromium } from "playwright";
 
 const URL = process.env.MIDWAY_URL || "http://127.0.0.1:5311";
 const OUT = process.env.MIDWAY_REEL || "screenshots/reel";
-const FPS = 30;
+// 60 fps, one frame per fixed sim step: at 30 every frame skipped a step and the reel read as laggy.
+const FPS = Number(process.env.MIDWAY_REEL_FPS || 60);
 const ONLY = process.env.MIDWAY_CLIPS?.split(",");
 const browser = await chromium.launch({ headless: false, args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--disable-gpu-sandbox", "--ignore-gpu-blocklist", "--ozone-platform=x11"] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
@@ -133,23 +134,27 @@ try {
     let bombed = false, pulling = false;
     return async () => {
       await invulnerable();
-      const st = await page.evaluate((pulling) => {
+      const st = await page.evaluate(([pulling, turn]) => {
         const b = window.midway.battle, p = b.player, t = b.ships.find((x) => x.id === window.__diveTarget);
-        const tti = Math.hypot(t.x - p.x, t.z - p.z, p.y) / Math.max(60, p.speed);
+        // Lead by what is in flight: rounds at ~850 m/s while the guns fire, the bomb's fall from
+        // the release height after. Leading by the aircraft's own arrival time (~10 s) put the
+        // aim point ~150 m ahead of the carrier, so the guns raked open water.
+        const range = Math.hypot(t.x - p.x, t.z - p.z, p.y);
+        const tti = p.y > 600 ? range / (850 + p.speed) : p.y / Math.max(60, p.speed);
         const lx = t.x + Math.sin(t.heading) * t.speed * tti, lz = t.z - Math.cos(t.heading) * t.speed * tti;
         const dx = lx - p.x, dz = lz - p.z, flat = Math.hypot(dx, dz);
         const want = Math.atan2(dx, -dz), err = Math.atan2(Math.sin(want - p.heading), Math.cos(want - p.heading));
         if (!pulling) {
           // Small corrections only: a yanked attitude loads the airframe past 7.5 g and it fails.
-          const heading = p.heading + Math.max(-0.006, Math.min(0.006, err));
-          const pitchWant = -Math.atan2(p.y - 12, flat);
-          const pitch = p.pitch + Math.max(-0.006, Math.min(0.006, pitchWant - p.pitch));
+          const heading = p.heading + Math.max(-turn, Math.min(turn, err));
+          const pitchWant = -Math.atan2(p.y - 16, flat);
+          const pitch = p.pitch + Math.max(-turn, Math.min(turn, pitchWant - p.pitch));
           p.flight?.setAttitude?.(heading, pitch, 0);
         }
-        return { y: p.y, dist: Math.hypot(flat, p.y), lost: p.mode !== "flight", brakes: p.brakes };
-      }, pulling);
+        return { y: p.y, dist: Math.hypot(flat, p.y), onTarget: Math.abs(err) < 0.05, lost: p.mode !== "flight", brakes: p.brakes };
+      }, [pulling, 0.18 / FPS]);
       if (st.lost) return "stop";
-      if (!pulling) await hold("Space", st.dist < 1100);
+      if (!pulling) await hold("Space", st.dist < 1000 && st.onTarget);
       if (!bombed && st.y < 420) { bombed = true; await tap("KeyB"); }
       if (!pulling && st.y < 260) { pulling = true; await hold("Space", false); await hold("ArrowDown", true); if (st.brakes) await tap("KeyF"); }
     };

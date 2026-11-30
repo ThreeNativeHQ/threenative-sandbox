@@ -61,8 +61,10 @@ export class Whitewater {
     // each parcel's own drag — so they memoise it against the dt it was computed for instead,
     // which is the same double, computed once per parcel life rather than once per step.
     const bubbleDecay=Math.exp(-2.8*dt);
+    let live=0;
     for(let i=0;i<this.capacity;i++){
       const k=i*4,age=time-p[k+3];if(age<=1e-9||age>=v[k+3]||v[k+3]<=0)continue;
+      live++;
       const kind=s[k+1],size=s[k],seed=s[k+2],ox=p[k],oy=p[k+1],oz=p[k+2];
       if(kind===3){
         wave.flowAt(ox,oz,flow);
@@ -135,7 +137,9 @@ export class Whitewater {
         if(child>=0){s[k]=small;v[k]=vx+dx;v[k+2]=vz+dz;this.flags[i]=1;this.flags[child]=1;this.stats.breakups++;}
       }
     }
-    this.dirty=true;
+    // Only a step that moved a parcel is a new image: an idle pool re-uploaded all three
+    // 192 KB instance buffers every frame for the rest of the session.
+    if(live>0)this.dirty=true;
   }
   reset(){
     this.start.fill(0);for(let i=0;i<this.capacity;i++)this.start[i*4+3]=-1000;

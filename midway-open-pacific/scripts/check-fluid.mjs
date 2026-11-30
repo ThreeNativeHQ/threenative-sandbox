@@ -13,6 +13,10 @@ assert.ok(water.stats.returnImpulse>0&&wave.energy()>0,'droplet drives actual wa
 assert.equal(water.counts().foam,1,'water parcel becomes floating foam');
 assert.ok(Math.abs(water.start[1]-height(water.start[0],water.start[2],2)-.055)<1e-5,'foam rides the same deformed surface');
 water.reset();wave.reset();
+{const idle=new Whitewater({wave,heightAt:height,capacity:64});idle.dirty=false;idle.step(1/120,1/120);
+assert.equal(idle.dirty,false,'an idle pool is not a new image: no buffer re-upload every frame');
+idle.emit(0,4,0,0,1,0,.2,0,2,.5,.1);idle.dirty=false;idle.step(1/120,2/120);assert.equal(idle.dirty,true,'a moving parcel is');}
+wave.reset();
 water.emit(0,-.1,0,0,1,0,.2,2,8,.5,.1);
 for(let i=1;i<=120;i++)water.step(1/120,i/120);
 assert.equal(water.stats.bubblePops,1,'rising bubble pops');
