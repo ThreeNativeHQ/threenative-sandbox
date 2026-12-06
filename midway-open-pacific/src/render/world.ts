@@ -6,7 +6,7 @@ import { ROLE_AIRFRAMES } from "../sim/battle.js";
 import { REAR_RELOAD_SECONDS } from "../sim/armament.js";
 import { axesOf } from "../sim/flight.js";
 import { distance2, forward, localPoint } from "../sim/math.js";
-import { addFloats, ellipsoid, mat, wakeTexture } from "./assets.js";
+import { addFloats, box, ellipsoid, mat, wakeTexture } from "./assets.js";
 import type { IViewSnapshot } from "../ui/hud-input.js";
 import { type CarrierModelId, createCarrier, createIjnCarrier, createMitchell, shipModelFor } from "./imported-ships.js";
 import { attachCockpitInterior, createAirframe, createDouglas, animateDouglas, animateImportedAirframe, disposeAirframe, resetAirframeAnimation, spinPropeller } from "./imported-aircraft.js";
@@ -659,8 +659,57 @@ export class WorldView {
       this.buildShip(s);
     } catch (error) {
       if (!(error instanceof ModelPendingError)) throw error;
-      this.pendingShips.push(s);
+      if (!this.meshes.has(s.id)) this.buildShipProxy(s);
+      if (!this.pendingShips.includes(s)) this.pendingShips.push(s);
     }
+  }
+
+  private buildShipProxy(s: any): void {
+    const len = s.hullLength || 110;
+    const beam = s.hullBeam || 13;
+    const freeboard =
+      s.kind === "carrier"
+        ? Math.max(12, (s.deckHeight || 16) - 1.5)
+        : s.kind === "sub"
+          ? 2.2
+          : s.kind === "cruiser"
+            ? 7.5
+            : 5.2;
+    const hullH = freeboard + 2;
+    const hullY = (freeboard - 2) * 0.5;
+    const hullColor = s.kind === "sub" ? 0x31383e : s.team === "us" ? 0x44505c : 0x5c6268;
+    const proxy = new T.Group();
+    proxy.name = `${s.name} (proxy)`;
+    proxy.userData.streamingProxy = true;
+    // Tapered hull aligned with world frame (-Z bow, +Z stern) from y = -2 m to freeboard.
+    box(proxy, beam * 0.92, hullH, len * 0.56, 0, hullY, 0, hullColor);
+    box(proxy, beam * 0.58, hullH * 0.96, len * 0.24, 0, hullY, -len * 0.36, hullColor);
+    box(proxy, beam * 0.28, hullH * 0.9, len * 0.14, 0, hullY, -len * 0.45, hullColor);
+    box(proxy, beam * 0.68, hullH * 0.92, len * 0.22, 0, hullY, len * 0.36, hullColor);
+    if (s.kind === "carrier") {
+      const deckY = s.deckHeight || freeboard + 1;
+      const deckColor = s.team === "us" ? 0x4b535c : 0x917e62;
+      const islandSide = s.name === "Akagi" || s.name === "Hiryu" ? -1 : 1;
+      box(proxy, beam * 0.96, 1.5, len * 0.94, 0, deckY, 0, deckColor);
+      box(proxy, beam * 0.16, 11, len * 0.12, islandSide * beam * 0.36, deckY + 5.5, -len * 0.05, hullColor);
+    } else if (s.kind === "sub") {
+      box(proxy, beam * 0.38, 4.2, len * 0.12, 0, freeboard + 2.1, -len * 0.04, 0x282f35);
+    } else {
+      box(proxy, beam * 0.62, freeboard * 1.4, len * 0.18, 0, freeboard + freeboard * 0.7, -len * 0.16, hullColor);
+      box(proxy, beam * 0.34, freeboard * 1.3, len * 0.08, 0, freeboard + freeboard * 0.65, len * 0.02, hullColor);
+      box(proxy, beam * 0.52, freeboard * 0.75, len * 0.16, 0, freeboard + freeboard * 0.375, len * 0.22, hullColor);
+    }
+    proxy.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+    markReflected(proxy);
+    proxy.visible = false;
+    this.scene.add(proxy);
+    this.meshes.set(s.id, proxy);
+    this.freezeStatic(proxy);
   }
 
   private buildIslandOrDefer(): void {
@@ -688,21 +737,46 @@ export class WorldView {
    */
   /** Set once the late fleet streams: from then on a hull's stand-in merges in frame slices. */
   private sliceStandIns = false;
+  private buildStreamedQueue: Promise<void> = Promise.resolve();
 
-  async buildStreamed(): Promise<void> {
+  buildStreamed(): Promise<void> {
+    const run = this.buildStreamedQueue.then(() => this.flushStreamed());
+    this.buildStreamedQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async flushStreamed(): Promise<void> {
     this.sliceStandIns = true;
-    // One ship per slice with a frame between, so the late fleet never lands as one long task.
-    // ponytail: a single ship still builds in one task — Akagi's merged stand-in is ~220 ms on this
-    // desktop; cook the stand-in offline (PRD-860 Phase 3 LOD chain) if that hitch ever shows.
+    const staged: Array<{ s: any; mesh: T.Group }> = [];
+    const remaining: any[] = [];
     await addInSlices(this.pendingShips.splice(0), (s) => {
-      this.buildShipOrDefer(s);
-      const mesh = this.meshes.get(s.id);
-      if (mesh) this.streamedRoots.push(mesh);
+      const existing = this.meshes.get(s.id);
+      const hasProxy = existing?.userData?.streamingProxy === true;
+      try {
+        const mesh = this.buildShip(s, !hasProxy);
+        if (hasProxy) staged.push({ s, mesh });
+        else this.streamedRoots.push(mesh);
+      } catch (error) {
+        if (!(error instanceof ModelPendingError)) throw error;
+        remaining.push(s);
+      }
     }, { marker: false });
+    this.pendingShips.push(...remaining);
     if (this.islandPending) this.buildIslandOrDefer();
-    // ponytail: main-pass compile only; the shadow and mirror variants of a streamed hull build on
-    // its first such draw, which is far out at sea. Extend warmHiddenPasses if that ever hitches.
     for (const root of this.streamedRoots.splice(0)) await this.compileRevealed(root);
+    for (const { s, mesh } of staged) {
+      await this.compileRevealed(mesh);
+      const previous = this.meshes.get(s.id);
+      if (previous?.userData?.streamingProxy === true) {
+        mesh.position.copy(previous.position);
+        mesh.rotation.copy(previous.rotation);
+        mesh.visible = previous.visible;
+        previous.removeFromParent();
+        this.forgetFrozen(previous);
+        this.disposeModel(previous);
+      }
+      this.meshes.set(s.id, mesh);
+    }
   }
 
   /** Fit the late cockpit interior into every player airframe built so far, then compile it. */
@@ -714,9 +788,9 @@ export class WorldView {
     }
   }
 
-  private buildShip(s: any): void {
+  private buildShip(s: any, attach = true): T.Group {
+    let mesh!: T.Group;
     {
-      let mesh: T.Group;
       const classId = HULL_CLASS_BY_NAME[s.name] ?? FALLBACK_HULL_BY_KIND[s.team as string]?.[s.kind as string];
       if (classId) {
         const detailed = shipModelFor(classId);
@@ -812,9 +886,10 @@ export class WorldView {
       // for that one frame. `update` places it and applies the far-field gate from then on.
       mesh.visible = false;
       this.scene.add(mesh);
-      this.meshes.set(s.id, mesh);
+      if (attach) this.meshes.set(s.id, mesh);
       this.freezeStatic(mesh);
     }
+    return mesh;
   }
 
   /**
@@ -946,13 +1021,14 @@ export class WorldView {
    */
   warmUpDone: Promise<number> | null = null;
 
-  warmUpViews(): Promise<void> {
+  warmUpViews(revealed: Promise<unknown> = Promise.resolve()): Promise<void> {
     this.warmAnimators();
     const passes = this.runWarmPasses();
-    // The player-view half is chained off the held half but deferred past a task boundary, so the
-    // briefing the gate just revealed paints before the rear station's synchronous build takes the
-    // thread. `warmUpDone` still resolves only once both halves have settled.
-    this.warmUpDone = passes
+    // The player-view half waits for `revealed` (Midway: the first frame past the reveal and the
+    // cooked rear station), then a task boundary. Chained off the held passes alone it ran before
+    // the reveal and delayed it by the whole procedural station build (3.2 s measured).
+    // `warmUpDone` still resolves only once both halves have settled.
+    this.warmUpDone = Promise.all([passes, revealed])
       .then(() => new Promise<void>((resolve) => setTimeout(() => resolve(this.runWarmViews()), 0)))
       .then(() => performance.now());
     return passes;
@@ -1693,7 +1769,12 @@ export class WorldView {
     this.particles.update(b, this.camera.position);
     this.updateTimes.particles = performance.now() - t;
     t = performance.now();
-    this.ocean.update(this.camera.position, time, b.ships);
+    this.ocean.update(
+      this.camera.position,
+      time,
+      b.ships.filter((s: any) => this.meshes.has(s.id) && distance2(s, this.camera.position) < FAR_HULL),
+      FAR_HULL,
+    );
     this.updateTimes.ocean = performance.now() - t;
     t = performance.now();
     // Keep the shadow camera's mask carrying the proxy bit even if the main camera's mask moves.

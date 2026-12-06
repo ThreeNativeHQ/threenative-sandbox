@@ -4,6 +4,14 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@threenative/core': file:vendor/threenative-core-0.3.35.tgz
+  '@threenative/assets': file:vendor/threenative-assets-0.3.37.tgz
+  '@threenative/terrain': file:vendor/threenative-terrain-0.1.31.tgz
+  '@threenative/three-native': file:vendor/threenative-three-native-0.3.35.tgz
+  '@threenative/runtime-native': file:vendor/threenative-runtime-native-0.3.36.tgz
+  create-threenative: file:vendor/create-threenative-0.2.40.tgz
+
 patchedDependencies:
   '@tailwindcss/node@4.3.3':
     hash: e5decbc72f46c0747e26e2ca910e92936f157872011d75fbd32d3d3bcf0d3c1a
@@ -20,14 +28,14 @@ importers:
   .:
     dependencies:
       '@threenative/core':
-        specifier: file:vendor/threenative-core-0.3.28-ripple-settle.tgz
-        version: file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
+        specifier: file:vendor/threenative-core-0.3.35.tgz
+        version: file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
       '@threenative/physics':
         specifier: 0.3.28
-        version: 0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
+        version: 0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       '@threenative/ui':
         specifier: 0.3.28
-        version: 0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+        version: 0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
       react:
         specifier: 19.2.0
         version: 19.2.0
@@ -48,14 +56,14 @@ importers:
         specifier: 4.3.3
         version: 4.3.3(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
       '@threenative/assets':
-        specifier: 0.3.30
-        version: 0.3.30(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
+        specifier: file:vendor/threenative-assets-0.3.37.tgz
+        version: file:vendor/threenative-assets-0.3.37.tgz(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
       '@threenative/playtest':
         specifier: 0.3.28
         version: 0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       '@threenative/runtime-native':
-        specifier: 0.3.29
-        version: 0.3.29(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
+        specifier: file:vendor/threenative-runtime-native-0.3.36.tgz
+        version: file:vendor/threenative-runtime-native-0.3.36.tgz(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
       '@types/react':
         specifier: 19.2.0
         version: 19.2.0
@@ -69,8 +77,8 @@ importers:
         specifier: 6.0.5
         version: 6.0.5(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
       create-threenative:
-        specifier: 0.2.33
-        version: 0.2.33(a7d26a1d7672a0187f6a690b218a4f87)
+        specifier: file:vendor/create-threenative-0.2.40.tgz
+        version: file:vendor/create-threenative-0.2.40.tgz(aec4aa9bd1f6c48ee49ed810e99f2001)
       esbuild:
         specifier: 0.27.0
         version: 0.27.0
@@ -446,6 +454,12 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
+  '@img/sharp-darwin-arm64@0.35.6':
+    resolution: {integrity: sha512-KYADSb7k/uEBsH4qROTt7d3Kyw/6EhJ7U3cfAnS3lNLahelMWpLkCNkkYQEcC0fvo2B5v4zbRS+iNvcARKS57A==}
+    engines: {node: '>=20.9.0'}
+    cpu: [arm64]
+    os: [darwin]
+
   '@img/sharp-darwin-x64@0.34.5':
     resolution: {integrity: sha512-YNEFAF/4KQ/PeW0N+r+aVVsoIY0/qxxikF2SWdp+NRkmMB7y9LBZAVqQ4yhGCm/H3H270OSykqmQMKLBhBJDEw==}
     engines: {node: ^18.17.0 || ^20.3.0 || >=21.0.0}
@@ -458,8 +472,19 @@ packages:
     cpu: [x64]
     os: [darwin]
 
+  '@img/sharp-darwin-x64@0.35.6':
+    resolution: {integrity: sha512-JmPryNzWaIMVgJp0wtGH9Cnzg2y9iZBCh0ZpydpjX81GrrJ6TV5fdZ2iqY/41dzXZNi7zUfNCrOEO/gyxb9WzA==}
+    engines: {node: '>=20.9.0'}
+    cpu: [x64]
+    os: [darwin]
+
   '@img/sharp-freebsd-wasm32@0.35.4':
     resolution: {integrity: sha512-lIsKw/BU+kjB4eZjxrYrZmwOJYi3Ajrv66iAlBmUPyKc3HpnloevB1g3wxGD9P/5BbQ1brBGl65VRRrCvQDEqA==}
+    engines: {node: '>=20.9.0'}
+    os: [freebsd]
+
+  '@img/sharp-freebsd-wasm32@0.35.6':
+    resolution: {integrity: sha512-LJKJXPzEEodPm/sxojGM3Hyw+ZRLEyiGWb7kbFSKp45Myu5z6Nz8AtXvPxRPYLqrovf57fVx2vMJjp8QpyK1kw==}
     engines: {node: '>=20.9.0'}
     os: [freebsd]
 
@@ -473,6 +498,11 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
+  '@img/sharp-libvips-darwin-arm64@1.3.5':
+    resolution: {integrity: sha512-MJiGpG6czDeMzK6UdnrrCLYJEouGtLtsqiZZK8MOk0i+GPuKQ+lcpt7Hdi28h5Q0PLGpgTSm1AdWtAxSn6CD+A==}
+    cpu: [arm64]
+    os: [darwin]
+
   '@img/sharp-libvips-darwin-x64@1.2.4':
     resolution: {integrity: sha512-1IOd5xfVhlGwX+zXv2N93k0yMONvUlANylbJw1eTah8K/Jtpi15KC+WSiaX/nBmbm2HxRM1gZ0nSdjSsrZbGKg==}
     cpu: [x64]
@@ -480,6 +510,11 @@ packages:
 
   '@img/sharp-libvips-darwin-x64@1.3.3':
     resolution: {integrity: sha512-FVJZ5mITMobmXIz/hPDTw0EintTW5H3WfrxwLqEqjiIihlu+hVRyGrFQ60xl0Lxn7Bt3zdpevPaQi0HEzqz9fw==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@img/sharp-libvips-darwin-x64@1.3.5':
+    resolution: {integrity: sha512-jFJxbGYWkY2heVwjNBMGq0C3p/iXO185mnTXXHmMsSU++/gUJRKRaeyEkNXAMq4/G5S+0wgI9cgJi6uPI+N1xw==}
     cpu: [x64]
     os: [darwin]
 
@@ -493,6 +528,11 @@ packages:
     cpu: [arm64]
     os: [linux]
 
+  '@img/sharp-libvips-linux-arm64@1.3.5':
+    resolution: {integrity: sha512-uobFASVW42cKPBb+Vzk/ISzq9POzJ2BurZFvZqamTctzBxcAHc8mOBg3m+kxywHoDaOFziZeTg6uCcMv3s3vkA==}
+    cpu: [arm64]
+    os: [linux]
+
   '@img/sharp-libvips-linux-arm@1.2.4':
     resolution: {integrity: sha512-bFI7xcKFELdiNCVov8e44Ia4u2byA+l3XtsAj+Q8tfCwO6BQ8iDojYdvoPMqsKDkuoOo+X6HZA0s0q11ANMQ8A==}
     cpu: [arm]
@@ -500,6 +540,11 @@ packages:
 
   '@img/sharp-libvips-linux-arm@1.3.3':
     resolution: {integrity: sha512-3rbU4vqXXc3hY/OiXdl52xZvT0F1yEngWfvqudtPJg/KkyiaQw2DRsFrNzpmLvfavbwOq3qXn36GP8obHRULQA==}
+    cpu: [arm]
+    os: [linux]
+
+  '@img/sharp-libvips-linux-arm@1.3.5':
+    resolution: {integrity: sha512-rxz62CIW3nu8nVQtjNzLsxU3I590vF3KyD5WIlGAxkFRAF8SRgCxuwJDxMUDFoRXDohHFuBO9l3KNOBY4FfPzQ==}
     cpu: [arm]
     os: [linux]
 
@@ -513,6 +558,11 @@ packages:
     cpu: [ppc64]
     os: [linux]
 
+  '@img/sharp-libvips-linux-ppc64@1.3.5':
+    resolution: {integrity: sha512-GGNQrxW1GlzSrAYU1s0e6Uf8w24xefGnqxdeC5nebMq/3vG5zhn1nejvUOEmCP97K2W8OnE3jkz+mJiYZonR9g==}
+    cpu: [ppc64]
+    os: [linux]
+
   '@img/sharp-libvips-linux-riscv64@1.2.4':
     resolution: {integrity: sha512-oVDbcR4zUC0ce82teubSm+x6ETixtKZBh/qbREIOcI3cULzDyb18Sr/Wcyx7NRQeQzOiHTNbZFF1UwPS2scyGA==}
     cpu: [riscv64]
@@ -520,6 +570,11 @@ packages:
 
   '@img/sharp-libvips-linux-riscv64@1.3.3':
     resolution: {integrity: sha512-HjPVx7yKz+0lqdhDlTw1tt90wamBoxhiXpvl1XZpJLiHH4RCJ5yDTqH+VlYPv2fwFs89JFw4c1IexYOcQUi4IQ==}
+    cpu: [riscv64]
+    os: [linux]
+
+  '@img/sharp-libvips-linux-riscv64@1.3.5':
+    resolution: {integrity: sha512-GPkVkpYZ0SUIntq4rVW5rdw9MDYCMHnRk4rk7jUb9kyBHaK4hZIyzaco5c4scbcOrihrx00ju2moYIVwaQb76g==}
     cpu: [riscv64]
     os: [linux]
 
@@ -533,6 +588,11 @@ packages:
     cpu: [s390x]
     os: [linux]
 
+  '@img/sharp-libvips-linux-s390x@1.3.5':
+    resolution: {integrity: sha512-euEyiYAiYzQsQaMiD2ozdHIhv6z7zpQAQ/+DF4U+rK+WX5O/HOtoUG4gzE9RDG3SnH14fjmb0doIETOmSXIXnQ==}
+    cpu: [s390x]
+    os: [linux]
+
   '@img/sharp-libvips-linux-x64@1.2.4':
     resolution: {integrity: sha512-tJxiiLsmHc9Ax1bz3oaOYBURTXGIRDODBqhveVHonrHJ9/+k89qbLl0bcJns+e4t4rvaNBxaEZsFtSfAdquPrw==}
     cpu: [x64]
@@ -540,6 +600,11 @@ packages:
 
   '@img/sharp-libvips-linux-x64@1.3.3':
     resolution: {integrity: sha512-4vKmvAst9nrowcqquKFAyZJUDolUaIp8uRiN0mWFguJ1IplC9/pitXtlnnlU4aa/eJw3J7i67V+pwUL+wZGdsA==}
+    cpu: [x64]
+    os: [linux]
+
+  '@img/sharp-libvips-linux-x64@1.3.5':
+    resolution: {integrity: sha512-3VGDsRGFGVidz6AIeLWYxNlo6yZizVkEr0O3dgex6rsNHtCm6jgIj6bseSfOamn8Nq/Hcw6JZ9TxTT5ASjy+Sg==}
     cpu: [x64]
     os: [linux]
 
@@ -553,6 +618,11 @@ packages:
     cpu: [arm64]
     os: [linux]
 
+  '@img/sharp-libvips-linuxmusl-arm64@1.3.5':
+    resolution: {integrity: sha512-9HL8D3phclHet2O7tYDc2iCvXWwK53K2Aq8vAhyRP0sGlaaPkNrjPSIHB0Zv70OV/k2XEOfM/R/TOQZf5YqTuA==}
+    cpu: [arm64]
+    os: [linux]
+
   '@img/sharp-libvips-linuxmusl-x64@1.2.4':
     resolution: {integrity: sha512-+LpyBk7L44ZIXwz/VYfglaX/okxezESc6UxDSoyo2Ks6Jxc4Y7sGjpgU9s4PMgqgjj1gZCylTieNamqA1MF7Dg==}
     cpu: [x64]
@@ -560,6 +630,11 @@ packages:
 
   '@img/sharp-libvips-linuxmusl-x64@1.3.3':
     resolution: {integrity: sha512-fj8Mv0HHfD1Rr+4I68+3agJynxDWtBFgicTbSOb9Bke6pIwzGcJ+RX/yHjmiEGFMCavY/dxvem7MyNaJF+wDiw==}
+    cpu: [x64]
+    os: [linux]
+
+  '@img/sharp-libvips-linuxmusl-x64@1.3.5':
+    resolution: {integrity: sha512-jqKulDPZucLJvnGhItA8h48eIiV8NbN5pPhYfv2KOYAA7JhuKSLIyrkhXcSoOpeTGpp6M9ALEPWR3WSD1lWTFg==}
     cpu: [x64]
     os: [linux]
 
@@ -571,6 +646,12 @@ packages:
 
   '@img/sharp-linux-arm64@0.35.4':
     resolution: {integrity: sha512-De4jpEnAU8Hd5oT0j1G3uL4ZvTuipVMn7YC6vPaJhy6/7EwEae0SVAoBrUMYQbkLGDm85taVWwuPc1a44LTzCQ==}
+    engines: {node: '>=20.9.0'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@img/sharp-linux-arm64@0.35.6':
+    resolution: {integrity: sha512-XcdFuf3VFqBnbe6GzK2HJVrm4qxZFjvVt7MUO3+kIY2vVVt92/6RgnFlyYPr2jIMMYh2L0u3y6Cu51W+vlDeXg==}
     engines: {node: '>=20.9.0'}
     cpu: [arm64]
     os: [linux]
@@ -587,6 +668,12 @@ packages:
     cpu: [arm]
     os: [linux]
 
+  '@img/sharp-linux-arm@0.35.6':
+    resolution: {integrity: sha512-Bt+upJ9wz8U77LRFAX+Js8m4YV77rSJzQaproiujWp+iuGixrb5K7fiB45r4z6Ggr2bNKtwOTAAYz/QwfLtGjw==}
+    engines: {node: '>=20.9.0'}
+    cpu: [arm]
+    os: [linux]
+
   '@img/sharp-linux-ppc64@0.34.5':
     resolution: {integrity: sha512-7zznwNaqW6YtsfrGGDA6BRkISKAAE1Jo0QdpNYXNMHu2+0dTrPflTLNkpc8l7MUP5M16ZJcUvysVWWrMefZquA==}
     engines: {node: ^18.17.0 || ^20.3.0 || >=21.0.0}
@@ -595,6 +682,12 @@ packages:
 
   '@img/sharp-linux-ppc64@0.35.4':
     resolution: {integrity: sha512-2oYZJeIl4kCcMGk4ouZVjnkCtFrpQFlNEtJ6GbxzhHQchwH0NH/qEb9ykmOl29dqwMq+JhFdZn+1ak2FKhI9fQ==}
+    engines: {node: '>=20.9.0'}
+    cpu: [ppc64]
+    os: [linux]
+
+  '@img/sharp-linux-ppc64@0.35.6':
+    resolution: {integrity: sha512-kjOL3DyNNtMZp/yMMNjak5F0LrAB0tdkI23mq5vLBqKBbT/z4+Xm3BIt588j/1OIuj2/zT37B6HuuL65KLDUJQ==}
     engines: {node: '>=20.9.0'}
     cpu: [ppc64]
     os: [linux]
@@ -611,6 +704,12 @@ packages:
     cpu: [riscv64]
     os: [linux]
 
+  '@img/sharp-linux-riscv64@0.35.6':
+    resolution: {integrity: sha512-Py3xmzx9Kdfon125Y8mhUxty+8HT002EZvXpO/5ChlBUssL7/wTsdioqe90ssgcKUacBIY6XPWDCNy3ga3vO7g==}
+    engines: {node: '>=20.9.0'}
+    cpu: [riscv64]
+    os: [linux]
+
   '@img/sharp-linux-s390x@0.34.5':
     resolution: {integrity: sha512-nQtCk0PdKfho3eC5MrbQoigJ2gd1CgddUMkabUj+rBevs8tZ2cULOx46E7oyX+04WGfABgIwmMC0VqieTiR4jg==}
     engines: {node: ^18.17.0 || ^20.3.0 || >=21.0.0}
@@ -619,6 +718,12 @@ packages:
 
   '@img/sharp-linux-s390x@0.35.4':
     resolution: {integrity: sha512-RY0JFY8Fd6RonCBtHz+DvadaPkXDSI1AUn6yWL9TipqkZ1vY8w8evqdgyDFnkm4/K1ve1TvZiaePP5oSd4+WVQ==}
+    engines: {node: '>=20.9.0'}
+    cpu: [s390x]
+    os: [linux]
+
+  '@img/sharp-linux-s390x@0.35.6':
+    resolution: {integrity: sha512-zaUowlVkx7BNhLh4FwTiR3rPK24BzgdS31V2FBdYZPVPqCjevlWj+UyoEvAjUEsaVAIBBWvJ3ykExLgMAIz/rQ==}
     engines: {node: '>=20.9.0'}
     cpu: [s390x]
     os: [linux]
@@ -635,6 +740,12 @@ packages:
     cpu: [x64]
     os: [linux]
 
+  '@img/sharp-linux-x64@0.35.6':
+    resolution: {integrity: sha512-z3/TzV7HWy04uyYKJwZPoUIbiKeFhDZCfDbnSs8QidcXNT+EIWm5TqveYCRqcpN3prdZsG4rp58ImdPZXmeKQQ==}
+    engines: {node: '>=20.9.0'}
+    cpu: [x64]
+    os: [linux]
+
   '@img/sharp-linuxmusl-arm64@0.34.5':
     resolution: {integrity: sha512-fprJR6GtRsMt6Kyfq44IsChVZeGN97gTD331weR1ex1c1rypDEABN6Tm2xa1wE6lYb5DdEnk03NZPqA7Id21yg==}
     engines: {node: ^18.17.0 || ^20.3.0 || >=21.0.0}
@@ -643,6 +754,12 @@ packages:
 
   '@img/sharp-linuxmusl-arm64@0.35.4':
     resolution: {integrity: sha512-KB5jxpfWQTr0nc3xdHtWChdbifHrBGsd2SM62Eyxrl8afikm+f5qGBU75SJIZBT/S1MC8XyacdlXBMSWq6OURA==}
+    engines: {node: '>=20.9.0'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@img/sharp-linuxmusl-arm64@0.35.6':
+    resolution: {integrity: sha512-1Zm1Fls7MArY5PYUDb9NXjm12oKCmhMoT0gd2u+gIzzXURtEe00Z7iBOYmgHmeSOk2vnQt1mQ73wvnRoWLT5Ag==}
     engines: {node: '>=20.9.0'}
     cpu: [arm64]
     os: [linux]
@@ -659,6 +776,12 @@ packages:
     cpu: [x64]
     os: [linux]
 
+  '@img/sharp-linuxmusl-x64@0.35.6':
+    resolution: {integrity: sha512-PW4giS1EckJ9xRssMaqByoapbipIlHqeisneFxzyMfe6DzWm7l0n7P/6pYXisNKVG0YCLpGi2O7SHlap0qn7Fg==}
+    engines: {node: '>=20.9.0'}
+    cpu: [x64]
+    os: [linux]
+
   '@img/sharp-wasm32@0.34.5':
     resolution: {integrity: sha512-OdWTEiVkY2PHwqkbBI8frFxQQFekHaSSkUIJkwzclWZe64O1X4UlUjqqqLaPbUpMOQk6FBu/HtlGXNblIs0huw==}
     engines: {node: ^18.17.0 || ^20.3.0 || >=21.0.0}
@@ -668,8 +791,17 @@ packages:
     resolution: {integrity: sha512-zQnl4Kwp7Q6NHsENtU2T/00Zi+w3AQNwz3+UaTyVBy2FpXrzXzGjndpK61onhZjRtRpQXxCTeqw19bVyXOh7jA==}
     engines: {node: '>=20.9.0'}
 
+  '@img/sharp-wasm32@0.35.6':
+    resolution: {integrity: sha512-rHnklXQRJbyqcbSXK6mKSep9M9XM70xtiYQfwmlgzlWDgXutzvDXRL8Si2lYleuypW1VENqZoupsiKJEaS0kjg==}
+    engines: {node: '>=20.9.0'}
+
   '@img/sharp-webcontainers-wasm32@0.35.4':
     resolution: {integrity: sha512-ESfNkywmCfPNyaZjxooddJQiQ+l/nTpGEOGthxiLnIHXC/CmcBixnfwUleX9mCz9ovrUUvKMap/pm8RYbzfwaA==}
+    engines: {node: '>=20.9.0'}
+    cpu: [wasm32]
+
+  '@img/sharp-webcontainers-wasm32@0.35.6':
+    resolution: {integrity: sha512-N7Bw58M1wpNGLdW7i0PQ79Mrp9btFePJEee68kD1ucxBcMbEwbQHGrzClqDZ1S7eNDK5LuSqs661VwW9LilAlA==}
     engines: {node: '>=20.9.0'}
     cpu: [wasm32]
 
@@ -681,6 +813,12 @@ packages:
 
   '@img/sharp-win32-arm64@0.35.4':
     resolution: {integrity: sha512-iNdlBX9gLVvqe2I3uIJSIKTq6wckP/DYxZtcqxm09x5Gi24DnFBmPAWZmr60ZyYMG0xlzo6goG3670ar+RXvRw==}
+    engines: {node: '>=20.9.0'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@img/sharp-win32-arm64@0.35.6':
+    resolution: {integrity: sha512-KpzGhqW+gri4DQI2qWNSWFluXyX6Ads+9I+zAvfTzBJGPV77M8fx7pNSrt/U9LiYpgQwLFxINl0QpKckYD5h3A==}
     engines: {node: '>=20.9.0'}
     cpu: [arm64]
     os: [win32]
@@ -697,6 +835,12 @@ packages:
     cpu: [ia32]
     os: [win32]
 
+  '@img/sharp-win32-ia32@0.35.6':
+    resolution: {integrity: sha512-c/6yly6sQDY0C4f95WJ798K6pkzVETMrxCoWeaZAS7G/GKdQAgJXZZ410KhTle0xsmVYn1APJgiuSERRIgX4FQ==}
+    engines: {node: ^20.9.0}
+    cpu: [ia32]
+    os: [win32]
+
   '@img/sharp-win32-x64@0.34.5':
     resolution: {integrity: sha512-+29YMsqY2/9eFEiW93eqWnuLcWcufowXewwSNIT6UwZdUUCrM3oFjMWH/Z6/TMmb4hlFenmfAVbpWeup2jryCw==}
     engines: {node: ^18.17.0 || ^20.3.0 || >=21.0.0}
@@ -705,6 +849,12 @@ packages:
 
   '@img/sharp-win32-x64@0.35.4':
     resolution: {integrity: sha512-XtmnYhBcrORsJ4XJngyzr/EWP0hRZLAZRFaApdKuviyqF78+ylxh2y06ZmtULAMOnObJ3ucpN0AcwSWnMowTRg==}
+    engines: {node: '>=20.9.0'}
+    cpu: [x64]
+    os: [win32]
+
+  '@img/sharp-win32-x64@0.35.6':
+    resolution: {integrity: sha512-EUgDbmorr4LYwGXHxhioVad3HkCu3kFVuuDzIQqEKrk6XwOCxXEIgqQchMdZpzfb1rnWLa/jDlC2ZLU5hz6zNQ==}
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [win32]
@@ -738,8 +888,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@modelcontextprotocol/core@2.0.0':
-    resolution: {integrity: sha512-pJCEwGG7Lfr/+PQp9ZTwKXNeO5wzbfKL7H3MYpCorM4oFBoQrdjnBgEoqG+RjhsvS1FKrDbKux+M1HhlnGWqcA==}
+  '@modelcontextprotocol/core@2.4.0':
+    resolution: {integrity: sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q==}
     engines: {node: '>=20'}
 
   '@modelcontextprotocol/sdk@1.31.0':
@@ -752,8 +902,8 @@ packages:
       '@cfworker/json-schema':
         optional: true
 
-  '@modelcontextprotocol/server@2.0.0':
-    resolution: {integrity: sha512-YhHWdHfpFMQfd0prsEnxKeS3Qz3ytIGmsS0sth4KDjnacIT7hxk6hXHkJ9KysxlkvTM+WZAtQbbcUhdoP4Hvtw==}
+  '@modelcontextprotocol/server@2.4.0':
+    resolution: {integrity: sha512-rgR9yxSaAJ+bcsi/XroT/S2AfPiIWloXAnrdfYSCms9ivVju0ishu/wW0J21Ho6+ZOR1r7RyeRbjiRuF87ix5Q==}
     engines: {node: '>=20'}
 
   '@oxc-project/types@0.149.0':
@@ -961,29 +1111,15 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@threenative/assets@0.3.30':
-    resolution: {integrity: sha512-TcPD9iNgOnv+chpbauIxcFj9XJwPruMY/FKZ9AvoW+576wsPT+pYCTuRt2xzNyz9ol6kvLcUHPMn1YiIcrxzPQ==}
-    version: 0.3.30
+  '@threenative/assets@file:vendor/threenative-assets-0.3.37.tgz':
+    resolution: {integrity: sha512-MXsOUEH6VYYqbDrmrb4fyPrMJqhQqRIfkbSm6GJQp6ZzMM3AlmpTxauVBXlD8RQr6bAmUlsKNKCc3pp4flAmPA==, tarball: file:vendor/threenative-assets-0.3.37.tgz}
+    version: 0.3.37
 
-  '@threenative/core@0.3.28':
-    resolution: {integrity: sha512-XLL0nbBR8GcSWi2PmeTuyGLB0IxS5tHWAMkLeC4DIga40JLjFTPBLmrLR896WuGMNIkEeW+st/KuzbG1wr4FPQ==}
+  '@threenative/core@file:vendor/threenative-core-0.3.35.tgz':
+    resolution: {integrity: sha512-fKQm2cCh3MrzEmKfwfpIaoCLbvtpNDOeNIfwkyw/iKHII3lUOoVRFJ6kS4J/o/X1YKgjHam4Jtl9sxsfoaRE7Q==, tarball: file:vendor/threenative-core-0.3.35.tgz}
+    version: 0.3.35
     peerDependencies:
-      '@threenative/playtest': '>=0.3.28 <0.4.0'
-      react: '>=19.2.0 <20'
-      react-reconciler: '>=0.33.0 <0.34'
-    peerDependenciesMeta:
-      '@threenative/playtest':
-        optional: true
-      react:
-        optional: true
-      react-reconciler:
-        optional: true
-
-  '@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz':
-    resolution: {integrity: sha512-GL1cfyeaIrs5UQSHNpr5o+iYb+cnp5vluE4fd4JT/djtRXhvvv6bTJOxbPyHzr6KLRMTDm0j7Z1jHdw6Np6r1Q==, tarball: file:vendor/threenative-core-0.3.28-ripple-settle.tgz}
-    version: 0.3.28
-    peerDependencies:
-      '@threenative/playtest': '>=0.3.28 <0.4.0'
+      '@threenative/playtest': '>=0.3.35 <0.4.0'
       react: '>=19.2.0 <20'
       react-reconciler: '>=0.33.0 <0.34'
     peerDependenciesMeta:
@@ -1017,17 +1153,18 @@ packages:
       three:
         optional: true
 
-  '@threenative/runtime-native@0.3.29':
-    resolution: {integrity: sha512-Jv32UPYDGnvPHPyEFKBbhg2heRPtnZY4sE8TM33wXBn1nVKpAJx2/5rPCM6U9AZJaB0sVMnxZI4qNl13Kyhgew==}
-    version: 0.3.29
+  '@threenative/runtime-native@file:vendor/threenative-runtime-native-0.3.36.tgz':
+    resolution: {integrity: sha512-RWCPWnZMswrOOEcrM8e4CDGFuuXswnjN3Wcxno64LDL5JM3WAGvB2P8a50CslAn3y/nq0jEyWCMIOwIyN1WJwQ==, tarball: file:vendor/threenative-runtime-native-0.3.36.tgz}
+    version: 0.3.36
 
-  '@threenative/terrain@0.1.24':
-    resolution: {integrity: sha512-1Ntc5GmrZ8FX4aw4juS/j/Ss/9YAvIXUEBb6JTmOwOp0cQIqUcHFIp9MMrqxVGI+KMlyitOoavcBt2eFORCO6w==}
+  '@threenative/terrain@file:vendor/threenative-terrain-0.1.31.tgz':
+    resolution: {integrity: sha512-P0/FHjv5BAq7kZHbOXUidnA4A7XUkv3ZQ/lOZH7225/UkWHBVg+4dvQZ7Cms2v7dB9WqNnJ3Ld5WnbW6NuRV5w==, tarball: file:vendor/threenative-terrain-0.1.31.tgz}
+    version: 0.1.31
     hasBin: true
     peerDependencies:
-      '@threenative/core': '>=0.3.28 <0.4.0'
-      '@threenative/physics': '>=0.3.28 <0.4.0'
-      '@threenative/procedural-environment': '>=0.1.14 <0.2.0'
+      '@threenative/core': '>=0.3.35 <0.4.0'
+      '@threenative/physics': '>=0.3.35 <0.4.0'
+      '@threenative/procedural-environment': '>=0.1.21 <0.2.0'
       three: '>=0.187.0 <0.188.0'
       vite: '>=7.0.0 <9.0.0'
     peerDependenciesMeta:
@@ -1040,8 +1177,9 @@ packages:
       vite:
         optional: true
 
-  '@threenative/three-native@0.3.28':
-    resolution: {integrity: sha512-7oe7jCxJMZhKu/7MQtpzfWofQWlqTMlYKpvoFjGaz+imoegD2+K1rY1mb2Mau0KDoiP1U8pWwR0gWdtbz1xhgQ==}
+  '@threenative/three-native@file:vendor/threenative-three-native-0.3.35.tgz':
+    resolution: {integrity: sha512-hGDd9fEar3jpilrYNt5ZYbIA+fOFmTJbXAXUcZj3h7v7JgGh6qOkCg1m6fjzYHWUEW948JMQ1MZ5JtwjTKID2w==, tarball: file:vendor/threenative-three-native-0.3.35.tgz}
+    version: 0.3.35
     peerDependencies:
       three: 0.187.0
 
@@ -1369,12 +1507,13 @@ packages:
     resolution: {integrity: sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw==}
     engines: {node: '>= 0.10'}
 
-  create-threenative@0.2.33:
-    resolution: {integrity: sha512-H5CqW6UiFSwfUW/W+RWRXe1kVXoVdWQhNHcBXmS3xfEnjHiDrCmS+M1SPY8JEvVcetk+jPheC6BkpAoN5E3feg==}
+  create-threenative@file:vendor/create-threenative-0.2.40.tgz:
+    resolution: {integrity: sha512-1+dXvL8Z3EoF9QpZkU5+02RM1cOba1uX/XknmPlOnI8unw5+csgkVzldbQ+jpOfDJBJRLqTktuBEXs97Blq+qQ==, tarball: file:vendor/create-threenative-0.2.40.tgz}
+    version: 0.2.40
     engines: {node: '>=20.19.0', pnpm: '>=10.0.0'}
     hasBin: true
     peerDependencies:
-      '@threenative/assets': '>=0.3.30 <0.4.0'
+      '@threenative/assets': '>=0.3.37 <0.4.0'
 
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
@@ -2320,6 +2459,11 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
+    engines: {node: '>=10'}
+    hasBin: true
+
   send@1.2.1:
     resolution: {integrity: sha512-1gnZf7DFcoIcajTjTwjwuDjzuz4PPcY2StKPlsGAQ1+YH20IRVrBaXSWmdjowTJ6u8Rc01PoYOGHXfP1mYcZNQ==}
     engines: {node: '>= 18'}
@@ -2337,6 +2481,15 @@ packages:
 
   sharp@0.35.4:
     resolution: {integrity: sha512-n++8XWcj+jCOr2IOl7h8LbKnGBDY4aPbmprMONBNFdn0ImXqpGVv5zliDs0V9HbmbCQLpbuo2ej9rAoOQTvMDA==}
+    engines: {node: '>=20.9.0'}
+    peerDependencies:
+      '@types/node': '*'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
+  sharp@0.35.6:
+    resolution: {integrity: sha512-6MTx2/BiKtKIqmYG49Rovjaw9pSk/CM8w4Dy6gMCPFKw+ZpK/icwIJQnEGlkIzCR+HS4arUBzxNM6sE9CgNyeA==}
     engines: {node: '>=20.9.0'}
     peerDependencies:
       '@types/node': '*'
@@ -2458,8 +2611,8 @@ packages:
   three@0.187.0:
     resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
 
-  threenative-asset-mcp@0.23.1:
-    resolution: {integrity: sha512-zhj5FEmprv4PNdrJuIFG90DYmUlpezznUx8vVnSkhe6oOkQBXVYmJJwOAMt9+89JNbXPhv0eEhi536PHrK5cCw==}
+  threenative-asset-mcp@0.24.1:
+    resolution: {integrity: sha512-78j0UgSMEk1ESusSQdiftxW03O1V4wy2T9RMPWPKelmladSpSxsLfNIufRCe2E3oetHQW4mV3Ptep57dm0yL5Q==}
     engines: {node: '>=20.19.0'}
     hasBin: true
     peerDependencies:
@@ -2653,6 +2806,9 @@ packages:
 
   zod@4.4.3:
     resolution: {integrity: sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==}
+
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
   zustand@5.0.14:
     resolution: {integrity: sha512-/8tAspM5LMPr28b3fwLYrtdj77ECpfZviaP75CMTnwO8ISyaE4GDIG/9rDDYq/cH9D2Xw2A2RXglLInmVBQB/g==}
@@ -3037,6 +3193,11 @@ snapshots:
       '@img/sharp-libvips-darwin-arm64': 1.3.3
     optional: true
 
+  '@img/sharp-darwin-arm64@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-darwin-arm64': 1.3.5
+    optional: true
+
   '@img/sharp-darwin-x64@0.34.5':
     optionalDependencies:
       '@img/sharp-libvips-darwin-x64': 1.2.4
@@ -3047,9 +3208,19 @@ snapshots:
       '@img/sharp-libvips-darwin-x64': 1.3.3
     optional: true
 
+  '@img/sharp-darwin-x64@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-darwin-x64': 1.3.5
+    optional: true
+
   '@img/sharp-freebsd-wasm32@0.35.4':
     dependencies:
       '@img/sharp-wasm32': 0.35.4
+    optional: true
+
+  '@img/sharp-freebsd-wasm32@0.35.6':
+    dependencies:
+      '@img/sharp-wasm32': 0.35.6
     optional: true
 
   '@img/sharp-libvips-darwin-arm64@1.2.4':
@@ -3058,10 +3229,16 @@ snapshots:
   '@img/sharp-libvips-darwin-arm64@1.3.3':
     optional: true
 
+  '@img/sharp-libvips-darwin-arm64@1.3.5':
+    optional: true
+
   '@img/sharp-libvips-darwin-x64@1.2.4':
     optional: true
 
   '@img/sharp-libvips-darwin-x64@1.3.3':
+    optional: true
+
+  '@img/sharp-libvips-darwin-x64@1.3.5':
     optional: true
 
   '@img/sharp-libvips-linux-arm64@1.2.4':
@@ -3070,10 +3247,16 @@ snapshots:
   '@img/sharp-libvips-linux-arm64@1.3.3':
     optional: true
 
+  '@img/sharp-libvips-linux-arm64@1.3.5':
+    optional: true
+
   '@img/sharp-libvips-linux-arm@1.2.4':
     optional: true
 
   '@img/sharp-libvips-linux-arm@1.3.3':
+    optional: true
+
+  '@img/sharp-libvips-linux-arm@1.3.5':
     optional: true
 
   '@img/sharp-libvips-linux-ppc64@1.2.4':
@@ -3082,10 +3265,16 @@ snapshots:
   '@img/sharp-libvips-linux-ppc64@1.3.3':
     optional: true
 
+  '@img/sharp-libvips-linux-ppc64@1.3.5':
+    optional: true
+
   '@img/sharp-libvips-linux-riscv64@1.2.4':
     optional: true
 
   '@img/sharp-libvips-linux-riscv64@1.3.3':
+    optional: true
+
+  '@img/sharp-libvips-linux-riscv64@1.3.5':
     optional: true
 
   '@img/sharp-libvips-linux-s390x@1.2.4':
@@ -3094,10 +3283,16 @@ snapshots:
   '@img/sharp-libvips-linux-s390x@1.3.3':
     optional: true
 
+  '@img/sharp-libvips-linux-s390x@1.3.5':
+    optional: true
+
   '@img/sharp-libvips-linux-x64@1.2.4':
     optional: true
 
   '@img/sharp-libvips-linux-x64@1.3.3':
+    optional: true
+
+  '@img/sharp-libvips-linux-x64@1.3.5':
     optional: true
 
   '@img/sharp-libvips-linuxmusl-arm64@1.2.4':
@@ -3106,10 +3301,16 @@ snapshots:
   '@img/sharp-libvips-linuxmusl-arm64@1.3.3':
     optional: true
 
+  '@img/sharp-libvips-linuxmusl-arm64@1.3.5':
+    optional: true
+
   '@img/sharp-libvips-linuxmusl-x64@1.2.4':
     optional: true
 
   '@img/sharp-libvips-linuxmusl-x64@1.3.3':
+    optional: true
+
+  '@img/sharp-libvips-linuxmusl-x64@1.3.5':
     optional: true
 
   '@img/sharp-linux-arm64@0.34.5':
@@ -3122,6 +3323,11 @@ snapshots:
       '@img/sharp-libvips-linux-arm64': 1.3.3
     optional: true
 
+  '@img/sharp-linux-arm64@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-linux-arm64': 1.3.5
+    optional: true
+
   '@img/sharp-linux-arm@0.34.5':
     optionalDependencies:
       '@img/sharp-libvips-linux-arm': 1.2.4
@@ -3130,6 +3336,11 @@ snapshots:
   '@img/sharp-linux-arm@0.35.4':
     optionalDependencies:
       '@img/sharp-libvips-linux-arm': 1.3.3
+    optional: true
+
+  '@img/sharp-linux-arm@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-linux-arm': 1.3.5
     optional: true
 
   '@img/sharp-linux-ppc64@0.34.5':
@@ -3142,6 +3353,11 @@ snapshots:
       '@img/sharp-libvips-linux-ppc64': 1.3.3
     optional: true
 
+  '@img/sharp-linux-ppc64@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-linux-ppc64': 1.3.5
+    optional: true
+
   '@img/sharp-linux-riscv64@0.34.5':
     optionalDependencies:
       '@img/sharp-libvips-linux-riscv64': 1.2.4
@@ -3150,6 +3366,11 @@ snapshots:
   '@img/sharp-linux-riscv64@0.35.4':
     optionalDependencies:
       '@img/sharp-libvips-linux-riscv64': 1.3.3
+    optional: true
+
+  '@img/sharp-linux-riscv64@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-linux-riscv64': 1.3.5
     optional: true
 
   '@img/sharp-linux-s390x@0.34.5':
@@ -3162,6 +3383,11 @@ snapshots:
       '@img/sharp-libvips-linux-s390x': 1.3.3
     optional: true
 
+  '@img/sharp-linux-s390x@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-linux-s390x': 1.3.5
+    optional: true
+
   '@img/sharp-linux-x64@0.34.5':
     optionalDependencies:
       '@img/sharp-libvips-linux-x64': 1.2.4
@@ -3170,6 +3396,11 @@ snapshots:
   '@img/sharp-linux-x64@0.35.4':
     optionalDependencies:
       '@img/sharp-libvips-linux-x64': 1.3.3
+    optional: true
+
+  '@img/sharp-linux-x64@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-linux-x64': 1.3.5
     optional: true
 
   '@img/sharp-linuxmusl-arm64@0.34.5':
@@ -3182,6 +3413,11 @@ snapshots:
       '@img/sharp-libvips-linuxmusl-arm64': 1.3.3
     optional: true
 
+  '@img/sharp-linuxmusl-arm64@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-linuxmusl-arm64': 1.3.5
+    optional: true
+
   '@img/sharp-linuxmusl-x64@0.34.5':
     optionalDependencies:
       '@img/sharp-libvips-linuxmusl-x64': 1.2.4
@@ -3190,6 +3426,11 @@ snapshots:
   '@img/sharp-linuxmusl-x64@0.35.4':
     optionalDependencies:
       '@img/sharp-libvips-linuxmusl-x64': 1.3.3
+    optional: true
+
+  '@img/sharp-linuxmusl-x64@0.35.6':
+    optionalDependencies:
+      '@img/sharp-libvips-linuxmusl-x64': 1.3.5
     optional: true
 
   '@img/sharp-wasm32@0.34.5':
@@ -3202,9 +3443,19 @@ snapshots:
       '@emnapi/runtime': 1.11.3
     optional: true
 
+  '@img/sharp-wasm32@0.35.6':
+    dependencies:
+      '@emnapi/runtime': 1.11.3
+    optional: true
+
   '@img/sharp-webcontainers-wasm32@0.35.4':
     dependencies:
       '@img/sharp-wasm32': 0.35.4
+    optional: true
+
+  '@img/sharp-webcontainers-wasm32@0.35.6':
+    dependencies:
+      '@img/sharp-wasm32': 0.35.6
     optional: true
 
   '@img/sharp-win32-arm64@0.34.5':
@@ -3213,16 +3464,25 @@ snapshots:
   '@img/sharp-win32-arm64@0.35.4':
     optional: true
 
+  '@img/sharp-win32-arm64@0.35.6':
+    optional: true
+
   '@img/sharp-win32-ia32@0.34.5':
     optional: true
 
   '@img/sharp-win32-ia32@0.35.4':
     optional: true
 
+  '@img/sharp-win32-ia32@0.35.6':
+    optional: true
+
   '@img/sharp-win32-x64@0.34.5':
     optional: true
 
   '@img/sharp-win32-x64@0.35.4':
+    optional: true
+
+  '@img/sharp-win32-x64@0.35.6':
     optional: true
 
   '@isaacs/cliui@8.0.2':
@@ -3261,9 +3521,9 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@modelcontextprotocol/core@2.0.0':
+  '@modelcontextprotocol/core@2.4.0':
     dependencies:
-      zod: 4.4.3
+      zod: 4.6.7
 
   '@modelcontextprotocol/sdk@1.31.0(zod@4.4.3)':
     dependencies:
@@ -3287,10 +3547,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@modelcontextprotocol/server@2.0.0':
+  '@modelcontextprotocol/server@2.4.0':
     dependencies:
-      '@modelcontextprotocol/core': 2.0.0
-      zod: 4.4.3
+      '@modelcontextprotocol/core': 2.4.0
+      zod: 4.6.7
 
   '@oxc-project/types@0.149.0': {}
 
@@ -3432,12 +3692,12 @@ snapshots:
       tailwindcss: 4.3.3
       vite: 8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1)
 
-  '@threenative/assets@0.3.30(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))':
+  '@threenative/assets@file:vendor/threenative-assets-0.3.37.tgz(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@gltf-transform/core': 4.4.2
       '@gltf-transform/extensions': 4.4.2
       '@gltf-transform/functions': 4.4.2(@types/node@26.5.1)
-      '@threenative/terrain': 0.1.24(b8309882db0edc3cb6122f06cde442f9)
+      '@threenative/terrain': file:vendor/threenative-terrain-0.1.31.tgz(e70336b62e285c4e27f5dce69b068935)
       '@wasm-audio-decoders/ogg-vorbis': 0.1.20
       draco3dgltf: 1.5.7
       jpeg-js: 0.4.4
@@ -3457,35 +3717,12 @@ snapshots:
       - '@types/node'
       - vite
 
-  '@threenative/core@0.3.28(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)':
+  '@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)':
     dependencies:
       chrome-devtools-mcp: 1.11.0
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
       three-mesh-bvh: 0.9.14(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
-      threenative-asset-mcp: 0.23.1(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
-      threenative-sculpt-mcp: 0.2.4(@types/node@26.5.1)
-      zustand: 5.0.14(@types/react@19.2.0)(react@19.2.0)
-    optionalDependencies:
-      '@threenative/playtest': 0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
-      react: 19.2.0
-      react-reconciler: 0.33.0(react@19.2.0)
-    transitivePeerDependencies:
-      - '@blackwell-systems/gcf'
-      - '@cfworker/json-schema'
-      - '@toon-format/toon'
-      - '@types/node'
-      - '@types/react'
-      - immer
-      - playwright
-      - supports-color
-      - use-sync-external-store
-
-  '@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)':
-    dependencies:
-      chrome-devtools-mcp: 1.11.0
-      three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
-      three-mesh-bvh: 0.9.14(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
-      threenative-asset-mcp: 0.23.1(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
+      threenative-asset-mcp: 0.24.1(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       threenative-sculpt-mcp: 0.2.4(@types/node@26.5.1)
       zustand: 5.0.14(@types/react@19.2.0)(react@19.2.0)
     optionalDependencies:
@@ -3505,10 +3742,10 @@ snapshots:
 
   '@threenative/jspeg@0.1.0': {}
 
-  '@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))':
+  '@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))':
     dependencies:
       '@dimforge/rapier3d-compat': 0.19.3
-      '@threenative/core': file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
+      '@threenative/core': file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
       recast-navigation: 0.43.1
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
 
@@ -3519,11 +3756,11 @@ snapshots:
       playwright: 1.62.1
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
 
-  '@threenative/runtime-native@0.3.29(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))':
+  '@threenative/runtime-native@file:vendor/threenative-runtime-native-0.3.36.tgz(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
-      '@threenative/assets': 0.3.30(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
-      '@threenative/core': 0.3.28(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
-      '@threenative/three-native': 0.3.28(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
+      '@threenative/assets': file:vendor/threenative-assets-0.3.37.tgz(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
+      '@threenative/core': file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
+      '@threenative/three-native': file:vendor/threenative-three-native-0.3.35.tgz(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       esbuild: 0.27.0
       pngjs: 7.0.0
       typescript: '@typescript/typescript6@6.0.2'
@@ -3545,24 +3782,24 @@ snapshots:
       - use-sync-external-store
       - vite
 
-  '@threenative/terrain@0.1.24(b8309882db0edc3cb6122f06cde442f9)':
+  '@threenative/terrain@file:vendor/threenative-terrain-0.1.31.tgz(e70336b62e285c4e27f5dce69b068935)':
     dependencies:
       sharp: 0.35.4(@types/node@26.5.1)
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
     optionalDependencies:
-      '@threenative/core': file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
-      '@threenative/physics': 0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
+      '@threenative/core': file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
+      '@threenative/physics': 0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       vite: 8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@types/node'
 
-  '@threenative/three-native@0.3.28(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))':
+  '@threenative/three-native@file:vendor/threenative-three-native-0.3.35.tgz(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))':
     dependencies:
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
 
-  '@threenative/ui@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
+  '@threenative/ui@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
     dependencies:
-      '@threenative/core': file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
+      '@threenative/core': file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
       react: 19.2.0
       react-dom: 19.2.0(react@19.2.0)
 
@@ -3855,14 +4092,14 @@ snapshots:
       object-assign: 4.1.1
       vary: 1.1.2
 
-  create-threenative@0.2.33(a7d26a1d7672a0187f6a690b218a4f87):
+  create-threenative@file:vendor/create-threenative-0.2.40.tgz(aec4aa9bd1f6c48ee49ed810e99f2001):
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.14.0(jiti@2.7.0))
       '@gltf-transform/core': 4.4.2
       '@gltf-transform/extensions': 4.4.2
       '@gltf-transform/functions': 4.4.2(@types/node@26.5.1)
       '@jridgewell/trace-mapping': 0.3.31
-      '@threenative/assets': 0.3.30(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.28-ripple-settle.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
+      '@threenative/assets': file:vendor/threenative-assets-0.3.37.tgz(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(@threenative/physics@0.3.28(@threenative/core@file:vendor/threenative-core-0.3.35.tgz(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
       draco3dgltf: 1.5.7
       eslint-plugin-react-hooks: 7.1.1(eslint@10.14.0(jiti@2.7.0))
       ktx-parse: 1.1.0
@@ -4781,6 +5018,8 @@ snapshots:
 
   semver@7.8.5: {}
 
+  semver@7.8.6: {}
+
   send@1.2.1:
     dependencies:
       debug: 4.4.3
@@ -4870,6 +5109,39 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.4
       '@img/sharp-win32-ia32': 0.35.4
       '@img/sharp-win32-x64': 0.35.4
+      '@types/node': 26.5.1
+
+  sharp@0.35.6(@types/node@26.5.1):
+    dependencies:
+      '@img/colour': 1.1.0
+      detect-libc: 2.1.2
+      semver: 7.8.6
+    optionalDependencies:
+      '@img/sharp-darwin-arm64': 0.35.6
+      '@img/sharp-darwin-x64': 0.35.6
+      '@img/sharp-freebsd-wasm32': 0.35.6
+      '@img/sharp-libvips-darwin-arm64': 1.3.5
+      '@img/sharp-libvips-darwin-x64': 1.3.5
+      '@img/sharp-libvips-linux-arm': 1.3.5
+      '@img/sharp-libvips-linux-arm64': 1.3.5
+      '@img/sharp-libvips-linux-ppc64': 1.3.5
+      '@img/sharp-libvips-linux-riscv64': 1.3.5
+      '@img/sharp-libvips-linux-s390x': 1.3.5
+      '@img/sharp-libvips-linux-x64': 1.3.5
+      '@img/sharp-libvips-linuxmusl-arm64': 1.3.5
+      '@img/sharp-libvips-linuxmusl-x64': 1.3.5
+      '@img/sharp-linux-arm': 0.35.6
+      '@img/sharp-linux-arm64': 0.35.6
+      '@img/sharp-linux-ppc64': 0.35.6
+      '@img/sharp-linux-riscv64': 0.35.6
+      '@img/sharp-linux-s390x': 0.35.6
+      '@img/sharp-linux-x64': 0.35.6
+      '@img/sharp-linuxmusl-arm64': 0.35.6
+      '@img/sharp-linuxmusl-x64': 0.35.6
+      '@img/sharp-webcontainers-wasm32': 0.35.6
+      '@img/sharp-win32-arm64': 0.35.6
+      '@img/sharp-win32-ia32': 0.35.6
+      '@img/sharp-win32-x64': 0.35.6
       '@types/node': 26.5.1
 
   shebang-command@2.0.0:
@@ -4997,20 +5269,20 @@ snapshots:
 
   three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2): {}
 
-  threenative-asset-mcp@0.23.1(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)):
+  threenative-asset-mcp@0.24.1(@threenative/playtest@0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)):
     dependencies:
       '@gltf-transform/core': 4.4.2
       '@gltf-transform/extensions': 4.4.2
       '@gltf-transform/functions': 4.4.2(@types/node@26.5.1)
-      '@modelcontextprotocol/server': 2.0.0
+      '@modelcontextprotocol/server': 2.4.0
       '@threenative/playtest': 0.3.28(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       '@zip.js/zip.js': 2.8.34
       meshoptimizer: 1.1.1
       playwright: 1.62.1
-      sharp: 0.35.4(@types/node@26.5.1)
+      sharp: 0.35.6(@types/node@26.5.1)
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
       yaml: 2.9.1
-      zod: 4.4.3
+      zod: 4.6.7
     transitivePeerDependencies:
       - '@types/node'
 
@@ -5162,6 +5434,8 @@ snapshots:
       zod: 4.4.3
 
   zod@4.4.3: {}
+
+  zod@4.6.7: {}
 
   zustand@5.0.14(@types/react@19.2.0)(react@19.2.0):
     optionalDependencies:

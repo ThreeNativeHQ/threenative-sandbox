@@ -234,10 +234,18 @@ const hulls = new Map<HullId, GLTF>();
  * the reveal (`loadImportedHulls(ctx, LATE_HULLS)`), escorts first, and the world builds each ship
  * when it lands.
  */
-export const LATE_HULLS: readonly HullId[] = [
-  "destroyer.hammann", "submarine.nautilus",
-  "carrier.kaga", "carrier.soryu", "carrier.hiryu", "cruiser.mogami", "destroyer.kagero", "submarine.i168",
+/** US escorts that sail beside Enterprise and Hornet near spawn; streamed first so they swap in within ~1 s. */
+export const US_ESCORT_HULLS: readonly HullId[] = ["destroyer.hammann", "submarine.nautilus"];
+/** Japanese carrier strike force (~200 km away); streamed after the nearby US escorts. */
+export const FAR_FLEET_HULLS: readonly HullId[] = [
+  "carrier.kaga",
+  "carrier.soryu",
+  "carrier.hiryu",
+  "cruiser.mogami",
+  "destroyer.kagero",
+  "submarine.i168",
 ];
+export const LATE_HULLS: readonly HullId[] = [...US_ESCORT_HULLS, ...FAR_FLEET_HULLS];
 export const SPAWN_HULLS = (Object.keys(HULL_URLS) as HullId[]).filter((id) => !LATE_HULLS.includes(id));
 export const hullUrls = (ids: readonly HullId[]): string[] => ids.map((id) => HULL_URLS[id]);
 

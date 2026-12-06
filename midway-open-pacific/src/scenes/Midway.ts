@@ -11,8 +11,9 @@ import { loadAkagi, loadImportedShips } from "../render/imported-ships.js";
 import { ensureCockpitMaterials } from "../render/cockpit-detail.js";
 import { loadEnvironment } from "../render/environment.js";
 import { loadImportedAircraft } from "../render/imported-aircraft.js";
-import { ATOLL_URLS, hullUrls, LATE_HULLS, loadImportedFleet, loadImportedHulls, loadMidwayAtoll, SPAWN_HULLS } from "../render/imported-fleet.js";
+import { ATOLL_URLS, FAR_FLEET_HULLS, hullUrls, LATE_HULLS, loadImportedFleet, loadImportedHulls, loadMidwayAtoll, SPAWN_HULLS, US_ESCORT_HULLS } from "../render/imported-fleet.js";
 import { loadDeckCrew } from "../render/deck-crew.js";
+import { loadRearStations } from "../render/rear-station.js";
 import { WorldView } from "../render/world.js";
 import { nullShell, shell, type IHud, type Intent } from "../ui/port.js";
 import type { IHudSnapshot, IUiSnapshot } from "../ui/state.js";
@@ -258,13 +259,14 @@ export class Midway extends Scene<GameState, undefined> {
       "akagi.glb",
       ...ATOLL_URLS,
     ]);
+    await loadImportedHulls(ctx, US_ESCORT_HULLS);
+    await this.world.buildStreamed();
     await Promise.all([
       Soundscape.loadLate(ctx.assets, this.audioBuffers),
-      loadImportedHulls(ctx, LATE_HULLS),
-      loadAkagi(ctx),
-      loadMidwayAtoll(ctx),
+      loadImportedHulls(ctx, FAR_FLEET_HULLS).then(() => this.world.buildStreamed()),
+      loadAkagi(ctx).then(() => this.world.buildStreamed()),
+      loadMidwayAtoll(ctx).then(() => this.world.buildStreamed()),
     ]);
-    await this.world.buildStreamed();
     console.log(`TN_LOAD_STEP:{"label":"fleet-streamed","ms":${performance.now().toFixed(1)}}`);
   }
 
@@ -327,7 +329,27 @@ export class Midway extends Scene<GameState, undefined> {
     // of seconds on a loaded host, and holding it would put that in front of the world).
     const startup = ctx.startup as { hold?: (label: string, work: Promise<unknown>, budgetMs?: number) => void };
     const held = typeof startup.hold === "function";
-    if (held) startup.hold!("midway-warm-passes", Promise.resolve().then(() => this.world.warmUpViews()), 45000);
+    // The player-view warm-up waits until the reveal frame has presented and the cooked rear station
+    // has landed. `whenReady` resolves one hand-off frame before the cover lifts, so the 2nd world
+    // draw after it is the first one past the reveal; starting earlier delayed the reveal by the
+    // whole station build (1.8-2.3 s measured on an Iris Xe).
+    const presented = ctx.startup.whenReady().then(
+      () =>
+        new Promise<void>((resolve) => {
+          let draws = 0;
+          const off = ctx.beforeRender(() => {
+            if (++draws < 2) return;
+            off();
+            resolve();
+          });
+        }),
+    );
+    const revealed = Promise.all([presented, ctx.startup.whenReady().then(() => loadRearStations(ctx, this.battle.player.airframe || "sbd"))]);
+    if (held) startup.hold!(
+        "midway-warm-passes",
+        Promise.resolve().then(() => this.world.warmUpViews(revealed)),
+        45000,
+      );
     const cockpits = this.world.attachCockpits();
     if (held) startup.hold!("midway-cockpit", cockpits, 45000);
     console.log(`TN_LOAD_STEP:{"label":"enter","ms":${performance.now().toFixed(1)}}`);

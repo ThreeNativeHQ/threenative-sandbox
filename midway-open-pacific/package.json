@@ -19,7 +19,7 @@
     "verify": "pnpm typecheck && pnpm verify:audio && pnpm verify:hud"
   },
   "dependencies": {
-    "@threenative/core": "file:vendor/threenative-core-0.3.28-ripple-settle.tgz",
+    "@threenative/core": "file:vendor/threenative-core-0.3.35.tgz",
     "@threenative/physics": "0.3.28",
     "@threenative/ui": "0.3.28",
     "react": "19.2.0",
@@ -30,14 +30,14 @@
   "devDependencies": {
     "@gltf-transform/cli": "4.4.2",
     "@tailwindcss/vite": "4.3.3",
-    "@threenative/assets": "0.3.30",
+    "@threenative/assets": "file:vendor/threenative-assets-0.3.37.tgz",
     "@threenative/playtest": "0.3.28",
-    "@threenative/runtime-native": "0.3.29",
+    "@threenative/runtime-native": "file:vendor/threenative-runtime-native-0.3.36.tgz",
     "@types/react": "19.2.0",
     "@types/react-dom": "19.2.0",
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "6.0.5",
-    "create-threenative": "0.2.33",
+    "create-threenative": "file:vendor/create-threenative-0.2.40.tgz",
     "esbuild": "0.27.0",
     "playwright": "1.62.1",
     "tailwindcss": "4.3.3",
@@ -45,6 +45,14 @@
     "vite": "8.2.0"
   },
   "pnpm": {
+    "overrides": {
+      "@threenative/core": "file:vendor/threenative-core-0.3.35.tgz",
+      "@threenative/assets": "file:vendor/threenative-assets-0.3.37.tgz",
+      "@threenative/terrain": "file:vendor/threenative-terrain-0.1.31.tgz",
+      "@threenative/three-native": "file:vendor/threenative-three-native-0.3.35.tgz",
+      "@threenative/runtime-native": "file:vendor/threenative-runtime-native-0.3.36.tgz",
+      "create-threenative": "file:vendor/create-threenative-0.2.40.tgz"
+    },
     "onlyBuiltDependencies": [
       "@threenative/core",
       "@threenative/runtime-native"

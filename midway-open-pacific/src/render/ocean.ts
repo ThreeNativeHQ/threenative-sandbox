@@ -259,18 +259,23 @@ export function createOcean({add,rippleHeight,rippleNormal,rippleFoam,rippleFlow
   return {
     mesh,
     dispose:()=>{surface.dispose();sea.removeFromParent();maps.removeFromParent();geometry.dispose();material.dispose();},
-    update(camera: { x: number; z: number }, elapsed: number, vessels: Array<{ x: number; z: number; heading: number; hullLength: number; hullBeam: number; speed: number; sunk: boolean; kind: string; surfaced?: boolean }>) {
+    update(camera: { x: number; z: number }, elapsed: number, vessels: Array<{ x: number; z: number; heading: number; hullLength: number; hullBeam: number; speed: number; sunk: boolean; kind: string; surfaced?: boolean }>, maxRange = 15000) {
       time.value = elapsed;
       maps.advance(elapsed);
       origin.value.set(camera.x, camera.z);
       mesh.position.set(camera.x, 0, camera.z);
-      const visible=vessels.filter(s=>!s.sunk&&(s.kind!=="sub"||s.surfaced))
-        .sort((a,b)=>(a.x-camera.x)**2+(a.z-camera.z)**2-((b.x-camera.x)**2+(b.z-camera.z)**2));
+      const maxSq = maxRange * maxRange;
+      const visible=vessels
+        .map((s) => ({ s, distSq: (s.x - camera.x) ** 2 + (s.z - camera.z) ** 2 }))
+        .filter(({ s, distSq }) => !s.sunk && (s.kind !== "sub" || s.surfaced) && distSq < maxSq)
+        .sort((a, b) => a.distSq - b.distSq);
       for (let i = 0; i < ships.length; i++) {
-        const s = visible[i];
-        if (s && !s.sunk && (s.kind !== "sub" || s.surfaced)) {
+        const entry = visible[i];
+        if (entry) {
+          const { s, distSq } = entry;
+          const fade = Math.max(0, Math.min(1, (maxRange - Math.sqrt(distSq)) / 3000));
           ships[i].set(s.x, s.z, s.heading, s.hullLength);
-          sizes[i].set(s.hullBeam, s.speed, Math.min(1, s.speed / 8), 0);
+          sizes[i].set(s.hullBeam, s.speed, Math.min(1, s.speed / 8) * fade, 0);
         } else sizes[i].z = 0;
       }
     },
