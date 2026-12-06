@@ -9,7 +9,8 @@ import type { ICtx } from "@threenative/core";
 import * as T from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { WebGPURenderer } from "three/webgpu";
-import { cylinder, mat, rod } from "./assets.js";
+import { mat } from "./assets.js";
+import { addFairing, addFork, addOleo, addTailwheelLeg, createProfiledWheel, GearParts, gearMaterials } from "./dauntless.js";
 
 /** Measured A6M3 wingspan in the supplied file; the real aircraft spans 11.0m, so it ships to scale. */
 const ZERO_SPAN = 11.13;
@@ -105,20 +106,41 @@ export function createZero(): T.Group {
   if (!prop) throw new Error("The Zero is missing its propeller pivot.");
 
   // The supplied model is clean in flight, with no undercarriage. The A6M retracted its mains
-  // inboard into the wing centre section and had a retractable tailwheel.
-  const metal = mat(0x7c8481, { metalness: 0.72, roughness: 0.34 });
-  const tyre = mat(0x23282a, { roughness: 0.82, metalness: 0.04 });
+  // inboard into the wing centre section and had a retractable tailwheel. The wing at the mount
+  // (x ±1.65, z -0.55) is only 3.3 cm deep — belly -0.405 m, upper skin -0.372 m — so the oleo
+  // starts at -0.40 m, inside it. Wheel centres stay on the -1.87 m (mains) and -0.91 m datums.
+  const m = gearMaterials(mat(0x9a9a88, { metalness: 0.3, roughness: 0.55 }));
+  const parts = new GearParts();
   const gear = new T.Group();
-  for (const x of [-1.65, 1.65]) {
-    rod(gear, [x, -0.32, -0.55], [x * 1.04, -1.42, -0.62], 0.072, metal);
-    const wheel = cylinder(gear, 0.32, 0.32, 0.2, x * 1.04, -1.55, -0.62, tyre, 14);
-    wheel.rotation.z = Math.PI / 2;
-    const hub = cylinder(gear, 0.13, 0.13, 0.22, x * 1.04, -1.55, -0.62, metal, 10);
-    hub.rotation.z = Math.PI / 2;
+  for (const s of [-1, 1]) {
+    const top = new T.Vector3(s * 1.65, -0.4, -0.55);
+    const axle = new T.Vector3(s * 1.716, -1.55, -0.62);
+    // The oleo meets a fork crown just above the tire; the fork carries the axle.
+    const crown = top.clone().lerp(axle, (-1.17 - top.y) / (axle.y - top.y));
+    const down = axle.clone().sub(top).normalize();
+    const out = new T.Vector3(s, 0, 0).addScaledVector(down, -down.x * s).normalize();
+    addOleo(parts, m, top.toArray(), crown.toArray(), { barrel: 0.05, piston: 0.034, aft: [0, 0, 1] });
+    addFork(parts, m, axle.toArray(), crown.toArray(), 0.125, 0.017);
+    const door = (p: T.Vector3) => p.clone().addScaledVector(out, 0.065).toArray();
+    addFairing(
+      parts,
+      m.paint,
+      door(top.clone().addScaledVector(down, 0.04)),
+      door(crown.clone().addScaledVector(down, -0.05)),
+      out.toArray(),
+      0.26,
+      0.2,
+      0.014,
+    );
+    const wheel = createProfiledWheel(0.32, 0.2, m, { name: "Gear wheel", segments: 24, lugs: 6, faces: "both" });
+    wheel.position.copy(axle);
+    gear.add(wheel);
   }
-  const tail = cylinder(gear, 0.13, 0.13, 0.1, 0, -0.78, 3.62, tyre, 10);
-  tail.rotation.z = Math.PI / 2;
-  rod(gear, [0, -0.3, 3.62], [0, -0.72, 3.62], 0.045, metal);
+  addTailwheelLeg(parts, m, [0, -0.78, 3.62], [0, -0.615, 3.55], 0.07, -0.248, 0.014);
+  const tail = createProfiledWheel(0.13, 0.1, m, { name: "Tail wheel", segments: 18, lugs: 5, faces: "both" });
+  tail.position.set(0, -0.78, 3.62);
+  gear.add(tail);
+  parts.build(gear, "Zero gear");
   gear.traverse((node) => {
     if (node instanceof T.Mesh) node.castShadow = true;
   });

@@ -1,3 +1,9 @@
+/** Yield until after the browser paints the current frame so background work never starves props/UI. */
+const afterPaint = (): Promise<void> =>
+  typeof requestAnimationFrame === "function"
+    ? new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+    : Promise.resolve();
+
 /** The battle's Three.js world, built into the scene the framework owns. */
 import * as T from "three";
 import { addInSlices, exposureSettings, mergeParts, qualityPreset, WorldEnvironment, type IWorldEnvironmentOptions, type OutputRenderer } from "@threenative/core";
@@ -426,7 +432,7 @@ const PARK_FACTORY: Readonly<Record<string, () => T.Group>> = {
  *
  * The Kate's wheels land on y = 0 out of the import contract, so its root is the contact datum.
  * The others hang their gear below the origin: the Douglas main wheels reach -1.84 m
- * (`createDauntlessGear`: leg -0.3, wheel -1.19, radius 0.35), the Zero's reach -1.87 m
+ * (`createDauntlessGear`: hinge -0.62, wheel -0.87, radius 0.35), the Zero's reach -1.87 m
  * (`createZero`: wheel -1.55, radius 0.32), and the ported Devastator's rest on the same 1.82 m
  * datum the flight model's `gearClearance` assumes. A station adds this back so every type rests
  * on the same deck plane instead of sinking its undercarriage into it.
@@ -762,9 +768,16 @@ export class WorldView {
       }
     }, { marker: false });
     this.pendingShips.push(...remaining);
-    if (this.islandPending) this.buildIslandOrDefer();
-    for (const root of this.streamedRoots.splice(0)) await this.compileRevealed(root);
+    if (this.islandPending) {
+      this.buildIslandOrDefer();
+      await afterPaint();
+    }
+    for (const root of this.streamedRoots.splice(0)) {
+      await afterPaint();
+      await this.compileRevealed(root);
+    }
     for (const { s, mesh } of staged) {
+      await afterPaint();
       await this.compileRevealed(mesh);
       const previous = this.meshes.get(s.id);
       if (previous?.userData?.streamingProxy === true) {
@@ -1024,17 +1037,16 @@ export class WorldView {
   warmUpViews(revealed: Promise<unknown> = Promise.resolve()): Promise<void> {
     this.warmAnimators();
     const passes = this.runWarmPasses();
-    // The player-view half waits for `revealed` (Midway: the first frame past the reveal and the
-    // cooked rear station), then a task boundary. Chained off the held passes alone it ran before
-    // the reveal and delayed it by the whole procedural station build (3.2 s measured).
-    // `warmUpDone` still resolves only once both halves have settled.
+    // Wait until after the reveal has presented and settled before warming non-briefing subtrees
+    // so the initial propeller spin on the deck never freezes after the loading cover lifts.
     this.warmUpDone = Promise.all([passes, revealed])
-      .then(() => new Promise<void>((resolve) => setTimeout(() => resolve(this.runWarmViews()), 0)))
+      .then(() => new Promise<void>((resolve) => setTimeout(() => resolve(this.runWarmViews()), 400)))
       .then(() => performance.now());
     return passes;
   }
 
   private warmPassesDone = false;
+  private readonly warmedHulls = new WeakSet<T.Object3D>();
 
   /**
    * First-use animation state, warmed before the first drawn frame.
@@ -1127,9 +1139,9 @@ export class WorldView {
       | { cockpitInterior?: T.Object3D; cockpitShell?: T.Object3D[]; crew?: T.Object3D[] }
       | undefined;
     if (!data) return;
-    // The rear station is built here rather than at load: its own construction is the single
-    // largest main-thread cost the launch had after the assets, and the briefing is idle.
-    const station = this.ensureRearStation();
+    // Keep briefing frames smooth: do not synchronously build the procedural rear station on the
+    // briefing screen (`ensureRearStation` builds it on first switch to the gunner view).
+    const station = (this.playerMesh?.userData.rearStation as RearStation | null | undefined) ?? undefined;
     const roots = [
       data.cockpitInterior,
       ...(data.cockpitShell ?? []),
@@ -1138,47 +1150,83 @@ export class WorldView {
       station?.pivot,
     ].filter((root): root is T.Object3D => root !== undefined);
     for (const root of roots) {
+      await afterPaint();
+      await this.compileRevealed(root);
+    }
+    // Every hull's own pipelines, which a compile of the player's roots never reached: skip hulls
+    // already compiled by the held warm render so the initial briefing deck pays no redundant
+    // 80 ms re-walks after reveal.
+    for (const [id, root] of this.meshes) {
+      if (id.startsWith("air-") || this.warmedHulls.has(root)) continue;
+      await afterPaint();
+      await this.compileRevealed(root);
+    }
+  }
+
+  /** Compile one root against the real camera, chunked after paint with hidden nodes restored before each yield. */
+  private async compileRevealed(root: T.Object3D): Promise<void> {
+    const renderer = this.renderer as unknown as {
+      compileAsync?: (object: T.Object3D, camera: T.Camera, scene: T.Object3D) => Promise<void>;
+    };
+    if (typeof renderer.compileAsync !== "function") return;
+    const meshes: T.Mesh[] = [];
+    root.traverse((object) => {
+      if ((object as T.Mesh).isMesh === true) meshes.push(object as T.Mesh);
+    });
+    const compileScope = async (target: T.Object3D, includeAncestors: boolean): Promise<void> => {
       const hidden: T.Object3D[] = [];
-      root.traverse((object) => {
+      if (includeAncestors) {
+        let cur: T.Object3D | null = target;
+        while (cur !== null) {
+          if (!cur.visible) {
+            hidden.push(cur);
+            cur.visible = true;
+          }
+          if (cur === root) break;
+          cur = cur.parent;
+        }
+      }
+      target.traverse((object) => {
         if (!object.visible) {
           hidden.push(object);
           object.visible = true;
         }
       });
       try {
-        await renderer.compileAsync(root, this.camera, this.scene);
+        await renderer.compileAsync!(target, this.camera, this.scene);
       } catch {
-        // A view that will not precompile still draws; it just pays the stall it would have paid
-        // anyway. Never let warming a camera angle stop the game starting.
+        // A hull that will not precompile still draws; it just pays the stall it would have paid.
       } finally {
         for (const object of hidden) object.visible = false;
       }
-    }
-    // Every hull's own pipelines, which a compile of the player's roots never reached: each hull is
-    // revealed for its own compile against the real camera and put straight back. The hidden render
-    // already made most of these resident, so this is a cache walk that reaches the rest.
-    for (const [id, root] of this.meshes) if (!id.startsWith("air-")) await this.compileRevealed(root);
-  }
-
-  /** Compile one root against the real camera, every hidden node revealed for it and put back. */
-  private async compileRevealed(root: T.Object3D): Promise<void> {
-    const renderer = this.renderer as unknown as {
-      compileAsync?: (object: T.Object3D, camera: T.Camera, scene: T.Object3D) => Promise<void>;
     };
-    if (typeof renderer.compileAsync !== "function") return;
-    const hidden: T.Object3D[] = [];
-    root.traverse((object) => {
-      if (!object.visible) {
-        hidden.push(object);
-        object.visible = true;
+    if (meshes.length <= 8) {
+      await compileScope(root, false);
+      return;
+    }
+    const BATCH = 8;
+    for (let i = 0; i < meshes.length; i += BATCH) {
+      const batch = meshes.slice(i, i + BATCH);
+      const hidden: T.Object3D[] = [];
+      for (const m of batch) {
+        let cur: T.Object3D | null = m;
+        while (cur !== null) {
+          if (!cur.visible) {
+            hidden.push(cur);
+            cur.visible = true;
+          }
+          if (cur === root) break;
+          cur = cur.parent;
+        }
       }
-    });
-    try {
-      await renderer.compileAsync(root, this.camera, this.scene);
-    } catch {
-      // A hull that will not precompile still draws; it just pays the stall it would have paid.
-    } finally {
-      for (const object of hidden) object.visible = false;
+      try {
+        await Promise.all(batch.map((m) => renderer.compileAsync!(m, this.camera, this.scene)));
+      } catch {
+        // A mesh that will not precompile still draws cleanly on first sight.
+      } finally {
+        for (const object of hidden) object.visible = false;
+      }
+      if (i + BATCH < meshes.length) await afterPaint();
     }
   }
 
@@ -1224,6 +1272,7 @@ export class WorldView {
     let slot = 0;
     for (const [id, m] of this.meshes) {
       if (id.startsWith("air-")) continue;
+      this.warmedHulls.add(m);
       const body = m.userData.hullBody as T.Object3D | undefined;
       const low = m.userData.hullLow as T.Object3D | undefined;
       const proxyHull = m.userData.shadowProxyHull as T.Object3D | undefined;

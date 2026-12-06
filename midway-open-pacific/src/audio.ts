@@ -328,19 +328,40 @@ export class Soundscape {
    * its caption), exactly as a missing file always was.
    */
   static loadLate(assets: Assets, buffers: Buffers): Promise<Buffers> {
-    return Soundscape.loadInto(assets, { ...LATE_CUES, ...SPEECH_FILES }, buffers as Map<string, AudioBuffer>);
+    return Soundscape.loadInto(assets, { ...LATE_CUES, ...SPEECH_FILES }, buffers as Map<string, AudioBuffer>, 4);
   }
 
-  private static async loadInto(assets: Assets, files: Record<string, string>, buffers: Map<string, AudioBuffer>): Promise<Buffers> {
-    const entries = await Promise.allSettled(
-      Object.entries(files).map(async ([key, path]) => [key, await assets.audio(path)] as const),
-    );
+  private static async loadInto(
+    assets: Assets,
+    files: Record<string, string>,
+    buffers: Map<string, AudioBuffer>,
+    batchSize?: number,
+  ): Promise<Buffers> {
+    const items = Object.entries(files);
     const failed: string[] = [];
-    const names = Object.keys(files);
-    entries.forEach((result, index) => {
-      if (result.status === "fulfilled") buffers.set(result.value[0], result.value[1]);
-      else failed.push(`${names[index]}: ${String((result as PromiseRejectedResult).reason).slice(0, 90)}`);
-    });
+    const apply = (slice: Array<[string, string]>, results: PromiseSettledResult<readonly [string, AudioBuffer]>[]): void => {
+      results.forEach((result, index) => {
+        if (result.status === "fulfilled") buffers.set(result.value[0], result.value[1]);
+        else failed.push(`${slice[index][0]}: ${String(result.reason).slice(0, 90)}`);
+      });
+    };
+    if (batchSize === undefined) {
+      const results = await Promise.allSettled(
+        items.map(async ([key, path]) => [key, await assets.audio(path)] as const),
+      );
+      apply(items, results);
+    } else {
+      for (let i = 0; i < items.length; i += batchSize) {
+        const slice = items.slice(i, i + batchSize);
+        const results = await Promise.allSettled(
+          slice.map(async ([key, path]) => [key, await assets.audio(path)] as const),
+        );
+        apply(slice, results);
+        if (i + batchSize < items.length) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 16));
+        }
+      }
+    }
     // Reported only when something failed: the doc comment promised a missing file is reported
     // once, and a per-boot "140 loaded" line is noise the gates had to ignore.
     if (failed.length > 0)

@@ -13,7 +13,6 @@ import { loadEnvironment } from "../render/environment.js";
 import { loadImportedAircraft } from "../render/imported-aircraft.js";
 import { ATOLL_URLS, FAR_FLEET_HULLS, hullUrls, LATE_HULLS, loadImportedFleet, loadImportedHulls, loadMidwayAtoll, SPAWN_HULLS, US_ESCORT_HULLS } from "../render/imported-fleet.js";
 import { loadDeckCrew } from "../render/deck-crew.js";
-import { loadRearStations } from "../render/rear-station.js";
 import { WorldView } from "../render/world.js";
 import { nullShell, shell, type IHud, type Intent } from "../ui/port.js";
 import type { IHudSnapshot, IUiSnapshot } from "../ui/state.js";
@@ -167,6 +166,8 @@ export class Midway extends Scene<GameState, undefined> {
   /** Briefing selection, kept on the scene so it survives a restart into a fresh Battle. */
   assignment: Assignment = "strike";
   private audioBuffers: ReadonlyMap<string, AudioBuffer> = new Map();
+  private briefingEndedResolve: (() => void) | null = null;
+  private briefingEnded: Promise<void> = Promise.resolve();
   private camPos = new Vector3();
   private nextAlbatross = 0;
   private cleanups: Array<() => void> = [];
@@ -252,6 +253,15 @@ export class Midway extends Scene<GameState, undefined> {
    * a load after the reveal that was not prefetched reports `TN_ASSET_LATE`, the pop-in line.
    */
   private async streamFleet(ctx: ICtx<GameState, undefined>): Promise<void> {
+    const afterPaint = (): Promise<void> =>
+      typeof requestAnimationFrame === "function"
+        ? new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))
+        : Promise.resolve();
+    // Let the reveal frame and initial deck animation present cleanly before prefetching or
+    // building the distant fleet so initial frames never stutter.
+    await afterPaint();
+    await afterPaint();
+    if (this.ctx !== ctx) return;
     // Prefetch order is arrival order: the escorts, then sound, then the far fleet and the atoll.
     void ctx.assets.prefetch([
       ...hullUrls(LATE_HULLS),
@@ -259,19 +269,36 @@ export class Midway extends Scene<GameState, undefined> {
       "akagi.glb",
       ...ATOLL_URLS,
     ]);
-    await loadImportedHulls(ctx, US_ESCORT_HULLS);
+    for (const id of US_ESCORT_HULLS) {
+      if (this.ctx !== ctx) return;
+      await loadImportedHulls(ctx, [id]);
+      await this.world.buildStreamed();
+    }
+    const lateAudio = Soundscape.loadLate(ctx.assets, this.audioBuffers);
+    // Defer parsing/merging the 200 km distant fleet and atoll until the player leaves the
+    // briefing (or native auto-begins) so initial deck animations never pay worker decode bursts.
+    await this.briefingEnded;
+    if (this.ctx !== ctx) return;
+    for (const id of FAR_FLEET_HULLS) {
+      if (this.ctx !== ctx) return;
+      await loadImportedHulls(ctx, [id]);
+      await this.world.buildStreamed();
+    }
+    if (this.ctx !== ctx) return;
+    await loadAkagi(ctx);
     await this.world.buildStreamed();
-    await Promise.all([
-      Soundscape.loadLate(ctx.assets, this.audioBuffers),
-      loadImportedHulls(ctx, FAR_FLEET_HULLS).then(() => this.world.buildStreamed()),
-      loadAkagi(ctx).then(() => this.world.buildStreamed()),
-      loadMidwayAtoll(ctx).then(() => this.world.buildStreamed()),
-    ]);
+    if (this.ctx !== ctx) return;
+    await loadMidwayAtoll(ctx);
+    await this.world.buildStreamed();
+    await lateAudio;
     console.log(`TN_LOAD_STEP:{"label":"fleet-streamed","ms":${performance.now().toFixed(1)}}`);
   }
 
   enter(ctx: ICtx<GameState, undefined>): void {
     this.ctx = ctx;
+    this.briefingEnded = new Promise<void>((resolve) => {
+      this.briefingEndedResolve = resolve;
+    });
     this.battle = new Battle();
     this.world = new WorldView({ scene: ctx.scene, camera: ctx.camera as T.PerspectiveCamera, renderer: ctx.renderer, viewport: ctx.viewport, add: (object) => ctx.add(object) }, this.battle);
     // The render-side world updates once per DRAWN frame, not once per fixed tick. `battle.step`
@@ -329,25 +356,22 @@ export class Midway extends Scene<GameState, undefined> {
     // of seconds on a loaded host, and holding it would put that in front of the world).
     const startup = ctx.startup as { hold?: (label: string, work: Promise<unknown>, budgetMs?: number) => void };
     const held = typeof startup.hold === "function";
-    // The player-view warm-up waits until the reveal frame has presented and the cooked rear station
-    // has landed. `whenReady` resolves one hand-off frame before the cover lifts, so the 2nd world
-    // draw after it is the first one past the reveal; starting earlier delayed the reveal by the
-    // whole station build (1.8-2.3 s measured on an Iris Xe).
+    // Wait until the reveal frame has presented before warming secondary views so the initial
+    // propeller frames on deck stay fluid.
     const presented = ctx.startup.whenReady().then(
       () =>
         new Promise<void>((resolve) => {
           let draws = 0;
           const off = ctx.beforeRender(() => {
-            if (++draws < 2) return;
+            if (++draws < 3) return;
             off();
             resolve();
           });
         }),
     );
-    const revealed = Promise.all([presented, ctx.startup.whenReady().then(() => loadRearStations(ctx, this.battle.player.airframe || "sbd"))]);
     if (held) startup.hold!(
         "midway-warm-passes",
-        Promise.resolve().then(() => this.world.warmUpViews(revealed)),
+        Promise.resolve().then(() => this.world.warmUpViews(presented)),
         45000,
       );
     const cockpits = this.world.attachCockpits();
@@ -384,6 +408,8 @@ export class Midway extends Scene<GameState, undefined> {
   }
 
   exit(): void {
+    this.briefingEndedResolve?.();
+    this.briefingEndedResolve = null;
     this.ctx.input.releaseMouse();
     this.audio.dispose();
     this.world.crew.dispose();
@@ -788,6 +814,8 @@ export class Midway extends Scene<GameState, undefined> {
   }
 
   private begin(airborne = false, fresh = false): void {
+    this.briefingEndedResolve?.();
+    this.briefingEndedResolve = null;
     this.hideOverlays();
     shell.screen("debrief", false);
     this.ended = false;

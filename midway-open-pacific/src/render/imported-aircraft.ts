@@ -24,7 +24,12 @@ import {
   getCockpitMaterials,
   type CockpitInterior,
 } from "./cockpit-detail.js";
-import { createDauntlessGear } from "./dauntless.js";
+import {
+  createDauntlessGear,
+  DAUNTLESS_HINGE_Y,
+  DAUNTLESS_STOW_DROP,
+  DAUNTLESS_TAIL_STRUT_Z,
+} from "./dauntless.js";
 import { createZero } from "./imported-fleet.js";
 import { disposeDevastator, makeDevastator } from "./devastator.js";
 export { animateDevastator, disposeDevastator, makeDevastator } from "./devastator.js";
@@ -311,23 +316,16 @@ export function createDouglas(withCockpit = false): T.Group {
   // The source is exported gear-up; lift its propeller clear of the existing 1.82m wheel datum.
   model.position.y = 0.35;
   root.add(model);
-  const gear = createDauntlessGear();
-  root.add(gear.gear);
-  // Keep the fixed tailwheel on the flight model's contact datum. Only extend its strut
-  // to the imported fuselage; moving the whole assembly with the model leaves it floating.
+  // Keep the fixed tailwheel on the flight model's contact datum. Only its strut reaches up to the
+  // imported fuselage, measured here; moving the whole assembly with the model leaves it floating.
   root.updateMatrixWorld(true);
   const attachment = new T.Raycaster(
-    new T.Vector3(0, -2, 4.19),
+    new T.Vector3(0, -2, DAUNTLESS_TAIL_STRUT_Z),
     new T.Vector3(0, 1, 0),
   ).intersectObject(model, true)[0];
   if (!attachment) throw new Error("Douglas tailwheel has no fuselage attachment above its mount.");
-  rod(
-    gear.tail,
-    [0, -0.29, 4.19],
-    [0, attachment.point.y, 4.19],
-    0.043,
-    mat(0x84939b, { metalness: 0.85, roughness: 0.26 }),
-  );
+  const gear = createDauntlessGear(attachment.point.y);
+  root.add(gear.gear);
   root.traverse((node) => {
     if (node instanceof T.Mesh) {
       node.castShadow = true;
@@ -539,10 +537,10 @@ export function animateDouglas(root: T.Group, p: IDouglasControls, dt: number): 
   const stow = 1 - (p.gearPos ?? 1);
   for (const { group, sign, wheel, braces } of gear.gearLegs) {
     group.rotation.z = (-sign * stow * Math.PI) / 2;
-    // The hinge sits above the imported wing (underside -0.69 m, top -0.45 m at the gear), so a leg folded
-    // there lay on top of the wing. It sinks as it folds: the stowed strut lies inside the wing and the wheel
-    // sits flush with the underside. Down, the hinge stays at -0.3 m and the wheel on the deck datum.
-    group.position.y = -0.3 - 0.28 * stow;
+    // The hinge sits inside the wing (belly -0.672 m, upper skin -0.495 m at the mount), so no position
+    // along the inward arc lifts the strut through the top skin. It sinks a little as it folds, closing the
+    // fairing door on the belly. Down, the wheel stays on the -1.84 m deck datum.
+    group.position.y = DAUNTLESS_HINGE_Y - DAUNTLESS_STOW_DROP * stow;
     // The knee brace folds into the wing with the leg; drawn folded, it would hang below it.
     for (const brace of braces) brace.visible = stow < 0.98;
     wheel.rotation.x = p.wheelAngle ?? 0;

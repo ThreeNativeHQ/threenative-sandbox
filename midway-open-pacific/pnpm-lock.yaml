@@ -1116,7 +1116,7 @@ packages:
     version: 0.3.37
 
   '@threenative/core@file:vendor/threenative-core-0.3.35.tgz':
-    resolution: {integrity: sha512-fKQm2cCh3MrzEmKfwfpIaoCLbvtpNDOeNIfwkyw/iKHII3lUOoVRFJ6kS4J/o/X1YKgjHam4Jtl9sxsfoaRE7Q==, tarball: file:vendor/threenative-core-0.3.35.tgz}
+    resolution: {integrity: sha512-BqzYIbjXW+DmZ3wALQzsYRd+hN6lyFNddmnpkdJ+FiIbbbE06qDvT0EqBowWdQlQAIwZaN392zTTrROXVSUxDQ==, tarball: file:vendor/threenative-core-0.3.35.tgz}
     version: 0.3.35
     peerDependencies:
       '@threenative/playtest': '>=0.3.35 <0.4.0'
@@ -1508,7 +1508,7 @@ packages:
     engines: {node: '>= 0.10'}
 
   create-threenative@file:vendor/create-threenative-0.2.40.tgz:
-    resolution: {integrity: sha512-1+dXvL8Z3EoF9QpZkU5+02RM1cOba1uX/XknmPlOnI8unw5+csgkVzldbQ+jpOfDJBJRLqTktuBEXs97Blq+qQ==, tarball: file:vendor/create-threenative-0.2.40.tgz}
+    resolution: {integrity: sha512-iCS+kaen7K7hhiaVHt8jJxrJik8NhH8rFns1DwvTT/obGGRGfKYXXs+sKjRphVDy/h6gTHXhYxJFJJwW8ISFdQ==, tarball: file:vendor/create-threenative-0.2.40.tgz}
     version: 0.2.40
     engines: {node: '>=20.19.0', pnpm: '>=10.0.0'}
     hasBin: true

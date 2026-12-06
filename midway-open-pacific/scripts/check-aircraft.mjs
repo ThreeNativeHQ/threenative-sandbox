@@ -80,8 +80,14 @@ assert.equal(gunTriangles, 4764, "the shipped rear gun keeps every supplied tria
 await mkdir("node_modules/.cache", { recursive: true });
 const temporary = await mkdtemp(resolve("node_modules/.cache/aircraft-check-"));
 try {
+  // One bundle, so the cockpit-material cache the test fills is the one the aircraft module reads.
   const output = await build({
-    entryPoints: ["src/render/imported-aircraft.ts"],
+    stdin: {
+      contents:
+        'export * from "./src/render/imported-aircraft.ts"; export { ensureCockpitMaterials } from "./src/render/cockpit-detail.ts"; export { createZero, loadImportedFleet } from "./src/render/imported-fleet.ts";',
+      resolveDir: resolve("."),
+      loader: "ts",
+    },
     bundle: true,
     packages: "external",
     platform: "node",
@@ -90,7 +96,7 @@ try {
   });
   const modulePath = resolve(temporary, "aircraft.mjs");
   await writeFile(modulePath, output.outputFiles[0].text);
-  const { loadImportedAircraft, createDouglas, animateDouglas, disposeDouglas, createAirframe, animateDevastator, disposeAirframe } = await import(
+  const { createZero, loadImportedFleet, ensureCockpitMaterials, loadImportedAircraft, createDouglas, animateDouglas, disposeDouglas, createAirframe, animateDevastator, disposeAirframe } = await import(
     pathToFileURL(modulePath).href
   );
   const lodOutput = await build({
@@ -135,6 +141,11 @@ try {
   globalThis.document = {
     createElement: () => ({ width: 0, height: 0, getContext: () => context }),
   };
+  // The cockpit textures stream after the reveal (PRD-860); headless, they build map-less, and
+  // three warns once per absent map. Only that warning is dropped.
+  const warn = console.warn;
+  console.warn = (...args) => String(args[0]).startsWith("THREE.Material: parameter") || warn(...args);
+  await ensureCockpitMaterials({ assets: {} });
   const airplane = createDouglas(true);
   const parked = createDouglas();
   // The two-man cockpit: the forward pilot is `userData.crew[0]`, the hook the cockpit view hides
@@ -275,13 +286,9 @@ try {
   airplane.position.set(0, 20.06 + gearClearance({ pitch: 0.22 }), 15);
   airplane.updateMatrixWorld(true);
   const contacts = [];
-  airplane.children[1].traverse((node) => {
-    if (
-      !node.isMesh ||
-      node.geometry.type !== "CylinderGeometry" ||
-      ![0.35, 0.17].includes(node.geometry.parameters.radiusTop)
-    )
-      return;
+  // The tires mark themselves: two mains (radius 0.35) and the fixed tailwheel (radius 0.17).
+  airplane.getObjectByName("Gear assembly").traverse((node) => {
+    if (!node.isMesh || node.userData?.wheelContact !== true) return;
     const positions = node.geometry.getAttribute("position");
     let bottom = Infinity;
     for (let i = 0; i < positions.count; i++)
@@ -300,6 +307,53 @@ try {
   airplane.position.set(0, 0, 0);
   airplane.rotation.set(0, 0, 0);
   airplane.updateMatrixWorld(true);
+  // The folding main gear must never pierce the wing it folds into. Every gear-leg vertex is binned
+  // on a 1 cm plan grid and the highest one per cell is compared with the imported wing's upper skin,
+  // raycast straight down at that cell. Cells with no wing above (outside the planform) are skipped.
+  // Down, half-way and stowed: the gull wing's dihedral and chord thickness change along the inward arc.
+  const douglasModel = airplane.children[0];
+  const gearLegs = airplane.getObjectsByProperty("name", "Gear leg");
+  assert.equal(gearLegs.length, 2, "the Douglas has two folding main gear legs");
+  const sweep = [];
+  for (const gearPos of [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0]) {
+    animateDouglas(airplane, { gearPos }, 0);
+    airplane.updateMatrixWorld(true);
+    const { cells, worst } = belowUpperSkin(gearLegs, douglasModel);
+    assert.ok(cells > 50, `gearPos ${gearPos}: the gear legs sit under the wing planform (${cells} cells)`);
+    assert.ok(
+      worst.clearance > 0,
+      `gearPos ${gearPos}: a gear-leg vertex pokes ${(-worst.clearance * 100).toFixed(1)} cm above the upper wing skin at ${worst.at}`,
+    );
+    sweep.push(`${gearPos}: ${(worst.clearance * 100).toFixed(1)} cm`);
+  }
+  console.log("Douglas gear clearance under the upper wing skin, by gearPos:", sweep.join(", "));
+  animateDouglas(airplane, { gearPos: 1 }, 0);
+  airplane.updateMatrixWorld(true);
+  // The Zero's fixed-down gear: the oleo starts inside a wing only 3.3 cm deep, and every tire still
+  // reaches its datum (mains -1.87 m, tailwheel -0.91 m).
+  await loadImportedFleet({
+    assets: { model: async () => stripGlb("../assets/aircraft.mitsubishi-a6m3.glb") },
+    renderer: { raw: { getMaxAnisotropy: () => 8 } },
+  });
+  const zero = createZero();
+  zero.updateMatrixWorld(true);
+  const zeroClear = belowUpperSkin([zero.userData.gear], zero.children[0]);
+  assert.ok(zeroClear.cells > 50, `the Zero gear sits under its wing planform (${zeroClear.cells} cells)`);
+  assert.ok(
+    zeroClear.worst.clearance > 0,
+    `a Zero gear vertex pokes ${(-zeroClear.worst.clearance * 100).toFixed(1)} cm above the upper wing skin at ${zeroClear.worst.at}`,
+  );
+  const zeroContacts = [];
+  zero.userData.gear.traverse((node) => {
+    if (!node.isMesh || node.userData?.wheelContact !== true) return;
+    node.geometry.computeBoundingBox();
+    zeroContacts.push(new Box3().copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld).min.y);
+  });
+  assert.equal(zeroContacts.length, 3, "the Zero has two main tires and a tailwheel");
+  zeroContacts.sort((a, b) => a - b);
+  for (const [i, datum] of [-1.87, -1.87, -0.91].entries())
+    assert.ok(Math.abs(zeroContacts[i] - datum) < 0.01, `Zero tire ${i} reaches ${datum}: ${zeroContacts[i].toFixed(3)}`);
+  console.log(`Zero gear: ${(zeroClear.worst.clearance * 100).toFixed(1)} cm under the upper wing skin at worst; tires at`, zeroContacts.map((y) => y.toFixed(3)).join(", "));
   const panelRoot = airplane.getObjectByName("Douglas live cockpit instruments");
   assert.ok(panelRoot.children.length > 0, "player receives the detailed live cockpit");
   assert.equal(
@@ -626,4 +680,37 @@ try {
   );
 } finally {
   await rm(temporary, { recursive: true, force: true });
+}
+
+/**
+ * Bin every world vertex of `parts` on a 1 cm plan grid, raycast the airframe's upper surface down
+ * at each occupied cell, and return the smallest clearance (surface y minus highest vertex y).
+ */
+function belowUpperSkin(parts, airframe) {
+  const highest = new Map();
+  const v = new Vector3();
+  for (const part of parts)
+    part.traverse((node) => {
+      if (!node.isMesh) return;
+      const positions = node.geometry.getAttribute("position");
+      for (let i = 0; i < positions.count; i++) {
+        v.fromBufferAttribute(positions, i).applyMatrix4(node.matrixWorld);
+        const key = `${Math.round(v.x * 100)},${Math.round(v.z * 100)}`;
+        if (!(highest.get(key) > v.y)) highest.set(key, v.y);
+      }
+    });
+  const ray = new Raycaster();
+  const down = new Vector3(0, -1, 0);
+  let cells = 0;
+  const worst = { clearance: Infinity, at: "" };
+  for (const [key, y] of highest) {
+    const [x, z] = key.split(",").map((n) => Number(n) / 100);
+    ray.set(new Vector3(x, 10, z), down);
+    const top = ray.intersectObject(airframe, true)[0];
+    if (!top) continue;
+    cells += 1;
+    if (top.point.y - y < worst.clearance)
+      Object.assign(worst, { clearance: top.point.y - y, at: `x ${x}, z ${z}: vertex ${y.toFixed(3)}, skin ${top.point.y.toFixed(3)}` });
+  }
+  return { cells, worst };
 }
