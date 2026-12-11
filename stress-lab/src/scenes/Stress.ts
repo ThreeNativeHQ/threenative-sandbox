@@ -600,7 +600,7 @@ export class Stress extends Scene<GameState, IPhysicsContext> {
     stressReport.begin(
       {
         commit: `core@${version}`,
-        // Read at report time: with `?adaptive` the lane is named by the tier the quality policy landed on.
+        // Sample the active tier when each frame-budget window closes.
         get preset() {
           return `${presetName}${kit === undefined ? "" : "-play"}${load === 1 ? "" : `x${load}`}${
             debugFlag("adaptive") ? `-adaptive-${post?.tier ?? "high"}` : ""

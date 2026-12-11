@@ -10,6 +10,7 @@ export interface IStressReport {
   viewport: string;
   seconds: number;
   windows: number;
+  presetWindows?: Record<string, number>;
   metrics: {
     presentedP50Ms: number;
     presentedP95Ms: number;
@@ -70,7 +71,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
  * measurements stay `null`, never zero.
  */
 export class StressReport {
-  #windows: IFrameBudgetWindow[] = [];
+  #windows: { window: IFrameBudgetWindow; preset: string }[] = [];
   #ready = 0;
   #scene: Omit<IStressReport, "schema" | "seconds" | "windows" | "metrics"> | undefined;
   #loadMs: number | null = null;
@@ -91,7 +92,7 @@ export class StressReport {
     if (this.#scene === undefined) return undefined;
     this.#ready += 1;
     if (this.#ready <= WARMUP_WINDOWS) return undefined;
-    this.#windows.push(window);
+    this.#windows.push({ window, preset: this.#scene.preset });
     if (this.#windows.length > 60) this.#windows.shift();
     const report = this.report();
     // `pnpm stress:loop fair` reads the page's report from here, once the window has settled.
@@ -101,8 +102,11 @@ export class StressReport {
   }
 
   report(): IStressReport | undefined {
-    const windows = this.#windows;
+    const windows = this.#windows.map(({ window }) => window);
     if (this.#scene === undefined || windows.length === 0) return undefined;
+    const presetWindows: Record<string, number> = {};
+    for (const { preset } of this.#windows) presetWindows[preset] = (presetWindows[preset] ?? 0) + 1;
+    const presets = Object.keys(presetWindows);
     const pick = (read: (w: IFrameBudgetWindow) => number | undefined): number | null => {
       const values = windows
         .map(read)
@@ -145,6 +149,8 @@ export class StressReport {
     return {
       schema: "stress-lab-report/1",
       ...this.#scene,
+      preset: presets.length === 1 ? presets[0]! : this.#scene.preset.replace(/-adaptive-.+$/, "-adaptive-mixed"),
+      ...(presets.length > 1 ? { presetWindows } : {}),
       seconds: round(seconds),
       windows: windows.length,
       ...(stageNames.size === 0 ? {} : { stages }),

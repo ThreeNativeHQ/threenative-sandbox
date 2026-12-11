@@ -13,8 +13,9 @@ import { stressReport } from "./stressReport.js";
 const game = defineGame<GameState, IPhysicsContext>({
   frameBudget: {
     onWindow: (window) => {
-      observeQualityWindow(window);
+      // The quality decision applies to the next window.
       const report = stressReport.observe(window);
+      observeQualityWindow(window);
       if (report !== undefined) game.state.set({ stress: report });
     },
   },
