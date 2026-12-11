@@ -16,3 +16,6 @@ screenshots/*
 public/*
 !public/favicon.svg
 !public/icon.png
+
+# Cooked at build time from src/render/rear-station.ts by tools/cook-rear-station.mjs.
+/assets/rear-station.*.glb

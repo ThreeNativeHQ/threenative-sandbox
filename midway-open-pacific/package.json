@@ -4,24 +4,24 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "threenative build",
-    "build:web": "threenative build --target web",
+    "dev": "node tools/cook-rear-station.mjs && vite",
+    "build": "node tools/cook-rear-station.mjs && threenative build",
+    "build:web": "node tools/cook-rear-station.mjs && threenative build --target web",
     "build:desktop": "threenative build --target desktop",
     "build:android": "threenative build --target android",
     "build:ios": "threenative build --target ios",
     "test:native": "pnpm build:desktop && threenative-playtest --scenario native-playtests/survives.playtest.json --scenario native-playtests/float.playtest.json --target desktop --executable dist-native/midway-open-pacific",
     "pretest": "playwright install chromium",
-    "test": "vite build && threenative-playtest --scenario \"playtests/*.playtest.json\" --browser-recipe webgpu --headed --server-command \"pnpm dev --host 127.0.0.1 --port $PORT --strictPort\"",
+    "test": "node tools/cook-rear-station.mjs && vite build && threenative-playtest --scenario \"playtests/*.playtest.json\" --browser-recipe webgpu --headed --server-command \"pnpm dev --host 127.0.0.1 --port $PORT --strictPort\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify:audio": "node scripts/check-audio.mjs",
     "verify:hud": "node scripts/check-hud-transport.mjs",
-    "verify": "pnpm typecheck && pnpm verify:audio && pnpm verify:hud"
+    "verify": "pnpm typecheck && node tools/cook-rear-station.mjs --check && pnpm verify:audio && pnpm verify:hud"
   },
   "dependencies": {
-    "@threenative/core": "file:vendor/threenative-core-0.3.35.tgz",
-    "@threenative/physics": "0.3.28",
-    "@threenative/ui": "0.3.28",
+    "@threenative/core": "0.3.40",
+    "@threenative/physics": "0.3.40",
+    "@threenative/ui": "0.3.40",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-reconciler": "0.33.0",
@@ -30,14 +30,14 @@
   "devDependencies": {
     "@gltf-transform/cli": "4.4.2",
     "@tailwindcss/vite": "4.3.3",
-    "@threenative/assets": "file:vendor/threenative-assets-0.3.37.tgz",
-    "@threenative/playtest": "0.3.28",
-    "@threenative/runtime-native": "file:vendor/threenative-runtime-native-0.3.36.tgz",
+    "@threenative/assets": "0.3.42",
+    "@threenative/playtest": "0.3.40",
+    "@threenative/runtime-native": "0.3.41",
     "@types/react": "19.2.0",
     "@types/react-dom": "19.2.0",
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "6.0.5",
-    "create-threenative": "file:vendor/create-threenative-0.2.40.tgz",
+    "create-threenative": "0.2.45",
     "esbuild": "0.27.0",
     "playwright": "1.62.1",
     "tailwindcss": "4.3.3",
@@ -45,14 +45,6 @@
     "vite": "8.2.0"
   },
   "pnpm": {
-    "overrides": {
-      "@threenative/core": "file:vendor/threenative-core-0.3.35.tgz",
-      "@threenative/assets": "file:vendor/threenative-assets-0.3.37.tgz",
-      "@threenative/terrain": "file:vendor/threenative-terrain-0.1.31.tgz",
-      "@threenative/three-native": "file:vendor/threenative-three-native-0.3.35.tgz",
-      "@threenative/runtime-native": "file:vendor/threenative-runtime-native-0.3.36.tgz",
-      "create-threenative": "file:vendor/create-threenative-0.2.40.tgz"
-    },
     "onlyBuiltDependencies": [
       "@threenative/core",
       "@threenative/runtime-native"

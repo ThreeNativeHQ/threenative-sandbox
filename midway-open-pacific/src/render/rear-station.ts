@@ -15,7 +15,10 @@
  */
 import * as T from "three";
 import { canvasTexture } from "./assets.js";
+import type { ICtx } from "@threenative/core";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { REAR_GUN_MOUNTS, type RearGunMount } from "../sim/gun-mount.js";
+import { COOKED_REAR_STATIONS, type CookedMaterial } from "./rear-station.cooked.js";
 
 const TAU = Math.PI * 2;
 const UP = new T.Vector3(0, 1, 0);
@@ -1344,15 +1347,7 @@ function cartridgeGeometries(): { brass: T.BufferGeometry; tip: T.BufferGeometry
 }
 
 /** The supplied twin gun. Static geometry is baked per material; the moving groups stay separate. */
-function buildTwinGun(): {
-  group: T.Group;
-  muzzles: T.Object3D[];
-  barrels: T.Object3D[];
-  covers: T.Object3D[];
-  handles: T.Object3D[];
-  lids: T.Object3D[];
-  belts: T.Object3D[];
-} {
+function buildTwinGun(): T.Group {
   const M = makeGunMaterials();
   const group = new T.Group();
   group.name = "ProceduralTwinAircraftGun";
@@ -1413,15 +1408,6 @@ function buildTwinGun(): {
   gbox(cradle, 1.55, 0.1, 0.13, M.paint!, 0, -0.26, 0.94);
   gbake(cradle);
 
-  const muzzles: T.Object3D[] = [];
-  // The authored vented barrels, kept so a live shot can kick them back along the bore.
-  const barrels: T.Object3D[] = [];
-  // The authored feed cycle parts, kept so a belt change can open the cover, pulse the charging
-  // handle, lift the box lid and draw the belt through, exactly as the supplied controller did.
-  const covers: T.Object3D[] = [];
-  const handles: T.Object3D[] = [];
-  const lids: T.Object3D[] = [];
-  const belts: T.Object3D[] = [];
   const bulletGeo = cartridgeGeometries();
   for (let side = 0; side < 2; side += 1) {
     const sign = side ? 1 : -1;
@@ -1502,7 +1488,6 @@ function buildTwinGun(): {
     cover.name = `${gun.name}-FeedCover`;
     cover.position.set(0, 0.302, -0.66);
     gun.add(cover);
-    covers.push(cover);
     gbox(cover, 0.431, 0.058, 1.65, M.steel!, 0, 0, 0.825, 0.014);
     gbox(cover, 0.245, 0.023, 1.15, M.dark!, 0, 0.039, 0.89, 0.009);
     gbox(cover, 0.235, 0.018, 0.33, M.steel!, 0, 0.051, 0.42, 0.008);
@@ -1533,7 +1518,6 @@ function buildTwinGun(): {
     handle.name = `${gun.name}-ChargingHandle`;
     handle.position.set(sign * 0.29, 0.1, 0.13);
     gun.add(handle);
-    handles.push(handle);
     grod(handle, [0, 0, 0], [sign * 0.13, 0, 0], 0.024, M.edge!);
     gcyl(handle, 0.046, 0.105, M.dark!, sign * 0.13, 0, 0, "y", 12);
     gbake(handle);
@@ -1541,7 +1525,6 @@ function buildTwinGun(): {
     const barrel = new T.Group();
     barrel.name = `${gun.name}-VentedBarrel`;
     gun.add(barrel);
-    barrels.push(barrel);
     gcyl(barrel, 0.056, 2.92, M.dark!, 0, 0.065, -2.22, "z");
     // A dark sleeve inside the jacket: without it the holes showed the lit inner wall and read as
     // almost no perforation at all.
@@ -1564,11 +1547,6 @@ function buildTwinGun(): {
     gbox(barrel, 0.05, 0.10, 0.05, M.steel!, 0, 0.165, -3.19, 0.008);
     for (const sx of [-1, 1]) gbox(barrel, 0.025, 0.026, 0.137, M.dark!, sx * 0.087, 0.065, -3.55, 0.009);
     gbake(barrel);
-    const muzzle = new T.Object3D();
-    muzzle.name = `${gun.name}-Muzzle`;
-    muzzle.position.set(0, 0.065, -3.8);
-    gun.add(muzzle);
-    muzzles.push(muzzle);
 
     const bin = new T.Group();
     bin.name = `${gun.name}-AmmoBox`;
@@ -1590,7 +1568,6 @@ function buildTwinGun(): {
     binLid.name = `${gun.name}-AmmoBoxLid`;
     binLid.position.set(0, 0.31, 0.34);
     bin.add(binLid);
-    lids.push(binLid);
     gbox(binLid, 0.475, 0.034, 0.59, M.paint!, 0, 0, -0.29, 0.012);
     gbake(binLid);
 
@@ -1623,7 +1600,6 @@ function buildTwinGun(): {
       m.frustumCulled = false;
       gun.add(m);
       inst.push(m);
-      belts.push(m);
     }
     // Resting feed route; setReload moves the belt meshes together during a belt change.
     const matrix = new T.Matrix4();
@@ -1661,7 +1637,7 @@ function buildTwinGun(): {
   // The supplied gun aims on its own hinges; the station drives it rigidly about the measured hinge
   // instead (see `createRearStation`), so the articulated sub-groups are left at rest for the look.
   elevation.rotation.x = 0;
-  return { group, muzzles, barrels, covers, handles, lids, belts };
+  return group;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1695,18 +1671,146 @@ export interface RearStation {
   dispose(): void;
 }
 
+/** Where each gun's muzzle sits in its own frame. A cooked GLB drops empty nodes, so assembly adds them. */
+const MUZZLE_AT: readonly [number, number, number] = [0, 0.065, -3.8];
+/** The cooked model's root node. "gunner" is in the asset bake's protected pattern, so it is never flattened. */
+const MODEL_ROOT = "gunnerStation";
+const GUN_ROOT = "ProceduralTwinAircraftGun";
+
+/**
+ * The cookable half of the station: shell structure and twin gun at rest, in the study's own frame.
+ * `tools/cook-rear-station.mjs` runs exactly this with stock three and exports it to
+ * `assets/rear-station.<airframe>.glb`; the game loads that GLB and builds this only as a fallback.
+ */
+export function buildRearStationModel(airframe: string): T.Group {
+  const model = new T.Group();
+  model.name = MODEL_ROOT;
+  const materials = makeShellMaterials();
+  const native = new T.Group();
+  native.name = "Rear cockpit";
+  buildAirframe(native, materials);
+  buildCanopy(native, materials);
+  buildSeat(native, materials);
+  buildEquipment(native, materials, airframe);
+  model.add(native);
+  model.add(buildTwinGun());
+  return model;
+}
+
+/** The cooked models, by airframe, with their non-glTF material state already restored. */
+const cookedModels = new Map<string, T.Object3D>();
+
+/** Put back what glTF cannot carry (env intensity, bump, polygon offset, depth write, shadows, anisotropy). */
+function restoreCooked(root: T.Object3D, notes: Readonly<Record<string, CookedMaterial>>): void {
+  root.traverse((o) => {
+    const m = o as T.Mesh;
+    if (!m.isMesh) return;
+    const material = m.material as T.MeshStandardMaterial;
+    const note = notes[material.name];
+    if (note === undefined) throw new Error(`TN_REAR_STATION_COOKED: no notes for material '${material.name}'`);
+    m.castShadow = note.castShadow;
+    m.receiveShadow = note.receiveShadow;
+    if (note.envMapIntensity !== null) material.envMapIntensity = note.envMapIntensity;
+    Object.assign(material, {
+      polygonOffset: note.polygonOffset,
+      polygonOffsetFactor: note.polygonOffsetFactor,
+      depthWrite: note.depthWrite,
+      transparent: note.transparent,
+      opacity: note.opacity,
+      alphaTest: note.alphaTest,
+    });
+    if (note.bumpScale !== null && material.map) {
+      material.bumpMap = material.map;
+      material.bumpScale = note.bumpScale;
+    }
+    for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap", "bumpMap"] as const) {
+      const t = material[key] as T.Texture | null | undefined;
+      if (t) t.anisotropy = note.anisotropy;
+    }
+    material.needsUpdate = true;
+  });
+}
+
+/**
+ * Load the cooked stations through the asset manifest (off-thread glTF decode), the player's own
+ * airframe first. A file that fails leaves that airframe on the procedural build; nothing here can
+ * stop a launch.
+ */
+export async function loadRearStations(ctx: Pick<ICtx, "assets">, first: string): Promise<void> {
+  const load = async (airframe: string): Promise<void> => {
+    const cooked = COOKED_REAR_STATIONS.airframes[airframe];
+    if (!cooked || cookedModels.has(airframe)) return;
+    try {
+      void ctx.assets.prefetch([cooked.file]);
+      const gltf = await ctx.assets.model<GLTF>(cooked.file);
+      const root = gltf.scene.getObjectByName(MODEL_ROOT);
+      if (!root) throw new Error(`TN_REAR_STATION_COOKED: ${cooked.file} has no ${MODEL_ROOT} node`);
+      restoreCooked(root, cooked.materials);
+      cookedModels.set(airframe, root);
+    } catch (error) {
+      console.warn(`TN_REAR_STATION_COOKED_FAILED ${airframe}: ${String(error)}`);
+    }
+  };
+  await load(first);
+  // The other airframes follow without holding anyone: a switch before they land builds procedurally.
+  for (const airframe of Object.keys(COOKED_REAR_STATIONS.airframes)) void load(airframe);
+}
+
 /**
  * Build the player's first-person rear station for one airframe: the supplied shell fitted to the
  * live camera anchor, and the supplied twin gun normalised onto the sim's measured mouths.
  *
- * The shell is yawed π (barrels and the study's forward both face aft), scaled uniformly so its
- * declared eye lands on `gunnerEye + [0,0.03,-0.32]`, and translated there. The gun keeps its own
- * hinge geometry but is driven rigidly by the pivot at `REAR_GUN_MOUNTS[airframe].pivot`, so its
- * two visible muzzles coincide with `rearGunMuzzle` within `muzzleError` at every aim.
+ * Takes the cooked model when `loadRearStations` has landed it (a clone, so no main-thread texture
+ * or geometry work), and the procedural build otherwise.
  */
 export function createRearStation(airframe: string, gunnerEye: readonly [number, number, number]): RearStation | null {
   const mount: RearGunMount | undefined = REAR_GUN_MOUNTS[airframe];
   if (!mount) return null;
+  const cooked = cookedModels.get(airframe);
+  if (cooked) {
+    try {
+      return assembleRearStation(cooked.clone(true), mount, gunnerEye, false);
+    } catch (error) {
+      console.warn(`TN_REAR_STATION_COOKED_FAILED ${airframe}: ${String(error)}`);
+    }
+  }
+  return assembleRearStation(buildRearStationModel(airframe), mount, gunnerEye, true);
+}
+
+function named(root: T.Object3D, name: string): T.Object3D {
+  const found = root.getObjectByName(name);
+  if (!found) throw new Error(`TN_REAR_STATION: no '${name}' node`);
+  return found;
+}
+
+/**
+ * Fit a station model to one airframe.
+ *
+ * The shell is yawed π (barrels and the study's forward both face aft), scaled uniformly so its
+ * declared eye lands on `gunnerEye + [0,0.03,-0.32]`, and translated there. The gun keeps its own
+ * hinge geometry but is driven rigidly by the pivot at `REAR_GUN_MOUNTS[airframe].pivot`, so its
+ * two visible muzzles coincide with `rearGunMuzzle` within `muzzleError` at every aim. `owned` says
+ * whether `dispose` frees the resources (procedural) or leaves them to `ctx.assets` (cooked).
+ */
+function assembleRearStation(model: T.Object3D, mount: RearGunMount, gunnerEye: readonly [number, number, number], owned: boolean): RearStation {
+  const gunRoot = named(model, GUN_ROOT);
+  const guns = ["LeftGun", "RightGun"].map((name) => named(gunRoot, name));
+  const part = (suffix: string): T.Object3D[] => guns.map((gun) => named(gun, `${gun.name}-${suffix}`));
+  const barrels = part("VentedBarrel");
+  const covers = part("FeedCover");
+  const handles = part("ChargingHandle");
+  const lids = part("AmmoBoxLid");
+  const belts = guns.flatMap((gun) => gun.children.filter((c) => c.name === `${gun.name}-Belt` || c.name.startsWith(`${gun.name}-Belt_`)));
+  if (belts.length !== 6) throw new Error(`TN_REAR_STATION: ${belts.length} belt meshes, expected 6`);
+  const muzzles = guns.map((gun) => {
+    const muzzle = new T.Object3D();
+    muzzle.name = `${gun.name}-Muzzle`;
+    muzzle.position.set(...MUZZLE_AT);
+    gun.add(muzzle);
+    return muzzle;
+  });
+  gunRoot.removeFromParent();
+
   const group = new T.Group();
   group.name = "Rear station";
 
@@ -1715,14 +1819,7 @@ export function createRearStation(airframe: string, gunnerEye: readonly [number,
   shell.name = "Rear station shell";
   shell.visible = false;
   group.add(shell);
-  const materials = makeShellMaterials();
-  const native = new T.Group();
-  native.name = "Rear cockpit";
-  buildAirframe(native, materials);
-  buildCanopy(native, materials);
-  buildSeat(native, materials);
-  buildEquipment(native, materials, airframe);
-  shell.add(native);
+  shell.add(model);
 
   // The live camera anchor, `gunnerEye + [0,0.03,-0.32]`, matching world.ts's authored framing.
   const anchor = new T.Vector3(gunnerEye[0] + CAMERA_OFFSET[0], gunnerEye[1] + CAMERA_OFFSET[1], gunnerEye[2] + CAMERA_OFFSET[2]);
@@ -1736,9 +1833,8 @@ export function createRearStation(airframe: string, gunnerEye: readonly [number,
   shell.scale.setScalar(shellScale);
 
   // Gun: normalise the supplied weapon onto the measured mouths, then hinge it on the sim pivot.
-  const twin = buildTwinGun();
-  twin.group.updateMatrixWorld(true);
-  const q = twin.muzzles.map((m) => m.getWorldPosition(new T.Vector3()));
+  gunRoot.updateMatrixWorld(true);
+  const q = muzzles.map((m) => m.getWorldPosition(new T.Vector3()));
   const target = mount.mouths.map((m) => new T.Vector3(m[0], m[1], m[2]));
   const ry = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI);
   const rotate = (v: T.Vector3): T.Vector3 => v.clone().applyQuaternion(ry);
@@ -1759,7 +1855,7 @@ export function createRearStation(airframe: string, gunnerEye: readonly [number,
   weapon.quaternion.copy(ry);
   weapon.scale.setScalar(weaponScale);
   weapon.position.copy(best!.t);
-  weapon.add(twin.group);
+  weapon.add(gunRoot);
   const pivot = new T.Group();
   pivot.name = "Rear gunner fpp pivot";
   pivot.position.copy(hinge);
@@ -1771,7 +1867,7 @@ export function createRearStation(airframe: string, gunnerEye: readonly [number,
   // that scale before it is written to the barrel's own local `+Z` (the bore's rearward axis).
   const setRecoil = (metres: number): void => {
     const local = weaponScale > 0 ? metres / weaponScale : metres;
-    for (const barrel of twin.barrels) barrel.position.z = local;
+    for (const barrel of barrels) barrel.position.z = local;
   };
 
   // The authored belt-change cycle from the supplied controller: cover swings open 1.32 rad, the box
@@ -1779,14 +1875,18 @@ export function createRearStation(airframe: string, gunnerEye: readonly [number,
   // across the change; this is purely visual and never touches the sim's ammunition.
   const setReload = (open: number): void => {
     const t = open < 0 ? 0 : open > 1 ? 1 : open;
-    for (const cover of twin.covers) cover.rotation.x = -t * 1.32;
-    for (const lid of twin.lids) lid.rotation.x = -t * 1.15;
+    for (const cover of covers) cover.rotation.x = -t * 1.32;
+    for (const lid of lids) lid.rotation.x = -t * 1.15;
     const pulse = 0.24 * Math.sin(t * Math.PI);
-    for (const handle of twin.handles) handle.position.z = 0.13 + pulse;
-    for (const belt of twin.belts) belt.position.z = -0.05 * t;
+    for (const handle of handles) handle.position.z = 0.13 + pulse;
+    for (const belt of belts) belt.position.z = -0.05 * t;
   };
 
   const dispose = (): void => {
+    if (!owned) {
+      group.removeFromParent();
+      return;
+    }
     const geometries = new Set<T.BufferGeometry>();
     const mats = new Set<T.Material>();
     const texes = new Set<T.Texture>();
@@ -1808,5 +1908,5 @@ export function createRearStation(airframe: string, gunnerEye: readonly [number,
     group.removeFromParent();
   };
 
-  return { group, shell, pivot, muzzles: twin.muzzles, muzzleError: best!.err, weaponScale, setRecoil, setReload, dispose };
+  return { group, shell, pivot, muzzles, muzzleError: best!.err, weaponScale, setRecoil, setReload, dispose };
 }
