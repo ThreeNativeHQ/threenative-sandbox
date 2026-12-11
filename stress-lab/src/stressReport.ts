@@ -32,6 +32,7 @@ export interface IStressReport {
     mainDraws: number;
     shadowDraws: number | null;
     mainTrianglesM: number;
+    shadowTrianglesM: number | null;
     hitchesPerMin: number;
     longTasks: number | null;
     loadMs: number | null;
@@ -171,6 +172,9 @@ export class StressReport {
         frameWorstP95Ms: round(Math.max(...windows.map((w) => w.frame.p95))),
         mainDraws: required("passes.main.draws.p50", (w) => w.passes?.main?.draws.p50),
         shadowDraws: pick((w) => w.passes?.shadow?.draws.p50),
+        shadowTrianglesM: pick((w) =>
+          w.passes?.shadow === undefined ? undefined : w.passes.shadow.triangles.p50 / 1e6,
+        ),
         mainTrianglesM: required("passes.main.triangles.p50", (w) =>
           w.passes?.main === undefined ? undefined : w.passes.main.triangles.p50 / 1e6,
         ),
