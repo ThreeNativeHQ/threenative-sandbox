@@ -32,10 +32,10 @@ for i, file in enumerate(["weathered_planks", "excavated_soil_wall", "coast_sand
     rgb = pix.reshape((tile, tile, 4))[:, :, :3]
     gray = rgb.mean(axis=2)
     if i == wood:
-        # Long, broken fibres and pale scuffing on the worn edges.
+        # Long, broken fibres on dark, rain-greyed oak that matches the reference trench timber.
         grain = noise.normal(0, .13, (1, tile)) + noise.normal(0, .06, gray.shape)
         grain *= .75 + .25 * np.sin(v*.051 + np.sin(u*.31))
-        rgb = np.maximum(.01, (rgb-.235)*1.85 + [.315,.285,.26]) * (1+grain[:,:,None])
+        rgb = np.maximum(.01, (rgb-.235)*1.12 + [.152,.136,.122]) * (1+grain[:,:,None])
     if i == dirt:
         rgb = rgb**1.45 * [.88,1.04,1.2]
     if i == sack:

@@ -419,15 +419,23 @@ def age():
     stain = noise(8,6)*.24+noise(23,18)*.14+flecks*.10
     drip = np.clip(noise(110,3)*.5+noise(35,3)*.42-.62,0,1)
     runoff = np.clip(noise(65,3)+.56*noise(245,6)-1.34,0,1)
-    base = np.clip((.49-y/(2*pi))*3+.15*noise(12,8),0,1)
-    rgb = (rgb*.72+stain[:,:,None]*.21)*(1-drip[:,:,None]*[.49,.55,.61])
+    v = y/(2*pi)
+    # The casemates stand 1.7 m into the bluff: grade sits near v .31 and the roof edge near v .83.
+    # Soot runs down from the roof in soft streaks and the foot stays damp, as on the reference casemate.
+    streak = np.clip(noise(46,2)*.5+noise(120,3)*.38-.2,0,1)*np.clip((.86-v)*4,0,1)
+    damp = np.clip((.45-v)*6+.3*noise(14,9),0,1)
+    rgb = rgb*.5+rgb.mean(axis=2,keepdims=True)*.5
+    rgb = (rgb*.72+stain[:,:,None]*.34)*(1-drip[:,:,None]*[.55,.58,.6])
+    rgb *= 1-streak[:,:,None]*[.46,.45,.42]
     bake(top,rgb*.75)
-    rgb *= 1-base[:,:,None]*[.65,.62,.68]
+    rgb *= 1-damp[:,:,None]*[.6,.56,.63]
     rgb *= 1-runoff[:,:,None]*[.20,.39,.48]
-    bake(stone,rgb)
+    concrete = ((rgb-.4)*1.25+.37)*[1.04,.98,.86]
+    bake(stone,concrete)
     mask = np.clip(4*(noise(6,6)+.33*noise(11,9)+.09*flecks-.19),0,1)
     tan = np.clip(5*(noise(6,6)+.09*flecks-.6),0,1)
-    bake(camo,(form*.32+rgb*.68)*(1-mask[:,:,None]*[.54,.43,.61])*(1-tan[:,:,None]*[.12,.23,.38]))
+    # Paint faded over the same weathered pour, so camouflaged casemates match the plain ones.
+    bake(camo,concrete*(1-mask[:,:,None]*[.34,.24,.4])*(1-tan[:,:,None]*[.08,.16,.28]))
     oxide = pixels('rusty_metal_02.jpg',512)
     bake(iron,oxide*.115+oxide.mean(axis=2,keepdims=True)*[.084,.112,.14]+.018)
 
@@ -789,6 +797,19 @@ def beach_props(file, wanted):
 
 beach_props('props.glb',{'2':('sandbags',1,.89),'0':('wire-fence',9,.56),'0.001':('wire-coil',14,.6)})
 beach_props('hedge.glb',{'Object_6':('hedgehog',19,2)})
+# The trench kit's sandbags cap the radio post's front roof edge, as on the reference casemate.
+from mathutils import Matrix
+group=bpy.data.collections['entrance']
+bpy.ops.import_scene.gltf(filepath=str(root/'trenches/bags.glb'))
+src=bpy.context.selected_objects[0]
+sacking=src.active_material
+next(n for n in sacking.node_tree.nodes if n.type=='VERTEX_COLOR').layer_name='COLOR_0'
+for x in [-2.5,2.3]:
+    ob=src.copy()
+    ob.data=src.data.copy()
+    group.objects.link(ob)
+    ob.matrix_world=Matrix.Translation(group.instance_offset+Vector((x,-1.7,5.04))) @ Matrix.Diagonal((1,.7,.62,1)) @ src.matrix_world
+bpy.data.objects.remove(src,do_unlink=True)
 
 # Collapse only the export copies so repeated sites cost one draw per material.
 if bpy.app.background:
@@ -821,7 +842,23 @@ if bpy.app.background:
         model.name = module.name
         model.data.name = module.name
         if module.name not in ('wire-fence','wire-coil','sandbags','hedgehog'):
-            bake_shade(model.data)
+            # Corner samples alone shade a whole wall like its darkest joint. Add samples across long faces.
+            mesh = bmesh.new()
+            mesh.from_mesh(model.data)
+            for _ in range(3):
+                long = [e for e in mesh.edges if e.calc_length() > 1.5]
+                bmesh.ops.subdivide_edges(mesh, edges=long, cuts=1, use_grid_fill=True)
+            mesh.to_mesh(model.data)
+            mesh.free()
+            # Imported trench bags bring their own seam shading. Join filled every other loop with black.
+            wear = model.data.color_attributes.get('Color')
+            if wear:
+                wear.name = 'COLOR_0'
+                for face in model.data.polygons:
+                    if model.data.materials[face.material_index] != sacking:
+                        for k in face.loop_indices:
+                            wear.data[k].color = (1,1,1,1)
+            bake_shade(model.data, wear)
         path = root if module.name == 'bunker' else root/'bunkers'
         bpy.ops.export_scene.gltf(filepath=str(path/(module.name+'.glb')), use_selection=True,
                                   export_format='GLB',export_animations=False,export_vertex_color='MATERIAL')

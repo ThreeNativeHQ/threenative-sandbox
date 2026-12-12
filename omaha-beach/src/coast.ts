@@ -768,7 +768,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     setDown(crate.clone(), -3, post - 0.12, -92.8, 1.12)
   }
   piece(scene, steel, -0.72, post + 1.65, -92.5, 0.045, 3.9, 0.045)
-  piece(scene, khaki, -0.72, post + 3.25, -92.5, 0.6, 0.37, 0.02)
+  piece(scene, steel, -0.72, post + 3.25, -92.5, 0.6, 0.37, 0.02)
   const deliveries = [0,1,2,5,6,10]
   const markers = deliveries.map((step) => {
     const marker = new T.Group()
