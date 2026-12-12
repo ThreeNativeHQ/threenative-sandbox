@@ -94,6 +94,14 @@ export const rooms = homes.map((home) => {
   return { home, rugBounds, jamb, wall, table, hearth, cupboard, solids: [...walls, ...furniture] }
 })
 export const ledgerRoom = rooms.find(room => room.home[0] === -10.7)
+export const familyNotes = rooms.filter(room => room !== ledgerRoom).map(({ home, table }) => {
+  const west = home[0] < 0
+  return {
+    home, west,
+    paper: [table[0] + (west ? 0.38 : 0.69), table[1] + (west ? -0.22 : 0.23)],
+    message: west ? 'Children safe at the farm' : 'Family safe at the mill',
+  }
+})
 const { table } = ledgerRoom
 export const ledger = [table[0] + 0.47, table[1] - 0.04]
 

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 const root = process.argv[2] || 'dist/web'
 const files = readdirSync(root, {recursive:true})
 assert.deepEqual(files.filter(name => /^(local|ranger\.glb|assets\/bundles)(\/|$)/.test(name)), [])
-for (const path of ['index.html','credits.txt','audio/fire.ogg','village/ledger.jpg','landing.glb','field.glb']) {
+for (const path of ['index.html','credits.txt','audio/fire.ogg','village/ledger.jpg','village/families.jpg','landing.glb','field.glb']) {
   assert.ok(files.includes(path), path)
 }
 for (const path of files.filter(name=>name.endsWith('.js'))) {

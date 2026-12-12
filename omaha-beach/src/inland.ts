@@ -23,7 +23,7 @@ import {
 import type { ICtx } from '@threenative/core'
 import { WorldCells } from '@threenative/core/world'
 import { loadInlandAssets } from './stream.js'
-import { missingSlate, rooms, ledgerRoom, ledger, houses, church, churchyard, graves, market, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
+import { missingSlate, rooms, ledgerRoom, ledger, familyNotes, houses, church, churchyard, graves, market, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
 const bendEast = (v: number) => Math.sin(v * 0.031) * 7
@@ -392,7 +392,7 @@ export async function inland(
   const { scene } = ctx
   const group = new T.Group()
   group.name = 'Inland'
-  const [render, stone, stoneN, slateMap, slateN, wood, woodN, page, concrete, bush, oak, props, fern] =
+  const [render, stone, stoneN, slateMap, slateN, wood, woodN, page, concrete, bush, oak, props, fern, families] =
     await loadInlandAssets(ctx.assets)
   addFerns(group, ground, fern.scene)
   for (const source of [bush.scene, oak.scene]) {
@@ -752,6 +752,17 @@ export async function inland(
       piece(sx, surface + 0.013, tz + 0.24, 0.33, 0.026, 0.39, oak, 0, joinery, -0.08)
       piece(sx, surface + 0.027, tz + 0.24, 0.29, 0.004, 0.35, 0x363b39, 0, trim, -0.08)
       piece(sx + 0.08, surface + 0.037, tz + 0.31, 0.016, 0.09, 0.016, cream, Math.PI/2, round, 0.42)
+    }
+    const note = familyNotes.find(n => n.home === room.home)
+    if (note) {
+      const [nx,nz] = note.paper
+      const letter = new T.PlaneGeometry()
+      const uv = letter.attributes.uv
+      for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) + Number(note.west)) / 2)
+      families.colorSpace = T.SRGBColorSpace
+      finishes.set(letter, new T.MeshBasicMaterial({ map: families, color: 0xc9bfae }))
+      // Rest on the schoolbooks in Vierville and directly on the table in Colleville.
+      piece(nx, surface + (note.west ? 0.198 : 0.004), nz, 0.38, 0.253, 1, 0xffffff, -Math.PI/2, letter, Math.PI/2 - 0.08)
     }
     const bx = tx - 0.12, bz = tz + 0.08, cider = 0x435233
     piece(bx, surface + 0.002, bz, 0.26, 1, 0.26, 0xffffff, 0, contact)

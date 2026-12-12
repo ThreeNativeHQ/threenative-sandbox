@@ -369,3 +369,41 @@ test('shore obstacles clear the hulls and lowered ramps of all landing craft', (
     assert.ok(clearance > 2, 'obstacle intersects hull at ' + [x,z])
   }
 })
+
+for (const west of [false, true]) test('optional family message at the ' + (west ? 'school' : 'mill family cottage'), () => {
+  const r = new Run()
+  r.step = 5
+  if (west) r.switchRelay()
+  r.step = 6
+  ;[r.x, r.z] = r.route[6]
+  const tick = (held = false) => r.advance(1 / 60, 0, 0, false, held)
+  tick()
+  assert.equal(r.waypoint[2], 'Reach Saint-Laurent')
+  r.switchRelay()
+  const [x,z] = west ? [-95,-207] : [108,-198]
+  assert.deepEqual(r.waypoint.slice(0,2), [x, z + (west ? 5.25 : 4.75)])
+  r.switchRelay()
+  assert.equal(r.waypoint[2], 'Reach Saint-Laurent')
+  r.switchRelay()
+  r.x = x
+  r.z = z
+  assert.equal(r.prompt, 'READ FAMILY NOTE')
+  for (let i = 0; i < 71; i++) tick(true)
+  assert.equal(r.message, '')
+  tick()
+  assert.equal(r.interaction, 0)
+  const before = r.time
+  for (let i = 0; i < 72; i++) tick(true)
+  assert.ok(Math.abs(r.time - before - 13.8) < 1e-6)
+  assert.match(r.message, west ? /farm/ : /mill/)
+  assert.equal(r.waypoint[2], 'Leave the cottage')
+  r.switchRelay()
+  r.z += 6
+  tick(true)
+  assert.equal(r.waypoint[2], 'Reach Saint-Laurent')
+  assert.equal(r.step, 7)
+  r.advance(100,0,0)
+  const retry = r.retry()
+  assert.equal(retry.message, '')
+  assert.equal(retry.time, 70)
+})

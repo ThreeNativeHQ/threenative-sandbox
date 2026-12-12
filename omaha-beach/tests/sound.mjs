@@ -44,4 +44,9 @@ test('footsteps follow the floor and shelter fades outdoor loops independently o
   sound.move(2,run,0)
   assert.equal(played.at(-1).buffer,'/audio/paper.ogg')
   assert.equal(played.length,7)
+  run.step = 7
+  sound.move(2,run,7,true)
+  sound.move(2,run,7,false)
+  assert.equal(played.length,8)
+  assert.equal(played.at(-1).buffer,'/audio/paper.ogg')
 })

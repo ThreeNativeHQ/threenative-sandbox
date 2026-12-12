@@ -7,6 +7,7 @@ const surfaces = [
   'plastered_wall_03', 'plaster_stone_wall_02', 'plaster_stone_wall_02_nor_gl',
   'roof_slates_03', 'roof_slates_03_nor_gl', 'wood_planks_grey', 'wood_planks_grey_nor_gl',
 ].map(name => '/village/' + name + '.jpg')
+const families = '/village/families.jpg'
 const ledger = '/village/ledger.jpg'
 const concrete = import.meta.env.HAS_SAND ? '/local/german-concrete-bunker.jpg' : '/cracked_concrete_wall.jpg'
 const bush = '/vegetation/thornbush-1944-lod2.glb'
@@ -25,7 +26,7 @@ export function loadInlandAssets(assets: Assets) {
     assets.model<GLTF>(oak, { priority: 'soon' }),
     // A later LOD swap would miss the geometry copied from the props.
     assets.model<GLTF>(props, { priority: 'soon', whole: true }),
-    assets.model<GLTF>(fern, { priority: 'soon' }),
+    assets.model<GLTF>(fern, { priority: 'soon' }), assets.texture(families, { anisotropy: 4 }),
   ])
 }
 
@@ -42,7 +43,7 @@ export function streamInland(assets: Assets, build: () => Promise<Group>) {
       if (!requested) {
         if (z > 16 && y <= 7) return
         requested = true
-        void assets.prefetch([...surfaces, ledger, concrete, bush, oak, props, fern])
+        void assets.prefetch([...surfaces, ledger, concrete, bush, oak, props, fern, families])
           .catch(error => console.warn('Village prefetch failed', error))
           .then(() => { warm = true })
       }

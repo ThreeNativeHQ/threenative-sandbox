@@ -6,6 +6,7 @@ const browser = await chromium.launch({
   args: [
     '--enable-unsafe-webgpu',
     '--enable-features=Vulkan',
+    ...(process.argv.includes('--xvfb') ? ['--disable-vulkan-surface'] : []),
     '--disable-gpu-sandbox',
     '--ignore-gpu-blocklist',
     '--ozone-platform=x11',
@@ -315,6 +316,25 @@ try {
   })
   assert.equal(gaps.length, 3)
   for (const gap of gaps) assert.ok(Math.abs(gap) < 0.003, 'rug clearance ' + gap)
+  if (process.argv.includes('--note')) {
+    await hold('q', 1)
+    assert.equal(await page.textContent('h2'), 'Find the family cottage')
+    const x = west ? -95 : 108, z = west ? -207 : -198
+    await walkTo(x, west ? -201.75 : -193.25, 7)
+    await shot('family-door')
+    await walkTo(x, z, 7)
+    await hold('e', 57)
+    await shot('family-note')
+    assert.match(await page.textContent('#aid'), /READ FAMILY NOTE/)
+    const prompt = await page.locator('#aid').boundingBox()
+    assert.ok(prompt.y + prompt.height < 160, 'keep the signature visible')
+    await hold('e', 60)
+    assert.ok(await page.evaluate(() => window.gameCtx.camera.fov < 30), 'keep reading while held')
+    assert.match(await page.textContent('#relay'), west ? /farm/ : /mill/)
+    await walkTo(x, west ? -201.75 : -193.25, 7)
+    await shot('family-exit')
+    assert.equal(await page.textContent('h2'), 'Reach Saint-Laurent')
+  }
   await walkTo(5,-230,7)
   assert.equal(await page.textContent('h2'), 'Enter the ledger cottage')
   await walkTo(-10.7,-228.65,8)
@@ -337,6 +357,7 @@ try {
   await hold('e',22)
   await shot('delivered')
   assert.equal(await page.textContent('h1'), 'Delivered')
+  if (process.argv.includes('--note')) assert.match(await page.textContent('#brief p'), /Message sent/)
   await page.click('button')
   await hold('', 110)
   await shot('burst')

@@ -1,5 +1,5 @@
 import { avoidRocks } from './rocks.js'
-import { bunkers, ledgerRoom, solids as buildings } from './inland-layout.js'
+import { bunkers, ledgerRoom, familyNotes, solids as buildings } from './inland-layout.js'
 import { Battle } from './battle.js'
 const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
 const doorZ = houseZ + halfDepth
@@ -119,6 +119,8 @@ export class Run {
   shock = 0
   aid = 0
   interaction = 0
+  detour = false
+  message = ''
   checkpoint = 0
   route = route
   constructor(flank = 0) {
@@ -139,8 +141,18 @@ export class Run {
     }
   }
   switchRelay() {
-    if (this.status === 'Running' && this.step === 5)
+    if (this.status !== 'Running') return
+    if (this.step === 7 && !this.message) {
+      this.detour = !this.detour
+      this.interaction = 0
+    }
+    if (this.step === 5)
       this.route = this.route === route ? westRoute : route
+  }
+  get note() {
+    const note = familyNotes.find(note => note.west === (this.route === westRoute))
+    if (!note) throw Error('Missing relay cottage')
+    return note
   }
   get needsCourier() {
     return this.step === 2 && !this.wounded[2].saved
@@ -149,6 +161,16 @@ export class Run {
     if (this.needsCourier) {
       const {x, z} = this.wounded[2]
       return [x, z, 'Aid the wounded courier']
+    }
+    if (this.step === 7) {
+      const [x,z,w,d] = this.note.home
+      const inside = Math.abs(this.x-x) < w && this.z <= z+d+0.55 && this.z > z-d
+      if (inside && !this.detour) return [x, z+d+1.25, 'Leave the cottage']
+      if (this.detour) {
+        if (inside || (Math.abs(this.x-x) <= 0.26 && Math.abs(this.z-z-d) < 1.6))
+          return [x, z, 'Read the family note']
+        return [x, z+d+1.25, 'Find the family cottage']
+      }
     }
     const inHouse = Math.abs(this.x - houseX) < halfWidth && this.z <= doorZ + 0.55 && this.z > houseZ - halfDepth
     if (this.step === 8 && !inHouse && (Math.abs(this.x - houseX) > 0.26 || this.z > doorZ + 1.6)) return entrance
@@ -168,7 +190,13 @@ export class Run {
     return run
   }
   get prompt() {
-    if (this.status !== 'Running' || !actions[this.step]) return ''
+    if (this.status !== 'Running') return ''
+    if (this.step === 7 && (this.detour || this.message)) {
+      const [x,z] = this.note.home
+      if (Math.hypot(this.x-x,this.z-z) > 1.35) return ''
+      return this.message ? 'REREAD NOTE' : 'READ FAMILY NOTE'
+    }
+    if (!actions[this.step]) return ''
     const [x,z] = this.route[this.step]
     if (Math.hypot(this.x-x,this.z-z) > (this.step === 9 ? 3 : 1.35)) return ''
     return actions[this.step]
@@ -239,10 +267,16 @@ export class Run {
     }
     if (this.needsCourier) return
     const [x, z] = this.route[this.step]
-    if (actions[this.step]) {
+    if (actions[this.step] || this.detour) {
       this.interaction=this.prompt && aidHeld ? this.interaction+dt/1.2 : 0
       if(this.interaction < 1-1e-9)return
       this.interaction=0
+      if (this.detour) {
+        this.message = this.note.message
+        this.detour = false
+        this.time += 15
+        return
+      }
     }else if(Math.hypot(this.x-x,this.z-z)>(this.step===3?1.7:2.5))return
     // Vierville adds about 95 m of travel. Award the detour once, at pickup.
     if (this.step === 5 && this.route === westRoute) this.time += 15

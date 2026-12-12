@@ -67,6 +67,7 @@ vfx/flame02.webp
 village/gravel_road.jpg
 village/gravel_road_nor_gl.jpg
 village/ledger.jpg
+village/families.jpg
 village/plaster_stone_wall_02.jpg
 village/plaster_stone_wall_02_nor_gl.jpg
 village/plastered_wall_03.jpg

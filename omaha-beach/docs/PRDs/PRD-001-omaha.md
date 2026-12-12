@@ -493,3 +493,13 @@ The previous generic mist followed the middle of the soldier. Close figures now 
 The new joint assertion first failed on the public field model. The three rigs now match knee and hip positions through 48 samples each of eight actions. All 95 tests and the typed Store build passed. In fixed-step captures the first particle revision left disconnected grey spots. A fresh judge confirmed connected foam in the revised frames at ticks 58, 78 and 101. The objective text obscures part of tick 93. The 96-frame clip was recorded at fixed steps for visual inspection.
 
 Deployment 0437a462 matched the built JavaScript. Live Chrome passed the overview, pause, resume and movement checks with no duplicate requests. At 1440×810 the stationary beach averaged 60.00 browser callbacks per second and p95 16.7 ms with the Xvfb diagnostic flag. This does not establish sustained physical display performance.
+
+## Family messages from Vierville and Colleville
+
+Q at the village relay now offers a detour to the furnished house. The destination follows the chosen branch. Q again cancels. Holding E for 72 uninterrupted ticks copies the message to send from the church and grants 15 seconds. Players may keep looking or reread the note without earning another reward. A retry at the relay starts before the detour. The paired fictional French notes stream with the inland interiors.
+
+Both route tests failed on the old direct marker. All 97 tests passed with the detour. The initial interaction prompt covered the signature. After repositioning, independent review found both notes readable in the 1440×810 captures. The sound test initially missed the eighth playback and passed after adding a single paper sound for copying. The typed browser build passed its public asset gate.
+
+Both Easy Green keyboard runs finished all ten objectives with the additional family transmission, then passed timeout, restart and pause checks. These replays preceded the one-shot sound cue. Deployed version 06d9beef matched the JS, CSS and note texture from the Store build.
+
+Live Chrome requested the family texture once after landing. No duplicate requests. Stationary beach callbacks averaged 60.00 FPS at 1440×810 using the Xvfb diagnostic configuration. The gallery loaded 244 stills.

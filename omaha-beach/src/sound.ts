@@ -34,7 +34,7 @@ export async function soundscape(bus:AudioBus) {
       outdoor=1
       for(const {voice,volume} of beds) voice.setVolume(volume)
     },
-    move(gait:number, run:Run, previous:number){
+    move(gait:number, run:Run, previous:number, copied=false){
       const {x,z}=run
       const inside=([a,b,w,d]:number[])=>Math.abs(x-a)<w && Math.abs(z-b)<d
       const room=rooms.find(r=>inside(r.home))
@@ -43,6 +43,7 @@ export async function soundscape(bus:AudioBus) {
         outdoor=level
         for(const {voice,volume} of beds) voice.setVolume(volume*outdoor)
       }
+      if(copied) bus.play(paper,{volume:.38,detune:-45})
       if(run.step!==previous){
         if([0,1,2,8].includes(previous)) bus.play(paper,{volume:.4,detune:previous*23-90})
         else if(radio) bus.play(radio,{volume:.37,detune:previous*19-60})

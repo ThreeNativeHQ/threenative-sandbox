@@ -30,7 +30,7 @@ try {
   assert.match(await button.textContent(),/Begin landing/)
   await page.waitForTimeout(2400)
   await shot('brief')
-  assert.ok(!requests.includes('/village/ledger.jpg'), 'inland loaded before landing')
+  assert.ok(!requests.some(s => ['/village/ledger.jpg', '/village/families.jpg'].includes(s)), 'cottage papers loaded before landing')
   await button.click()
   async function hold(key, delay) {
     await page.keyboard.down(key)
@@ -74,6 +74,7 @@ try {
   for (const asset of ['/field.glb', '/props.glb', '/vegetation/oak-1944-lod2.glb', '/vegetation/thornbush-1944-lod2.glb'])
     assert.equal(requests.filter(path => path === asset).length, 1, asset)
   assert.ok(requests.includes('/village/ledger.jpg'))
+  assert.equal(requests.filter(s => s === '/village/families.jpg').length, 1)
   assert.ok(!requests.some(s=>/^\/(local\/|ranger.glb)/.test(s)))
   assert.deepEqual(errors,[])
 } finally {await browser.close()}
