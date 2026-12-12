@@ -115,7 +115,7 @@ export class SpeechQueue {
       mayCut &&
       (cue.priority < this.#current.cue.priority ||
         (cue.channel === "intercom" && this.#current.cue.channel !== "intercom"));
-    if (urgent) {
+    if (urgent && this.#buffers.has(`speech:${cue.slug}`)) {
       this.#interrupt();
       this.#start(entry, now);
       return true;
@@ -139,14 +139,20 @@ export class SpeechQueue {
       if (this.#current.cue.priority === 3) this.#lastRoutineAt = now;
       this.#current = null;
     }
-    while (this.#queue.length) {
-      const next = this.#queue.shift()!;
-      if (next.valid && !next.valid()) continue;
-      if (next.cue.channel === "pa" && !nearPA) continue;
-      if (next.cue.priority === 3 && now - this.#lastRoutineAt < ROUTINE_GAP) {
-        this.#queue.unshift(next);
-        return;
+    for (let i = 0; i < this.#queue.length; ) {
+      const next = this.#queue[i];
+      if ((next.valid && !next.valid()) || (next.cue.channel === "pa" && !nearPA)) {
+        this.#queue.splice(i, 1);
+        continue;
       }
+      // Speech streams in after the reveal. A line raised before its clip lands waits, until its
+      // expiry, instead of being spent silently: general quarters fires 3 s after the deck.
+      if (!this.#buffers.has(`speech:${next.cue.slug}`)) {
+        i += 1;
+        continue;
+      }
+      if (next.cue.priority === 3 && now - this.#lastRoutineAt < ROUTINE_GAP) return;
+      this.#queue.splice(i, 1);
       this.#start(next, now);
       return;
     }

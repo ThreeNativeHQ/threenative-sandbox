@@ -359,6 +359,22 @@ const voiceOf = (bus, key) => bus.musicCalls.filter((c) => c.key === key).at(-1)
 }
 
 
+// 16b — a line raised before its streamed clip lands waits in the queue and speaks once the clip
+// arrives: general quarters fires 3 s after the deck while late audio is still decoding.
+{
+  const bus = new FakeBus();
+  const buffers = new Map();
+  const q = new SpeechQueue(bus, buffers);
+  q.update(0, false, true);
+  assert.ok(q.request({ id: "P01" }), "general quarters was refused before its clip landed");
+  q.update(0, false, true);
+  assert.equal(bus.playCalls.length, 0, "a line sounded with no clip");
+  bus.listener.context.currentTime += 6;
+  for (const [key, value] of speechBuffers({ p01: 2 })) buffers.set(key, value);
+  q.update(0, false, true);
+  assert.equal(bus.playCalls.filter((c) => c.key === "speech:p01").length, 1, "the late clip never spoke its waiting line");
+}
+
 // 17 — an enriched event carries weapon identity to the right cue.
 {
   const bus = new FakeBus();
@@ -602,4 +618,4 @@ function speechBuffers(entries) {
   return new Map(Object.entries(entries).map(([slug, duration]) => [`speech:${slug}`, { duration, __key: `speech:${slug}` }]));
 }
 
-console.log("check-audio: 29 checks passed");
+console.log("check-audio: 30 checks passed");

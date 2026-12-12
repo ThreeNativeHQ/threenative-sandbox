@@ -328,7 +328,7 @@ export class Soundscape {
    * its caption), exactly as a missing file always was.
    */
   static loadLate(assets: Assets, buffers: Buffers): Promise<Buffers> {
-    return Soundscape.loadInto(assets, { ...LATE_CUES, ...SPEECH_FILES }, buffers as Map<string, AudioBuffer>, 4);
+    return Soundscape.loadInto(assets, { ...SPEECH_FILES, ...LATE_CUES }, buffers as Map<string, AudioBuffer>, 4);
   }
 
   private static async loadInto(
