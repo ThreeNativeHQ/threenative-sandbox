@@ -23,7 +23,7 @@ import {
 import type { ICtx } from '@threenative/core'
 import { WorldCells } from '@threenative/core/world'
 import { loadInlandAssets } from './stream.js'
-import { missingSlate, rooms, ledgerRoom, ledger, familyNotes, houses, church, churchyard, graves, market, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
+import { missingSlate, rooms, ledgerRoom, ledger, familyNotes, houses, church, churchyard, graves, market, aidPost, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
 const bendEast = (v: number) => Math.sin(v * 0.031) * 7
@@ -95,7 +95,7 @@ export function farmMap() {
       }
   }
   // Bake contact shade where the building footprints meet the ground.
-  for (const [x, z, w, d] of [...houses, church, market, ...villageSolids, ...churchyard]) {
+  for (const [x, z, w, d] of [...houses, church, market, aidPost, ...villageSolids, ...churchyard]) {
     const cx = (x + 320) / size,
       cy = (-89 - z) / size
     for (let j = Math.floor(cy - (d + 2) / size); j < cy + (d + 2) / size; j++)
@@ -1148,6 +1148,86 @@ export async function inland(
     } else {
       piece(x, y + 0.83, top, 0.12, 0.85, 0.14, stone)
       piece(x, y + 0.99, top, 0.52, 0.12, 0.14, stone)
+    }
+  }
+  // Saint-Laurent aid post. The ridge runs back from the open road frontage.
+  {
+    const [ax, az] = aidPost, ay = ground(ax, az) + 0.08
+    const olive = 0x95945f, webbing = 0x5c5a39, oak = 0xad8558, linen = 0xfff4d7
+    const put = (x: number, y: number, z: number, w: number, h: number, d: number,
+      tint: number, geo: T.BufferGeometry = trim, angle = 0, yaw = 0) =>
+      piece(ax+x, ay+y, az+z, w, h, d, tint, angle, geo, yaw)
+    const across = Math.PI/2
+    put(0,-0.14,0,5.84,0.28,5.76,0x866849,joinery)
+    put(0,1,-2.77,5.72,2.1,0.06,webbing)
+    for (const z of [-2.77,2.68]) {
+      put(0,2.02,z,0.055,1.22,2.87,olive,gable,0,across)
+      put(0,2.03,z,5.76,0.12,0.11,oak,joinery)
+    }
+    put(0,3.18,0,0.115,0.115,5.81,oak,joinery)
+    put(0,1.59,-2.68,0.11,3.18,0.11,oak,joinery)
+    for (const side of [-1,1]) {
+      const pitch = side*Math.atan(1.22/2.87)
+      put(1.49*side,2.607,0,5.85,0.06,3.27,olive,trim,pitch,across)
+      put(2.83*side,0.98,0,0.06,2.04,5.55,olive)
+      put(2.83*side,0.1,0,0.08,0.2,5.57,webbing)
+      put(2.47*side,1,2.68,0.78,2,0.055,olive)
+      for (const z of [-2.73,0,2.73]) {
+        put(2.9*side,0.97,z,0.09,2.12,0.09,oak,joinery)
+        put(1.49*side,2.635,z,0.062,0.037,3.27,webbing,trim,pitch,across)
+        put(3.17*side,0.91,z,0.023,2.19,0.023,0xd0b994,trim,-side*0.27,across)
+        put(3.43*side,0,z,0.07,0.42,0.07,oak,joinery)
+      }
+      // Rolled entrance flaps bound to the poles with canvas straps.
+      put(2*side,1,2.72,0.21,2.03,0.2,olive,round)
+      for (const y of [0.64,1.43]) put(2*side,y,2.72,0.226,0.067,0.218,webbing,round)
+      put(1.88*side,1.07,2.7,0.093,2.14,0.093,oak,joinery)
+      put(0.94*side,2.636,2.7,0.084,2.19,0.083,oak,joinery,-side,across)
+
+      // Folding stretchers with crossed legs, linen pillows and wool at the foot.
+      const bed = 1.66*side
+      put(bed,0.005,-0.65,2.2,1,3.5,0xffffff,contact)
+      for (const end of [-1,1]) {
+        put(bed+0.405*end,0.48,-0.65,0.05,0.06,2.31,oak,joinery)
+        for (const angle of [-1,1]) put(bed,0.235,-0.65+0.77*end,0.044,0.96,0.05,oak,joinery,angle,across)
+      }
+      put(bed,0.49,-0.65,0.79,0.085,1.99,0xc8bc94,corner)
+      put(bed,0.59,-1.36,0.64,0.12,0.39,linen,corner,0,side*0.08)
+      for (const y of [0.57,0.645]) put(bed,y,0.055,0.83,0.074,0.49,0x686451,corner)
+      for (const x of [-0.31,0.31]) put(bed+x,0.684,0.055,0.033,0.006,0.48,0xcdbc95)
+      for (const y of [0.21,0.64]) {
+        put(2.34*side,y,1.49,0.76,0.42,0.62,oak,joinery)
+        for (const x of [-0.26,0.26]) put(2.34*side+x,y,1.49,0.064,0.429,0.65,webbing)
+      }
+    }
+
+    // Trestle counter, buckled medical case, amber bottles and bandage rolls.
+    put(0,0.006,1.95,3.5,1,2,0xffffff,contact)
+    for (const x of [-0.91,0.91]) for (const angle of [-0.36,0.36])
+      put(x,0.455,2,0.074,0.96,0.068,oak,joinery,angle)
+    put(0,0.94,2,2.26,0.08,0.81,oak,joinery)
+    put(0,1.15,2.08,0.68,0.34,0.38,0x555b40,corner)
+    put(0,1.34,2.08,0.7,0.09,0.4,0x76774e,corner)
+    put(0,1.427,2.08,0.23,0.035,0.04,0x553521)
+    for (const x of [-0.24,0.24]) {
+      put(x,1.21,2.282,0.046,0.22,0.022,0x684530)
+      put(x,1.21,2.297,0.062,0.046,0.014,0xcfa25b)
+      put(x*0.38,1.395,2.08,0.033,0.066,0.04,0x553521)
+    }
+    for (const [x,z,h] of [[-0.88,2.09,0.2],[-0.71,1.92,0.25],[-0.57,2.14,0.15]]) {
+      put(x,0.98+h/2,z,0.113,h,0.113,0x713515,round)
+      put(x,0.98+h/2,z,0.115,0.074,0.115,linen,round)
+      put(x,1.006+h,z,0.055,0.054,0.055,0x472817,round)
+      put(x,1.04+h,z,0.064,0.025,0.064,0x292520,round)
+    }
+    for (const [x,y] of [[0.6,1.05],[0.75,1.05],[0.675,1.174]]) {
+      put(x,y,2.07,0.14,0.24,0.14,linen,round,across)
+      put(x,y,2.19,0.046,0.004,0.046,0x80674b,round,across)
+    }
+    for (const [y,z,size] of [[2.47,2.82,0.93],[1.164,2.284,0.234]]) {
+      put(0,y,z,size,size,0.035,0xfffdf1)
+      put(0,y,z+0.022,size*0.72,size*0.24,0.01,0x154d37)
+      put(0,y,z+0.023,size*0.24,size*0.72,0.01,0x154d37)
     }
   }
   // Paired weathered oak leaves sit behind a dark timber jamb.

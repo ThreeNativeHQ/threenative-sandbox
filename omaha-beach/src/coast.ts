@@ -3,7 +3,7 @@ import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { streamInland } from './stream.js'
 import { planVillage, inland, farmMap, gravelBanks, mudRidges } from './inland.js'
-import { bunkers, inlandHeight } from './inland-layout.js'
+import { aidPost, bunkers, inlandHeight } from './inland-layout.js'
 import { InstancedModel, lodChainOf, type ICtx } from '@threenative/core'
 import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
@@ -620,6 +620,15 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     const run = createCast(figure, actor.animations)
     return { b, run, fine, fall: null as ReturnType<typeof createRagdoll>, settled: false }
   })
+  const medic = clone(ranger.scene)
+  medic.name = 'Aid post attendant'
+  medic.getObjectByName('defaultMaterial')?.removeFromParent()
+  medic.scale.setScalar(0.252)
+  medic.position.set(aidPost[0]+0.49, ground(aidPost[0], aidPost[1])+0.08, aidPost[1]+1.14)
+  medic.traverse(o => { if (o instanceof T.Mesh) o.receiveShadow = true })
+  const medicMixer = new T.AnimationMixer(medic)
+  medicMixer.clipAction(T.AnimationClip.findByName(ranger.animations, 'Idle')!).play()
+  hinterland.add(medic)
   const crate = import.meta.env.HAS_CRATE ? (await gltf.loadAsync('/local/crate.glb')).scene : null
   function setDown(model: T.Group, x: number, y: number, z: number, width: number) {
     const box = new T.Box3().setFromObject(model),
@@ -659,8 +668,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
   }
   piece(scene, steel, -0.72, post + 1.65, -92.5, 0.045, 3.9, 0.045)
   piece(scene, khaki, -0.72, post + 3.25, -92.5, 0.6, 0.37, 0.02)
-  const deliveries = [0,1,2,5,6]
-  const markers = deliveries.map(() => {
+  const deliveries = [0,1,2,5,6,10]
+  const markers = deliveries.map((step) => {
     const marker = new T.Group()
     scene.add(marker)
     const bag = piece(marker, canvas, 0, 0.246, 0, 0.86, 0.54, 0.58)
@@ -673,6 +682,15 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     piece(bag, canvas, 0, 0.34, 0.51, 1, 0.29, 0.07)
     piece(bag, leather, 0, 0.59, 0, 0.28, 0.055, 0.06)
     for (const s of [-1, 1]) piece(bag, leather, s * 0.13, 0.55, 0, 0.047, 0.13, 0.06)
+    if (step === 10) {
+      const linen = new T.MeshStandardMaterial({color: 0xe5dbc1})
+      const green = new T.MeshStandardMaterial({color: 0x215739})
+      for (const sign of [-1,1]) {
+        piece(bag, linen, 0.506 * sign, 0, 0, 0.02, 0.65, 0.61)
+        piece(bag, green, 0.52 * sign, 0, 0, 0.02, 0.47, 0.14)
+        piece(bag, green, 0.52 * sign, 0, 0, 0.02, 0.15, 0.44)
+      }
+    }
     piece(marker, shadowMat, 0, 0.04, 0, 0.76, 1, 0.46, disc).rotation.x = 0.05
     return marker
   })
@@ -807,6 +825,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     }
     fireTime.value = t
     mist.count = 0
+    medic.visible = !!country.inland && camera.position.distanceToSquared(medic.position) < 70 ** 2
+    if (medic.visible) medicMixer.update(dt)
     animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland)
     sea.setTime(t, battle.troops, battle.tanks[0])
     for (const b of boats) {
@@ -820,7 +840,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     markers.forEach((o, i) => {
       const [x, z] = itinerary[deliveries[i]]
       if (o.position.x !== x || o.position.z !== z) o.position.set(+x, ground(+x, +z), +z)
-      o.visible = deliveries[i] >= step
+      o.visible = deliveries[i] >= step && (deliveries[i] !== 10 || step === 10)
     })
     view(dt, first, moving, sprinting, wading, focus, lean)
     frustum.setFromProjectionMatrix(

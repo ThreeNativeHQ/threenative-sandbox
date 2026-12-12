@@ -45,7 +45,7 @@ export async function soundscape(bus:AudioBus) {
       }
       if(copied) bus.play(paper,{volume:.38,detune:-45})
       if(run.step!==previous){
-        if([0,1,2,8].includes(previous)) bus.play(paper,{volume:.4,detune:previous*23-90})
+        if([0,1,2,8,10,11].includes(previous)) bus.play(paper,{volume:.4,detune:previous*23-90})
         else if(radio) bus.play(radio,{volume:.37,detune:previous*19-60})
       }
       const footfall=Math.floor(run.gait)

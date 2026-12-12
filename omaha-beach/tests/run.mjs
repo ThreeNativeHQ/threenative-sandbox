@@ -27,7 +27,7 @@ test('missed deadline ends run', () => {
   assert.equal(r.status, 'Time expired')
 })
 test('landing and checkpoint deadlines expire on the last 60 Hz tick', () => {
-  for (const checkpoint of [0, 4, 7]) {
+  for (const checkpoint of [0, 4, 7, 10]) {
     const previous = new Run()
     previous.checkpoint = checkpoint
     previous.status = 'Time expired'
@@ -67,7 +67,7 @@ test('radio creates an inland checkpoint and a timed-out runner can resume', () 
 
 test('lookout survey and last transmission require sustained interaction',()=>{
   const r=new Run()
-  for (const i of [4,8,9]) {
+  for (const i of [4,8,9,11]) {
     r.step=i
     ;[r.x,r.z]=route[i]
     r.advance(.25,0,0)
@@ -409,4 +409,31 @@ for (const west of [false, true]) test('optional family message at the ' + (west
   const retry = r.retry()
   assert.equal(retry.message, '')
   assert.equal(retry.time, 70)
+})
+
+test('church saves the transmitted note and the last leg requires the kit and a sustained handoff', () => {
+  const r = new Run()
+  r.step = 9
+  r.message = r.note.message
+  ;[r.x,r.z] = route[9]
+  r.advance(1.2,0,0,false,true)
+  assert.equal(r.status,'Running')
+  assert.equal(r.checkpoint,10)
+  assert.equal(r.step,10)
+  ;[r.x,r.z] = route[11]
+  r.advance(1.2,0,0,false,true)
+  assert.equal(r.step,10)
+  ;[r.x,r.z] = route[10]
+  r.advance(.1,0,0)
+  assert.equal(r.step,11)
+  ;[r.x,r.z] = route[11]
+  r.advance(.7,0,0,false,true)
+  r.advance(.1,0,0)
+  assert.equal(r.interaction,0)
+  r.advance(100,0,0)
+  const retry = r.retry()
+  assert.equal(retry.step,10)
+  assert.equal(retry.message,r.message)
+  assert.equal(retry.time,45)
+  assert.equal(retry.x,5)
 })

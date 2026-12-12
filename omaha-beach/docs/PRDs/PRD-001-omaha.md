@@ -541,3 +541,15 @@ The baseline DevTools sweep sampled nine views at 1440×810. Two static batches 
 In two alternating before and after pairs the post fell from 2.86 million triangles to 2.61 million with no extra overview draws. The four samples finished logging before their capture wrapper exited 143. The shore, stride and radio post stills matched the previous pass pixel for pixel. The complete keyboard mission passed through the family detour, delivery, timeout, restart and pause. All 100 tests passed and the public assets verified in the Store build with the existing bundle warnings.
 
 A clean rerun of the profiler pair confirmed 2,863,168 to 2,614,145 triangles and 245 to 242 calls at the post. Average frame rates remained near 60 and rendered p95 went from 19.1 to 19.9 ms, so this demonstrates reduced geometry only. Live Worker adc69648 served the verified bundle. All five live resizes, deferred requests, movement, pause and resume passed. The stationary virtual display sample measured 60.00 FPS.
+
+## Medical delivery beyond Saint-Laurent
+
+The church transmission now saves the optional family message and starts a 45-second checkpoint. A lane leads east to a medical kit, then across the back road to a staffed canvas aid post. The runner must stay at the counter and hold E for 1.2 seconds. The attendant reuses the loaded character and idle clip, with animation limited to 70 metres.
+
+Before the change the church ended the mission and the hospital site failed its terrain check. Both regressions now pass in the 102-test suite. The first handoff capture showed an empty counter. Using the same ground sampler as the tent fixed the invalid height. The keyboard check now verifies that the attendant stands on the floor.
+
+Two full Easy Green keyboard runs completed the optional message and delivery, timeout, restart and pause. The second also checked the attendant. The public model passed the final leg separately. After review the medical markers moved closer to the kit and above the tent roof. The judge confirmed both crosses are clear at 4 m and 10 m. The local gallery decoded 276 stills and all 24 effect frames.
+
+The Store build passed its public asset check. Worker 3664b46e served byte-identical JavaScript. The live run loaded the ledger after landing, made no duplicate requests, used no private models and passed the map and pause checks.
+
+Three live Chrome DevTools samples at 1440×810 measured 55.0, 10.2 and 53.6 animation callbacks per second at the stationary beach on a shared NVIDIA host. The middle run coincided with two native game players and a compiler. Frame interval p95 was 33.3, 200 and 33.3 ms. Sustained 60 FPS remains unverified.

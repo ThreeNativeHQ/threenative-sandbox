@@ -1,5 +1,5 @@
 import { avoidRocks } from './rocks.js'
-import { bunkers, ledgerRoom, familyNotes, solids as buildings } from './inland-layout.js'
+import { aidPost, supplyTurn, bunkers, ledgerRoom, familyNotes, solids as buildings } from './inland-layout.js'
 import { Battle, crossingEnd } from './battle.js'
 const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
 const doorZ = houseZ + halfDepth
@@ -16,11 +16,13 @@ export const route = [
   [5, -230, 'Reach Saint-Laurent'],
   [houseX, houseZ, 'Read the cottage ledger'],
   [5, -230, 'Signal Lark from church'],
+  [supplyTurn[0], supplyTurn[1], 'Collect the medical kit'],
+  [aidPost[0], aidPost[1] + aidPost[3] + 1.5, 'Deliver to the aid post'],
 ]
 export const westRoute = route.slice()
 westRoute[5] = [-97, -131, 'Take the Vierville road']
 westRoute[6] = [-112, -193, 'Reach Vierville relay']
-const actions = { 4: 'SURVEY COAST', 8: 'READ LEDGER', 9: 'TRANSMIT TO LARK' }
+const actions = { 4: 'SURVEY COAST', 8: 'READ LEDGER', 9: 'TRANSMIT TO LARK', 11: 'HAND OVER KIT' }
 export const wrecks = [
   [-1.4, 1.05],
   [25, -41],
@@ -101,7 +103,7 @@ function avoid(unit, tanks) {
     unit.z += a*c - b*s
   }
 }
-const checkpointTime = step => step === 4 ? 75 : 70
+const checkpointTime = step => step === 4 ? 75 : step === 10 ? 45 : 70
 
 export const aidSites = [[-1,-3], [6,-17], [3,-43], [-100,-12], [-45,-37], [100,-12], [45,-34], [-150,-17], [150,-17],
   [-60,-56], [-47,-56], [45,-56], [60,-56]]
@@ -196,6 +198,7 @@ export class Run {
     if(this.status==='Time expired' && this.checkpoint){
       run.checkpoint=run.step=this.checkpoint
       run.route = this.route
+      if (run.checkpoint === 10) run.message = this.message
       run.x=+run.route[run.step-1][0]
       run.z=+run.route[run.step-1][1]+1.2
       run.time = checkpointTime(run.step)
@@ -296,7 +299,7 @@ export class Run {
     if (this.step === 5 && this.route === westRoute) this.time += 15
     this.step++
     if (this.step === 4) this.route = route
-    if(this.step===4 || this.step===7){
+    if(this.step===4 || this.step===7 || this.step===10){
       this.checkpoint=this.step
       this.energy=1
       this.time = checkpointTime(this.step)

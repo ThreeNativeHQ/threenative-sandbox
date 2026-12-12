@@ -81,3 +81,14 @@ test('the eastern beach exit stays clear of collision volumes up to the crest', 
   }
   assert.ok(run.z <= -103)
 })
+
+test('the field hospital is level, clear of hedgerows and on the back road', async () => {
+  const {aidPost, inlandHeight, isLane, isRoad} = await import('../src/inland-layout.js')
+  assert.ok(solids.includes(aidPost))
+  const [x,z,w,d] = aidPost
+  for (const a of [x-w, x, x+w]) for (const b of [z-d, z, z+d]) {
+    assert.equal(inlandHeight(a,b,0),22.5)
+    assert.ok(isLane(a,b))
+  }
+  for (let i=-222; i>=-272; i--) assert.ok(isRoad(44,i))
+})

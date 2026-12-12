@@ -4,7 +4,7 @@ import './style.css'
 import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
 import * as T from 'three'
 import { Run, route, sectors, center } from './run.js'
-import { ledger } from './inland-layout.js'
+import { aidPost, ledger } from './inland-layout.js'
 import { coast, ground } from './coast.js'
 
 const get = (s: string) => document.querySelector<HTMLElement>(s)!
@@ -81,7 +81,7 @@ class Landing extends Scene<State, undefined> {
     const briefing = get('p').textContent
     const reset = (run: Run) => {
       this.run = run
-      this.yaw = run.step === 4 ? 1.15 : run.step === 7 ? (run.route === route ? -1.17 : 1.25) : 0
+      this.yaw = run.step === 10 ? 1.72 : run.step === 4 ? 1.15 : run.step === 7 ? (run.route === route ? -1.17 : 1.25) : 0
       this.clock = this.copiedUntil = this.savedUntil = this.checkpointUntil = 0
       this.aiding = this.reading = this.lean = this.surveyPitch = this.surveyYaw = 0
       this.pitch = -0.04
@@ -160,9 +160,9 @@ class Landing extends Scene<State, undefined> {
       const gait = r.gait, previous = r.step
       const reading = r.step === 8 || r.step === 7
       const helping = r.needsCourier && r.patient === r.wounded[2]
-      const targetYaw = helping ? this.yaw : reading ? -Math.PI / 2 : r.step === 4 ? 2.615 : Math.atan2(5 - r.x, r.z + 232.1)
+      const targetYaw = r.step === 11 ? Math.atan2(aidPost[0] - r.x, r.z - aidPost[1]) : helping ? this.yaw : reading ? -Math.PI / 2 : r.step === 4 ? 2.615 : Math.atan2(5 - r.x, r.z + 232.1)
       const paperPitch = r.step === 7 ? -Math.atan2(r.note.west ? 0.55 : 0.74, 0.49) : -Math.atan2(0.7, 0.85)
-      const targetPitch = helping ? -0.78 : reading ? paperPitch : r.step === 4 ? -.245 : -.29
+      const targetPitch = r.step === 11 ? -0.14 : helping ? -0.78 : reading ? paperPitch : r.step === 4 ? -.245 : -.29
       const survey=(r.prompt || helping) && keys.has('KeyE') && !this.map
       this.aiding = T.MathUtils.damp(this.aiding, survey && helping ? 1 : 0, 9, dt)
       this.reading = T.MathUtils.damp(this.reading, survey && reading ? 1 : 0, 8, dt)
@@ -187,12 +187,14 @@ class Landing extends Scene<State, undefined> {
       landings.hidden = r.status === 'Running' || (r.status === 'Time expired' && !!r.checkpoint)
       get('h1').textContent = r.status === 'Running' ? 'Paused' : r.status
       button.textContent = r.status === 'Running' ? 'Resume' : r.status==='Time expired'&&r.checkpoint?'Retry checkpoint':'Retry landing'
-      get('p').textContent = r.step + ' of '+route.length+' objectives · ' + r.rescued + ' aided' + (r.message ? ' · ' + r.message + (r.status === 'Delivered' ? ' · Message sent' : '') : '')
+      get('p').textContent = r.step + ' of '+route.length+' objectives · ' + r.rescued + ' aided' + (r.message ? ' · ' + r.message + (r.step >= 10 ? ' · Message sent' : '') : '')
     }
     const [x, z, label] = r.waypoint
     const choice = get('#relay')
     const hint = r.step === 5 ? (r.route === route ? 'Q  /  Switch to Vierville' : 'Q  /  Switch to Colleville   ·   Vierville pickup +15 s')
       : r.step === 7 ? r.message || (r.detour ? 'Q  /  Skip family note' : 'Q  /  Find family note  ·  +15 s')
+      : r.step === 10 ? 'LARK  /  Dressings needed on the back road'
+      : r.step === 11 ? 'MEDICAL KIT  /  Follow the lane to the green cross'
       : r.step === 9 ? 'CALL SIGN  /  LARK' + (r.message ? '  ·  ' + r.message : '') : ''
     if (choice.hidden !== !hint) choice.hidden = !hint
     if (hint) labelText('#relay', hint)
@@ -202,8 +204,8 @@ class Landing extends Scene<State, undefined> {
     this.ears.rotation.set(this.pitch + this.surveyPitch, -this.yaw - this.surveyYaw, 0, 'YXZ')
     const climb = T.MathUtils.smoothstep(-r.z, 57, 72) * (1 - T.MathUtils.smoothstep(-r.z, 82, 90))
     if (r.status === 'Delivered') {
-      camera.position.set(19,41,-205)
-      camera.lookAt(5,24,-242)
+      camera.position.set(aidPost[0] - 5, 26, aidPost[1] + 10)
+      camera.lookAt(aidPost[0] - 1.8, 24, aidPost[1])
     } else if (this.map) {
       camera.position.set(197,152,201)
       camera.lookAt(47, 10, -29)
@@ -238,7 +240,7 @@ class Landing extends Scene<State, undefined> {
     if (!aid.hidden) {
       aid.classList.toggle('courier', r.needsCourier)
       aid.classList.toggle('note', r.step === 7 && !!r.prompt)
-      aid.textContent = this.clock < this.copiedUntil ? 'MESSAGE COPIED  ·  +15 S' : r.prompt ? 'HOLD E  ·  '+r.prompt+(r.interaction?'  '+Math.round(100*r.interaction)+'%':'') : this.clock<this.checkpointUntil?'CHECKPOINT  /  '+(r.step===4?'RADIO POST':'VILLAGE RELAY') :
+      aid.textContent = this.clock < this.copiedUntil ? 'MESSAGE COPIED  ·  +15 S' : r.prompt ? 'HOLD E  ·  '+r.prompt+(r.interaction?'  '+Math.round(100*r.interaction)+'%':'') : this.clock<this.checkpointUntil?'CHECKPOINT  /  '+(r.step===4?'RADIO POST':r.step===10?'CHURCH':'VILLAGE RELAY') :
         this.clock < this.savedUntil
           ? '✚  SOLDIER AIDED   +5 S'
           : r.aid
@@ -267,7 +269,8 @@ class Landing extends Scene<State, undefined> {
         pin.style.top = 'calc(' + (50 - 50 * pos.y) + '% - ' + (active ? 54 : 0) + 'px)'
       })
     }
-    const pinHeight = !this.map && (r.detour || r.step === 8 || (r.step === 9 && x !== 5)) ? 1.45 : r.step === 3 ? 2.15 : 2.65
+    const pinHeight = !this.map && r.step === 10 ? 1.17 : !this.map && r.step === 11 ? 4.25
+      : !this.map && (r.detour || r.step === 8 || (r.step === 9 && x !== 5)) ? 1.45 : r.step === 3 ? 2.15 : 2.65
     const point = new T.Vector3(+x, ground(+x, +z) + pinHeight, +z).project(camera)
     const clamp = (a: number) => T.MathUtils.clamp(a, 7, 93)
     mark.hidden = ((!!r.prompt && !(r.step === 7 && r.message && this.reading < 0.5)) || (r.needsCourier && r.patient === r.wounded[2])) && !this.map
@@ -278,7 +281,7 @@ class Landing extends Scene<State, undefined> {
     mark.style.top = T.MathUtils.clamp(point.z > 1 ? 50 : 50 - 50 * point.y, 17, maxTop) + '%'
     labelText('strong', (point.z > 1 ? 'TURN · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + ' M')
     labelText('h2', String(label))
-    labelText('section small', String(Math.min(route.length,r.step+1)).padStart(2,'0') + (r.step<4?'  /  FIELD RUNNER':'  /  INLAND RELAY'))
+    labelText('section small', String(Math.min(route.length,r.step+1)).padStart(2,'0') + (r.step<4?'  /  FIELD RUNNER':r.step>=10?'  /  MEDICAL RUN':'  /  INLAND RELAY'))
     labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
     const stamina = document.querySelector('progress')!
     if (stamina.value !== r.energy) stamina.value = r.energy

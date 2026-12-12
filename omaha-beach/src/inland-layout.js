@@ -8,7 +8,10 @@ export const backRoad = [
   [-153,-194], [-169,-213], [-164,-231], [-121,-239], [-73,-257],
   [-42,-274], [6,-281], [44,-269], [95,-241], [151,-226], [187,-204],
 ]
+export const aidPost = [44, -276.5, 3.5, 3]
+export const supplyTurn = [44, -223]
 export const roads = [
+  [villages[1], [15, -223], supplyTurn, [44, -274]],
   [[-318, -179], [-192, -174], [-153, -194], ...villages, [187, -204], [240, -239], [318, -242]],
   [[0, -95], [42, -111], [90, -150], villages[2]],
   [
@@ -131,6 +134,7 @@ export const graves = [11.55, 13.45].flatMap((x) =>
   .map(([x, z]) => [x, z, 0.39, 0.89]))
 export const market = [111, -182.75, 2, 0.9]
 export const solids = [
+  aidPost,
   [0, -92, 0.625, 0.55],
   [0, -98, 6, 3.5],
   ...villageSolids,
@@ -185,6 +189,9 @@ export function inlandHeight(x, z, height) {
     const d = Math.hypot(x - a, z - b)
     height += (22 - height) * blend((59 - d) / 20)
   }
+  // Level the tent and its approach across the stretched back-road terrain grid.
+  const pad = Math.max(Math.abs(x - aidPost[0]) - aidPost[2], Math.abs(z - aidPost[1]) - aidPost[3])
+  height += (22.5 - height) * blend((14 - pad) / 6)
   const rise = Math.hypot(x - 42, (z + 111) * (z > -111 ? 1.9 : 1))
   height += (27.5 - height) * blend((25 - rise) / 17)
   // Grade the access lane between the two level platforms, feathering into both banks.
