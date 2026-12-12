@@ -2,7 +2,7 @@
 body{margin:0;overflow:hidden;background:#242a31;color:#f3f2e9;font:700 13px monospace;letter-spacing:1.5px}
 canvas{display:block}
 main{position:fixed;inset:0;pointer-events:none;z-index:4;text-shadow:0 2px 6px #101117;box-shadow:inset 0 0 13vw #08101e99;background:linear-gradient(#0c15234d,transparent 25%,transparent 66%,#07101db3)}
-header,section,footer,#timer,#mark,#brief,meter{position:absolute}
+header,section,footer,#timer,#mark,#brief,progress{position:absolute}
 header{top:5%;left:4%}
 b,small{color:#ffd584}
 section{left:4%;bottom:11%}
@@ -14,8 +14,14 @@ p{font:18px system-ui;letter-spacing:0;max-width:420px}
 button{pointer-events:auto;cursor:pointer;background:#f2c373;color:#191d22;border:none;font:bold 15px monospace;text-transform:uppercase;padding:16px 28px;letter-spacing:2px}
 button:hover{background:white}
 footer{left:4%;bottom:4%;font-size:clamp(9px,1vw,14px)}
-meter{right:4%;bottom:12%;width:15%}
+progress{right:4%;bottom:12%;width:15%}
 #mark{text-align:center;transform:translate(-50%,-50%);font-size:15px}
 i{display:block;width:22px;height:22px;background:#e7b855cc;border:2px solid white;transform:rotate(45deg);margin:0 auto 12px;box-shadow:0 0 8px #0007}
 main:has(#brief:not([hidden])){background:linear-gradient(60deg,#040b15de,transparent 65%)}
-main:has(#brief:not([hidden])) :is(section,meter,#mark){display:none}
+main:has(#brief:not([hidden])) :is(section,progress,#mark){display:none}
+
+progress{appearance:none;height:5px}
+progress::-webkit-progress-bar{background:#ffffff52}
+progress::-webkit-progress-value{background:#ffdc92}
+#player{position:absolute;color:#9ee9ff;font-size:27px;z-index:2;text-shadow:0 1px 4px black}
+@media(max-width:760px){footer{max-width:86%;line-height:1.7}section{bottom:18%}#brief{bottom:22%;max-width:90%}}

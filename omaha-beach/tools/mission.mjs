@@ -1,0 +1,53 @@
+// Inject the clock only in this browser, leaving the shipping game untouched.
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({headless:false,args:['--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-gpu-sandbox','--ignore-gpu-blocklist','--ozone-platform=x11']})
+try{
+const page=await browser.newPage({viewport:{width:1440,height:810}})
+const errors=[]
+page.on('pageerror',e=>errors.push(e.message))
+page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+await page.route('**/src/main.ts*',async route=>{
+ const response=await route.fetch()
+ const body=(await response.text()).replace('autoBatch: false','autoBatch:false,plugins:[{setup(ctx,api){window.clock=api}}]')
+ await route.fulfill({response,body})
+})
+await page.goto('http://127.0.0.1:5319/')
+console.log(await page.evaluate(async()=>{const a=await navigator.gpu.requestAdapter();return [a.info.vendor,a.info.architecture,a.info.description]}))
+await page.waitForSelector('button:enabled',{timeout:30000})
+await page.evaluate(()=>window.clock.freezeClock(0))
+const shot=async name=>{
+await page.evaluate(()=>window.clock.renderCurrent())
+await page.waitForTimeout(400)
+await page.screenshot({path:process.env.HOME+'/Downloads/Omaha/'+process.argv[2]+'-'+name+'.png'})
+}
+async function hold(key,n){
+ if(key)await page.keyboard.down(key)
+ await page.evaluate(n=>window.clock.fixedStep(n,{render:false}),n)
+ if(key)await page.keyboard.up(key)
+}
+await page.click('button')
+await hold('',65)
+await shot('surf')
+await hold('m',1)
+await shot('map')
+await hold('m',1)
+await hold('p',1)
+assert.equal(await page.textContent('h1'),'Paused')
+await page.click('button')
+for(const [i,[turn,n]] of [[-10,405],[27,664],[-44,568],[35,670]].entries()){
+ await hold(turn<0?'ArrowLeft':'ArrowRight',Math.abs(turn))
+ await hold('w',n)
+ console.log(i,await page.textContent('h2'),await page.textContent('strong'))
+ await shot(['shore','beach','hill','bluff'][i])
+}
+assert.equal(await page.textContent('h1'),'Delivered')
+await page.click('button')
+await hold('',3902)
+assert.equal(await page.textContent('h1'),'Time expired')
+await page.click('button')
+await hold('',1)
+assert.equal(await page.textContent('h2'),'Recover the field orders')
+assert.deepEqual(errors,[])
+console.log('PASS delivery, timeout, restart, pause')
+}finally{await browser.close()}

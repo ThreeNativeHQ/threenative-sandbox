@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {ground} from './coast.js'
+
 
 // Soft billows share one radial mask, with separate wind and lift per plume.
-export function effects(scene:T.Scene,random:()=>number){
+export function effects(scene:T.Scene,random:()=>number,ground:(x:number,z:number)=>number){
  const data=new Uint8Array(128*128*4)
  for(let i=0;i<128*128;i++){
  const x=(i%128-64)/64,y=((i>>7)-64)/64

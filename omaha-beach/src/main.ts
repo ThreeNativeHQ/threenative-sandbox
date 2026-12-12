@@ -9,7 +9,7 @@ const button=document.querySelector('button')!,brief=get('#brief'),mark=get('#ma
 type State={step:number}
 class Landing extends Scene<State,undefined>{
  static override readonly initialState={step:0}
- tick?:ReturnType<typeof coast> extends Promise<infer A>? A:never
+ tick?:Awaited<ReturnType<typeof coast>>
  run=new Run()
  clock=0
  yaw=0
@@ -28,7 +28,7 @@ class Landing extends Scene<State,undefined>{
  button.onclick=()=>{
  if(!started){void bus.unlock();bus.play(sound,{loop:true,volume:.5});started=true}
  if(this.run.status!=='Running'){this.run=new Run();this.yaw=0;this.pitch=-.04;this.clock=0}
- this.playing=true;this.map=false;brief.hidden=true;button.blur()
+ this.playing=true;this.map=false;brief.hidden=true;button.blur();bus.resume()
  ctx.input.captureMouse()
  }
  }
@@ -37,8 +37,8 @@ class Landing extends Scene<State,undefined>{
  if(!this.tick)return
  const {input,camera}=ctx,{keys,pointer}=input.raw
  const held=(key:string)=>Number(keys.has(key))
- const r=this.run
  if(input.justPressed('Enter')&&!this.playing)button.click()
+ const r=this.run
  if(this.playing&&input.justPressed('KeyM'))this.map=!this.map
  if(this.playing&&input.justPressed('KeyP'))this.playing=false
  const active=this.playing
@@ -51,35 +51,44 @@ class Landing extends Scene<State,undefined>{
  const dx=held('KeyD')-held('KeyA'),dz=held('KeyS')-held('KeyW'),c=Math.cos(this.yaw),s=Math.sin(this.yaw)
  moving=!!(dx||dz)
  r.advance(dt,dx*c-dz*s,dx*s+dz*c,keys.has('ShiftLeft'))
- if(r.status!=='Running')this.playing=false
+ if(r.status!=='Running'){this.playing=false;this.map=false}
  }
  if(!this.playing&&brief.hidden){
- input.releaseMouse();brief.hidden=false
+ input.releaseMouse();brief.hidden=false;this.bus.pause()
  get('h1').textContent=r.status==='Running'?'Paused':r.status
  button.textContent=r.status==='Running'?'Resume':'Retry landing'
  get('p').textContent=Math.min(3,r.step)+' of 3 dispatches recovered'
  }
  const [x,z,label]=route[Math.min(3,r.step)]
  const height=ground(r.x,r.z)
+ const climb=T.MathUtils.smoothstep(-r.z,57,72)*(1-T.MathUtils.smoothstep(-r.z,85,97))
  if(r.status==='Delivered'){
  camera.position.set(0,ground(0,-98)+1.48,-97.5);camera.lookAt(-42,1,8)
  }else if(this.map){
- camera.position.set(58,83,55);camera.lookAt(0,0,-36)
+ camera.position.set(48,99,27);camera.lookAt(0,0,-36)
  }else{
  camera.position.set(r.x,height+1.7+(moving?.049*Math.sin(this.clock*14):0),r.z)
- camera.rotation.set(this.pitch,-this.yaw,.017*r.shock*Math.sin(this.clock*46),'YXZ')
+ camera.rotation.set(this.pitch+.45*climb*Math.cos(this.yaw),-this.yaw,.017*r.shock*Math.sin(this.clock*46),'YXZ')
  }
  camera.updateMatrixWorld()
+ const player=get('#player')
+ player.hidden=!this.map
+ if(this.map){
+ const pos=new T.Vector3(r.x,height+1,r.z).project(camera)
+ player.style.left=(50+50*pos.x)+'%'
+ player.style.top=(50-50*pos.y)+'%'
+ player.style.transform='translate(-50%,-50%) rotate('+(this.yaw-.65)+'rad)'
+ }
  const point=new T.Vector3(+x,ground(+x,+z)+2.65,+z).project(camera)
  const clamp=(a:number)=>T.MathUtils.clamp(a,6,94)
- mark.style.left=clamp(50+50*point.x*(point.z>1?-20:1))+'%'
+ mark.style.left=(point.z>1?(point.x>0?6:94):clamp(50+50*point.x))+'%'
  mark.style.top=clamp(point.z>1?50:50-50*point.y)+'%'
- get('strong').textContent=Math.ceil(Math.hypot(+x-r.x,+z-r.z))+' M'
+ get('strong').textContent=(point.z>1?'TURN · ':'')+Math.ceil(Math.hypot(+x-r.x,+z-r.z))+' M'
  get('h2').textContent=String(label)
  get('section small').textContent='0'+(r.step+1)+'  /  FIELD RUNNER'
  get('#timer').textContent=active?Math.ceil(r.time)+' s':''
- document.querySelector('meter')!.value=r.energy;
- (ctx.scene.fog as T.FogExp2).density=this.map?.0028:.008;
+ document.querySelector('progress')!.value=r.energy;
+ (ctx.scene.fog as T.FogExp2).density=this.map?.0039:.0078;
  this.tick(this.clock,active?dt:0,!this.map&&r.status!=='Delivered',moving,r.step,(x,z)=>{const d=Math.hypot(r.x-x,r.z-z);this.bus.play(this.boom,{volume:Math.min(.8,12/d)});r.shock=Math.max(0,1-d/28)})
  }
 }

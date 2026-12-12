@@ -10,7 +10,7 @@ const {sin,cos,max,min}=Math
 const clamp=(x:number)=>max(0,min(1,x))
 export function ground(x:number,z:number){
  const slope=clamp((-z-61)/36)
- return -z*.041+slope*slope*(3-2*slope)*(14+3*sin(.084*x)+1.2*cos(.32*x))+
+ return -z*.041+slope*slope*(3-2*slope)*(14+3*sin(.084*x+.035*z)+1.2*cos(.32*x+.057*z))+
  (.24*sin(x*.38+z*.21)+.15*sin(x*.88)*sin(z*.75))*clamp((-z+4)/24)
 }
 export async function coast(scene:T.Scene,camera:T.Camera){
@@ -33,12 +33,13 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  sun.position.set(35,37,-47);scene.add(sun)
  const surface=(map:T.Texture|null,c:number)=>new T.MeshStandardMaterial({map,color:c,roughness:.87})
  const concrete=surface(wall,0x918b80),steel=surface(rust,0x514f49),grey=surface(null,0x434c50),dark=surface(null,0x20272c),khaki=surface(null,0x565742),rock=surface(stone,0x706961)
+ const hull=surface(wall,0x59636c)
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,10,8)
  function piece(parent:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,geo:T.BufferGeometry=cube){
  const obj=new T.Mesh(geo,m);obj.position.set(x,y,z);obj.scale.set(w,h,d);parent.add(obj);return obj
  }
- for(const [lo,hi,map,tint,size] of [[-62,45,sand,0xaca399,6],[-66,-62,stone,0xa99f92,4],[-365,-66,grass,0x706d54,13]] as const){
- const g=new T.PlaneGeometry(600,hi-lo,500,hi-lo).rotateX(-Math.PI/2).translate(0,0,(hi+lo)/2)
+ for(const [lo,hi,map,tint,size] of [[-62,45,sand,0xaca399,6],[-66,-62,stone,0xa99f92,4],[-500,-66,grass,0x706d54,13]] as const){
+ const g=new T.PlaneGeometry(950,hi-lo,790,hi-lo).rotateX(-Math.PI/2).translate(0,0,(hi+lo)/2)
  const p=g.attributes.position,colors=[]
  for(let i=0;i<p.count;i++){
  const x=p.getX(i),z=p.getZ(i)
@@ -91,6 +92,10 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  for(let i=-4;i<=4;i++){
  const x=i*42,z=-98,y=ground(x,z)
  piece(batches,concrete,x,y-.4,z,12,2.4,7)
+ for(let j=0;j<11;j++){
+ const bag=piece(batches,khaki,x+j*.9-4.5,y+.85,z+3.1,.56,.155,.34,ball)
+ bag.rotation.y=.25*sin(j)
+ }
  piece(batches,dark,x,y+1.45,z-2.5,10,1.5,.3)
  for(let k=-4;k<=4;k++)piece(batches,steel,x+k,y+1.96,z,.18,.22,7.3)
  piece(batches,concrete,x,y+2.6,z,12.5,1.2,7.5)
@@ -112,11 +117,11 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  }
  piece(b,dark,0,0,0,3.9,.68,11)
  for(const s of [-1,1]){
- piece(b,concrete,1.86*s,1,0,.22,1.95,11)
+ piece(b,hull,1.86*s,1,0,.22,1.95,11)
  for(let j=-5;j<6;j++)piece(b,dark,1.99*s,1,j,.11,1.8,.095)
  piece(b,dark,s*1.85,2,0,.28,.09,11)
  }
- piece(b,concrete,0,1,4,3.8,2,3)
+ piece(b,hull,0,1,4,3.8,2,3)
  piece(b,grey,1,2,4,1.4,1.6,2)
  piece(b,dark,1.3,3,4,.07,3,.07)
  piece(b,steel,0,.13,-6.8,3.7,.16,2.8).rotation.x=-.12
@@ -137,7 +142,7 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  const inst=new T.InstancedMesh(list[0].geometry,list[0].material,list.length)
  list.forEach((m,i)=>inst.setMatrixAt(i,m.matrixWorld));scene.add(inst)
  }
- const animateEffects=effects(scene,rand)
+ const animateEffects=effects(scene,rand,ground)
  const fabric=surface(wall,0x747158),canvas=surface(stone,0x797254),leather=surface(rust,0x3a3329)
  const squad=Array.from({length:46},(_,i)=>{
  const b=new T.Group();scene.add(b)
