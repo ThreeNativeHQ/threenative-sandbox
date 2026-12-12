@@ -401,3 +401,9 @@ Headed WebGPU completed the central mission via Colleville, including timeout, r
 The first-person sleeve had a hard step on the forearm. The Blender bake now welds split seams, relaxes the forearm away from the wrist and subdivides once. Maximum edge length fell from 20.0 to 7.9 cm. Sleeve cost rose from 700 to 3,944 triangles and the asset grew by 108,556 bytes. The embedded texture bytes and palm attributes match the previous asset. Independent review passed for both close-ups.
 
 79 tests and the typed build passed with existing warnings. Chrome checked the shared hand and sleeve transforms during zoom. Browser-paced walking and sprinting covered 10.6 and 25.3 metres with measured first-person root drift below 0.001 mm. The runs averaged 25.6 and 25.8 FPS. The 60 FPS target remains open.
+
+## Vierville study and Colleville fire
+
+Each village now has a furnished ground floor and a separate burning house. The Vierville study has schoolbooks and chalk. The Saint-Laurent ledger retains its mission marker. A shared list drives roof damage and soot, and window light reaches the scattered debris.
+
+The Vierville walking check first failed at x = -95. All 79 tests and the build passed after the change. The first review found unreadable timber. A second review passed the same camera angle with the new light. Chrome WebGPU on NVIDIA Turing at 1440 × 810 measured 26.4 FPS in the study and 24.7 FPS facing the fire. Frame p95 was 44.4 and 49.1 ms respectively. The 60 FPS target remains open.

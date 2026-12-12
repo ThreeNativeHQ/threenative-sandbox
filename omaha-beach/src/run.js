@@ -1,7 +1,7 @@
 import { avoidRocks } from './rocks.js'
-import { bunkers, rooms, solids as buildings } from './inland-layout.js'
+import { bunkers, ledgerRoom, solids as buildings } from './inland-layout.js'
 import { Battle } from './battle.js'
-const { home: [houseX, houseZ, halfWidth, halfDepth] } = rooms.find(r => r.home[0] < 0)
+const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
 const doorZ = houseZ + halfDepth
 const entrance = [houseX, doorZ + 1.25, 'Enter the ledger cottage']
 const exit = [houseX, doorZ + 1.25, 'Return to the square']

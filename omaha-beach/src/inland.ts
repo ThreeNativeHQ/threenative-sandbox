@@ -22,7 +22,7 @@ import {
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { InstancedModel } from '@threenative/core'
-import { rooms, ledger, houses, church, churchyard, graves, market, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
+import { rooms, ledgerRoom, ledger, houses, church, churchyard, graves, market, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
 const bendEast = (v: number) => Math.sin(v * 0.031) * 7
@@ -349,7 +349,7 @@ export async function inland(
       if (scale < 0.36) return
     }
     // Keep the seeded village variations independent of removed hedge segments.
-    if (joined) return
+    if (joined || (!tree && isLane(x, z, scale * 1.6))) return
     ;(tree ? trees : shrubs).place({
       position: [x, ground(x, z) - 0.2, z],
       rotation: [0, yaw, 0],
@@ -380,8 +380,9 @@ export async function inland(
   const damp = p.y.add(stain.mul(1.35)).smoothstep(22.38, 23.57).mul(0.47).add(0.53)
   const moss = mix(vec3(0.55,0.61,0.38), vec3(1), damp.mul(2.2).sub(1.2).clamp())
   // Smoke stains rise from the broken bays and widen towards the eaves.
-  const fromBay = p.xz.sub(vec2(-126.2, -203.5)).length()
-    .min(p.xz.sub(vec2(18.16, -240)).length())
+  const damaged = houses.filter(([x,z]) => (x === -123 && z === -207) || (x === 22 && z === -244) || (x === 137 && z === -200))
+  const nearest = (points: number[][]) => points.map(([x,z]) => p.xz.sub(vec2(x,z)).length()).reduce((a,b) => a.min(b))
+  const fromBay = nearest(damaged.map(([x,z,w,d]) => [x - 0.64 * w, z + d]))
   const sootEdge = fromBay.add(stain.mul(1.54)).add(lime.r.mul(0.86)).sub(p.y.sub(24).mul(0.13))
   const scorched = sootEdge.smoothstep(0.76, 2.38).oneMinus()
     .mul(p.y.add(stain).smoothstep(23.2, 24.55)).mul(-0.88).add(1)
@@ -406,8 +407,7 @@ export async function inland(
   const tiles = (map: T.Texture) => texture(map, slateUV).grad(dFdx(pitch), dFdy(pitch))
   const slateTone = tiles(slateMap).rgb
   // Fade soot across intact courses, with an irregular edge around each breach.
-  const char = p.xz.sub(vec2(-124.6, -205.66)).length()
-    .min(p.xz.sub(vec2(20.4, -242.66)).length())
+  const char = nearest(damaged.map(([x,z]) => [x - 1.6, z + 1.34]))
     .add(slateTone.r.mul(2.4)).smoothstep(1.85, 4.1)
   shingles.colorNode = slateTone.mul(slateTone.r.mul(2.1).add(0.73)).mul(char.mul(0.97).add(0.03))
   shingles.normalNode = normalMap(tiles(slateN), vec2(1.3))
@@ -587,6 +587,10 @@ export async function inland(
   embers.colorNode = vec3(0.015, 0.009, 0.006).add(
     vec3(0.72, 0.145, 0.019).mul(heat.pow2()).mul(flicker).mul(reveal).mul(edge.x.smoothstep(0, 0.42)))
   finishes.set(breach, embers)
+  // Light reflected through the broken windows falls on the scattered rafters and lime.
+  const firelight = vec3(1,0.38,0.12).mul(flicker).mul(fromBay.smoothstep(0,3.8).oneMinus())
+  boards.emissiveNode = firelight.mul(boards.colorNode).mul(0.18)
+  masonry.emissiveNode = firelight.mul(masonry.colorNode).mul(0.21)
   // Gather the linen at the tie, leaving the hem free to flare over the sill.
   const panel = new T.PlaneGeometry(1, 1, 24, 10)
   const folds = panel.attributes.position
@@ -684,10 +688,9 @@ export async function inland(
         piece(tx + j * 0.74, y + 0.30, tz + i * 0.84, 0.12, 0.4, 0.24, dark, 0, joinery)
       }
     }
-    // An abandoned ledger in the second cottage, breakfast for two in the first.
-    const surface = y + 0.9475, pair = room === rooms[0]
+    const surface = y + 0.9475, pair = x === 108
     const cream = 0xd6c3a6, rim = pair ? 0x446985 : 0x934c37
-    if (!pair) {
+    if (room === ledgerRoom) {
       const [lx, lz] = ledger
       const pages = new T.PlaneGeometry()
       page.colorSpace = T.SRGBColorSpace
@@ -697,6 +700,19 @@ export async function inland(
       piece(lx, surface + 0.01, lz, 0.67, 0.02, 0.43, 0x71351f, 0, joinery, yaw)
       piece(lx, surface + 0.035, lz, 0.64, 0.03, 0.4, cream, 0, trim, yaw)
       piece(lx, surface + 0.052, lz, 0.64, 0.4, 1, 0xffffff, -Math.PI / 2, pages, yaw)
+    } else if (!pair) {
+      // Vierville schoolbooks and a slate left beside breakfast.
+      const sx = tx + 0.38
+      piece(sx, surface + 0.002, tz, 0.83, 1, 1.04, 0xffffff, 0, contact)
+      for (const [i, cover] of [0x503127, 0x394639, 0x803522].entries()) {
+        const sy = surface + i * 0.065, yaw = 0.15 - i * 0.14
+        for (const dy of [0.005, 0.06])
+          piece(sx, sy + dy, tz - 0.22, 0.34, 0.01, 0.41, cover, 0, trim, yaw)
+        piece(sx, sy + 0.0325, tz - 0.22, 0.32, 0.045, 0.39, cream, 0, trim, yaw)
+      }
+      piece(sx, surface + 0.013, tz + 0.24, 0.33, 0.026, 0.39, oak, 0, joinery, -0.08)
+      piece(sx, surface + 0.027, tz + 0.24, 0.29, 0.004, 0.35, 0x363b39, 0, trim, -0.08)
+      piece(sx + 0.08, surface + 0.037, tz + 0.31, 0.016, 0.09, 0.016, cream, Math.PI/2, round, 0.42)
     }
     const bx = tx - 0.12, bz = tz + 0.08, cider = 0x435233
     piece(bx, surface + 0.002, bz, 0.26, 1, 0.26, 0xffffff, 0, contact)
@@ -813,7 +829,7 @@ export async function inland(
     // The church ridge runs from the bell tower to the chancel.
     const span = nave ? w : d, length = nave ? d : w, yaw = nave ? Math.PI / 2 : 0
     const rise = (nave ? 0.95 : 0.7 + 0.105 * Math.sin(x * z)) * span
-    const burning = (x === -123 && z === -207) || (x === 22 && z === -244)
+    const burning = damaged.includes(house)
     if (burning) roofFires.push([x - 1.6, y + h + rise * (1 - 1.34 / span), z + 1.34])
     if (burning) {
       // Leave the loft hollow so the broken courses reveal a recessed floor.

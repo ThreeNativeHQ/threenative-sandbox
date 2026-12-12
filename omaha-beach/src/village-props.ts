@@ -115,12 +115,14 @@ export function dressVillage(
     }
   }
   // Shattered slate, lime rubble and scorched rafters gather against the lee walls.
+  const chunk = batch(new T.IcosahedronGeometry(0.59), masonry)
   let seed = 194406
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   for (const [x, z, radius] of [
     [-125, -203, 2.15], [20.4, -239.5, 2.32], [24.9, -239.5, 1.1],
     [0.98, -235.43, 0.92], [9.42, -235.43, 0.86], [131.55, -174.9, 1.35],
     [115.2, -181.4, 0.67], [-112, -213.5, 1.2], [14.2, -219.75, 0.95],
+    [135.4, -196.56, 2.27], [139.6, -196.56, 1.22],
   ]) {
     for (let i = 0; i < 46 * radius; i++) {
       const dx = (rand() * 2 - 1) * radius, dz = rand() ** 2 * radius * 0.81
@@ -128,14 +130,15 @@ export function dressVillage(
       const size = (0.035 + (heap ? 0.47 : 0.19) * rand() ** 2) * (1 - 0.62 * dz / radius)
       site(x + dx, z + dz, rand() * Math.PI)
       const tile = i % 3 === 0
-      stone(0, heap ? size * (tile ? 0.06 : 0.28) : 0, 0, size, size * (tile ? 0.18 : 0.81), size * 0.73,
-        tile ? 0x625958 : i % 4 ? 0xb1a593 : 0x805042, rand() - 0.5, 0, rand() - 0.5)
+      const fragment = tile ? stone : chunk
+      fragment(0, heap ? size * (tile ? 0.06 : 0.28) : 0, 0, size, size * (tile ? 0.18 : 0.81), size * 0.73,
+        tile ? 0x998e86 : i % 4 ? 0xfff6e6 : 0xd28c69, rand() - 0.5, 0, rand() - 0.5)
     }
     if (radius > 2) for (let i = 0; i < 6; i++) {
       site(x + rand() * 2 - 1, z + rand(), rand() - 0.5)
       const length = rand() * 1.57 + 0.63, roll = 0.36 * rand()
       plank(0, 0.045 + length * Math.sin(roll) / 2, 0, length, 0.117, 0.139,
-        i % 2 ? 0x43332a : 0x674934, 0, 0, roll)
+        i % 2 ? 0x634b3b : 0xa17a53, 0, 0, roll)
     }
   }
   finish.forEach((build) => build())

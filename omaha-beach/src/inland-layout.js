@@ -69,8 +69,8 @@ export const houses = villages.flatMap(([x, z], i) => [
   [22.2, -253.4, 4.8, 3],
   [-7, -253.8, 4.7, 3.6],
 ])
-// Leave the two open cottages free of foliage. Only their masonry and furnishings collide.
-export const homes = houses.filter(([x, z]) => (x === -10.7 && z === -232.7) || (x === 108 && z === -198))
+// Leave the open cottages free of foliage. Only their masonry and furnishings collide.
+export const homes = houses.filter(([x, z]) => (x === -95 && z === -207) || (x === -10.7 && z === -232.7) || (x === 108 && z === -198))
 export const rooms = homes.map((home) => {
   const [x, z, w, d] = home
   const jamb = 0.6, wall = 0.32
@@ -87,7 +87,8 @@ export const rooms = homes.map((home) => {
   ]
   return { home, jamb, wall, table, hearth, cupboard, solids: [...walls, ...furniture] }
 })
-const { table } = rooms.find(room => room.home[0] < 0)
+export const ledgerRoom = rooms.find(room => room.home[0] === -10.7)
+const { table } = ledgerRoom
 export const ledger = [table[0] + 0.47, table[1] - 0.04]
 
 export const church = [5, -248, 4.9, 9]

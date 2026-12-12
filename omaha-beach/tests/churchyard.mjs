@@ -19,8 +19,8 @@ test('village buildings, street props and churchyard plots have separate collisi
   }
 })
 
-test('Saint-Laurent and Colleville doorways admit the player while the walls and furniture block movement', () => {
-  for (const x of [-10.7, 108]) {
+test('All three village doorways admit the player while the walls and furniture block movement', () => {
+  for (const x of [-95, -10.7, 108]) {
     const [, z, w, d] = houses.find(([a]) => a === x)
     const run = new Run()
     const walk = (dx, dz, ticks) => {
