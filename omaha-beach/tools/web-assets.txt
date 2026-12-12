@@ -36,7 +36,6 @@ weathered_planks.jpg
 blast.glb
 field.glb
 hedge.glb
-hull-id.png
 landing.glb
 prop.glb
 props.glb

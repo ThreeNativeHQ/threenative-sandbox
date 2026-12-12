@@ -651,6 +651,24 @@ test('rocky headlands taper into open water beyond the landing beaches', async t
   }
 })
 
+test('PA16-26 keeps the glTF normal direction and reuses the hull textures', async t => {
+  const server = await createServer({ server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } })
+  t.after(() => server.close())
+  const { hullMaterial } = await server.ssrLoadModule('/src/coast.ts')
+  const paint = new T.MeshStandardMaterial({
+    map: new T.Texture(), normalMap: new T.Texture(), roughnessMap: new T.Texture(),
+    normalScale: new T.Vector2(1, -1),
+  })
+  const rust = new T.Texture()
+  const hull = hullMaterial(paint, rust)
+  assert.equal(hull.normalMap, paint.normalMap)
+  assert.deepEqual(hull.normalScale, paint.normalScale)
+  const maps = new Set()
+  for (const node of [hull.colorNode, hull.roughnessNode])
+    node.traverse(n => { if (n.isTextureNode) maps.add(n.value) })
+  assert.deepEqual(maps, new Set([paint.map, paint.roughnessMap, rust]), 'keep the worn markings in the original paint')
+})
+
 test('the landing craft keeps a detailed open hull with a lighter fleet view', async () => {
   const bytes = await readFile('public/transport.glb')
   const doc = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))

@@ -10,7 +10,7 @@ import { beachSand } from './sand.js'
 import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { uniform, texture, positionWorld, mix, vec3, vec2, uv } from 'three/tsl'
+import { uniform, texture, positionWorld, mix, vec3, uv } from 'three/tsl'
 import { fallen } from './fallen.js'
 import { type Battle, troopCount, isEnemy, isAutomatic } from './battle.js'
 import { fortifications } from './fortifications.js'
@@ -99,6 +99,22 @@ function hillside(x: number, z: number) {
   const terrace = clamp((15 - Math.abs(x)) / 8) * clamp((-z - 77) / 14) * clamp((z + 119) / 12)
   return inlandHeight(x,z,height + (17 - height) * terrace * terrace * (3 - 2 * terrace))
 }
+export function hullMaterial(paint: T.MeshStandardMaterial, rust: T.Texture) {
+  paint.map!.anisotropy = paint.normalMap!.anisotropy = 4
+  const plate = new MeshStandardNodeMaterial({
+    side: T.DoubleSide,
+    metalness: paint.metalness,
+    normalMap: paint.normalMap,
+    normalScale: paint.normalScale,
+  })
+  // Anchor wear to the rocking hull. Only the wet edge follows sea level.
+  const wear = texture(rust, uv().mul(12)).r
+  const dry = positionWorld.y.add(wear.mul(0.09)).smoothstep(0.08, 0.34)
+  plate.colorNode = texture(paint.map!).rgb.mul(wear.mul(0.85).add(1.19)).mul(dry.mul(0.32).add(0.68))
+  plate.roughnessNode = texture(paint.roughnessMap!).g.add(0.13).add(dry.mul(0.21)).min(1)
+  return plate
+}
+
 export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera' | 'interpolate' | 'beforeRender'>) {
   const { scene, camera } = ctx
   const gltf = new GLTFLoader(),
@@ -451,32 +467,9 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
   }
   const boats: T.Group[] = []
   const scuff = texture(rust, positionWorld.xy.add(positionWorld.zy).mul(0.45)).r
-  const decal = await loader.loadAsync('/hull-id.png')
-  decal.flipY = false
-  decal.anisotropy = 8
   transport.scene.traverse((o) => {
     if (!(o instanceof T.Mesh) || o.material.name !== 'LCVP') return
-    const paint = o.material
-    const plate = new MeshStandardNodeMaterial({
-      side: T.DoubleSide,
-      roughness: 0.64,
-      metalness: 0.26,
-      normalMap: paint.normalMap,
-    })
-    // The stern occupies a mirrored island on the source hull atlas.
-    const coords = uv()
-    const patch = (u: number, v: number) => coords.sub(vec2(u, v)).div(vec2(0.092, 0.021)).add(0.5)
-    const stern = patch(0.604, 0.798)
-    const box = (p: typeof stern) =>
-      p.x.sub(0.5).abs().max(p.y.sub(0.5).abs()).smoothstep(0.45, 0.53).oneMinus()
-    const mark = texture(decal, vec2(stern.x.oneMinus(), stern.y)).r
-    const etched = mix(
-      vec3(0.038, 0.041, 0.05),
-      vec3(0.39, 0.38, 0.36),
-      mark.mul(scuff.smoothstep(0.08, 0.44).mul(0.91).add(0.09)).clamp(),
-    )
-    plate.colorNode = mix(texture(paint.map).rgb, etched, box(stern)).mul(scuff.mul(1.03).add(0.74))
-    o.material = plate
+    o.material = hullMaterial(o.material, rust)
   })
   landing.scene.traverse((o) => {
     if (
