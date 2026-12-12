@@ -35,6 +35,12 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
         for (const mesh of beach.children) {
           if (!mesh.isInstancedMesh) continue
           const p = mesh.geometry.attributes.position
+          const indices = mesh.geometry.index
+          for (let k = 0; k < indices.count; k += 3) {
+            const ids = [indices.getX(k), indices.getX(k+1), indices.getX(k+2)]
+            if (ids.every(i => p.getZ(i) < -0.25))
+              assert.ok(ids.every(i => p.getX(i) * p.getX(ids[0]) >= 0), 'triangle bridges lower legs')
+          }
           for (let j = 0; j < p.count; j++) {
             const limb = p.getZ(j) < -0.7 ? 0 : Math.abs(p.getX(j)) > 0.48 ? 2 : -1
             if (limb < 0) continue

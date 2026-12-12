@@ -162,6 +162,7 @@ progress::-webkit-progress-value {
   padding: 10px 16px;
   border-bottom: 2px solid #b8dfc9;
 }
+#aid.courier { top: 21%; }
 #atlas span {
   position:absolute;
   transform:translate(-50%,-50%);

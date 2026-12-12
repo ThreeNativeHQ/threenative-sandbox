@@ -292,10 +292,10 @@ for (const flank of starts.keys()) if (flank) test('flank landing ' + flank + ' 
   const retry = r.retry()
   assert.equal(retry.x, r.x)
   for (let i = 0; i < 4; i++) {
-    const [x, z] = retry.waypoint
-    for (let j = 0; j < 1600 && retry.step === i; j++) {
+    for (let j = 0; j < 2300 && retry.step === i; j++) {
+      const [x, z] = retry.waypoint
       const d = Math.hypot(x - retry.x, z - retry.z)
-      retry.advance(1/60, (x - retry.x)/d, (z - retry.z)/d)
+      retry.advance(1/60, d > .1 ? (x - retry.x)/d : 0, d > .1 ? (z - retry.z)/d : 0, false, retry.needsCourier)
     }
     assert.equal(retry.step, i+1)
   }
@@ -317,4 +317,44 @@ test('every starting squad and dispatch clears the landing craft and beach obsta
     for (const [x,z] of r.route.slice(0,2)) for (const [a,b] of blocks)
       assert.ok(Math.hypot(x-a,z-b) >= 1.5, 'dispatch at landing ' + flank)
   }
+})
+
+test('the courier must be stabilized before the dropped dispatch is revealed', () => {
+  const positions = new Set()
+  for (const flank of starts.keys()) {
+    const r = new Run(flank)
+    r.step = 2
+    const courier = r.wounded[2]
+    positions.add(courier.x)
+    assert.deepEqual(r.waypoint.slice(0, 2), [courier.x, courier.z])
+    ;[r.x, r.z] = r.route[2]
+    r.advance(1/60, 0, 0)
+    assert.equal(r.step, 2)
+    r.x = courier.x
+    r.z = courier.z
+    r.advance(0.8, 0, 0, false, true)
+    r.advance(1/60, 0, 0)
+    assert.equal(courier.saved, false)
+    r.advance(1.2, 0, 0, false, true)
+    assert.equal(courier.saved, true)
+    assert.equal(r.waypoint, r.route[2])
+    ;[r.x, r.z] = r.waypoint
+    r.advance(1/60, 0, 0)
+    assert.equal(r.step, 3)
+  }
+  assert.equal(positions.size, 5)
+})
+
+test('early aid counts when the courier objective begins', () => {
+  const r = new Run(3)
+  const {x,z} = r.wounded[2]
+  Object.assign(r, {x,z})
+  r.advance(1.2, 0, 0, false, true)
+  for (const [x,z] of r.route.slice(0,2)) {
+    Object.assign(r,{x,z})
+    r.advance(1/60, 0, 0)
+  }
+  assert.equal(r.step, 2)
+  assert.equal(r.rescued, 1)
+  assert.equal(r.waypoint, r.route[2])
 })

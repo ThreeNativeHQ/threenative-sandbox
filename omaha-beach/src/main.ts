@@ -53,6 +53,7 @@ class Landing extends Scene<State, undefined> {
   playing = false
   map = false
   sound!:Awaited<ReturnType<typeof soundscape>>
+  aiding = 0
   reading = 0
   lean = 0
   surveyYaw=0
@@ -79,7 +80,7 @@ class Landing extends Scene<State, undefined> {
       this.run = run
       this.yaw = run.step === 4 ? 1.15 : run.step === 7 ? (run.route === route ? -1.17 : 1.25) : 0
       this.clock = this.savedUntil = this.checkpointUntil = 0
-      this.reading = this.lean = this.surveyPitch = this.surveyYaw = 0
+      this.aiding = this.reading = this.lean = this.surveyPitch = this.surveyYaw = 0
       this.pitch = -0.04
     }
     landings.disabled = false
@@ -153,9 +154,11 @@ class Landing extends Scene<State, undefined> {
       const saved = r.rescued
       const gait = r.gait, previous = r.step
       const reading = r.step === 8
-      const targetYaw = reading ? -Math.PI / 2 : r.step === 4 ? 2.615 : Math.atan2(5 - r.x, r.z + 232.1)
-      const targetPitch = reading ? -Math.atan2(0.7, 0.85) : r.step === 4 ? -.245 : -.29
-      const survey=r.prompt && keys.has('KeyE') && !this.map
+      const helping = r.needsCourier && r.patient === r.wounded[2]
+      const targetYaw = helping ? this.yaw : reading ? -Math.PI / 2 : r.step === 4 ? 2.615 : Math.atan2(5 - r.x, r.z + 232.1)
+      const targetPitch = helping ? -0.78 : reading ? -Math.atan2(0.7, 0.85) : r.step === 4 ? -.245 : -.29
+      const survey=(r.prompt || helping) && keys.has('KeyE') && !this.map
+      this.aiding = T.MathUtils.damp(this.aiding, survey && helping ? 1 : 0, 9, dt)
       this.reading = T.MathUtils.damp(this.reading, survey && reading ? 1 : 0, 8, dt)
       this.lean = T.MathUtils.damp(this.lean, survey && r.step === 4 ? 1 : 0, 8, dt)
       this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
@@ -212,7 +215,7 @@ class Landing extends Scene<State, undefined> {
       const cross = this.medics[i],
         d = Math.hypot(x - r.x, z - r.z)
       const p = new T.Vector3(x, ground(x, z) + 1.1, z).project(camera)
-      cross.hidden = !this.playing || saved || p.z > 1 || (!this.map && (d > 17 || d < 2.5))
+      cross.hidden = !this.playing || (i === 2 && r.needsCourier) || saved || p.z > 1 || (!this.map && (d > 17 || d < 2.5))
       if (!cross.hidden) {
         cross.style.left = 50 + 50 * p.x + '%'
         cross.style.top = 50 - 50 * p.y + '%'
@@ -221,6 +224,7 @@ class Landing extends Scene<State, undefined> {
     const aid = get('#aid')
     aid.hidden = !this.playing || this.map || (!r.patient && !r.prompt && this.clock >= Math.max(this.savedUntil,this.checkpointUntil))
     if (!aid.hidden) {
+      aid.classList.toggle('courier', r.needsCourier)
       aid.textContent = r.prompt ? 'HOLD E  ·  '+r.prompt+(r.interaction?'  '+Math.round(100*r.interaction)+'%':'') : this.clock<this.checkpointUntil?'CHECKPOINT  /  '+(r.step===4?'RADIO POST':'VILLAGE RELAY') :
         this.clock < this.savedUntil
           ? '✚  SOLDIER AIDED   +5 S'
@@ -251,7 +255,7 @@ class Landing extends Scene<State, undefined> {
     const pinHeight = !this.map && (r.step === 8 || (r.step === 9 && x !== 5)) ? 1.45 : r.step === 3 ? 2.15 : 2.65
     const point = new T.Vector3(+x, ground(+x, +z) + pinHeight, +z).project(camera)
     const clamp = (a: number) => T.MathUtils.clamp(a, 7, 93)
-    mark.hidden = !!r.prompt && !this.map
+    mark.hidden = (!!r.prompt || (r.needsCourier && r.patient === r.wounded[2])) && !this.map
     mark.style.left = point.z > 1
       ? (point.x > 0 ? 'max(6%, 82px)' : 'min(94%, 100% - 82px)')
       : clamp(50 + 50 * point.x) + '%'
@@ -272,7 +276,7 @@ class Landing extends Scene<State, undefined> {
       keys.has('ShiftLeft') && r.energy > 0,
       r.z > 4,
       this.focus,
-      Math.max(this.lean, this.reading),
+      Math.max(this.lean, this.reading, this.aiding),
       r.battle,
       r.step,
       r.route,

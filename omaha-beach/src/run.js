@@ -8,7 +8,7 @@ const exit = [houseX, doorZ + 1.25, 'Return to the square']
 export const route = [
   [-6, 5, 'Recover the field orders'],
   [16, -31, 'Collect the signal book'],
-  [-13, -55, 'Find the missing courier'],
+  [-13, -55, 'Recover the courier’s satchel'],
   [0, -92, 'Deliver to the radio post'],
   [42, -111, 'Survey the coast'],
   [90, -150, 'Take the Colleville road'],
@@ -81,18 +81,19 @@ function avoid(unit, tanks) {
 }
 const checkpointTime = step => step === 4 ? 75 : 70
 
-export const aidSites = [[-1,-3], [6,-17], [3,-43], [-100,-12], [-45,-37], [100,-12], [45,-34], [-150,-17], [150,-17]]
+export const aidSites = [[-1,-3], [6,-17], [3,-43], [-100,-12], [-45,-37], [100,-12], [45,-34], [-150,-17], [150,-17],
+  [-60,-56], [-47,-56], [45,-56], [60,-56]]
 
 // Ordered west to east as on the overview. Easy Green keeps the original crossing.
 export const sectors = [
-  { name: 'Charlie', x: -168, signal: -88, seconds: 95, patients: [7,4,2] },
-  { name: 'Dog Green', x: -125, signal: -66, seconds: 80, patients: [3,4,2] },
-  { name: 'Dog White', x: -81, signal: -48, seconds: 75, patients: [3,4,2] },
+  { name: 'Charlie', x: -168, signal: -88, seconds: 95, patients: [7,4,9] },
+  { name: 'Dog Green', x: -125, signal: -66, seconds: 80, patients: [3,4,9] },
+  { name: 'Dog White', x: -81, signal: -48, seconds: 75, patients: [3,4,10] },
   { name: 'Dog Red', x: -27, signal: -21, seconds: 65, patients: [0,4,2] },
   { name: 'Easy Green', x: 0, signal: 16, seconds: 65, patients: [0,1,2] },
-  { name: 'Easy Red', x: 79, signal: 40, seconds: 75, patients: [5,6,2] },
-  { name: 'Fox Green', x: 125, signal: 66, seconds: 80, patients: [5,6,2] },
-  { name: 'Fox Red', x: 170, signal: 78, seconds: 95, patients: [8,6,2] },
+  { name: 'Easy Red', x: 79, signal: 40, seconds: 75, patients: [5,6,11] },
+  { name: 'Fox Green', x: 125, signal: 66, seconds: 80, patients: [5,6,12] },
+  { name: 'Fox Red', x: 170, signal: 78, seconds: 95, patients: [8,6,12] },
 ]
 export const center = sectors.findIndex(s => s.x === 0)
 
@@ -133,7 +134,14 @@ export class Run {
     if (this.status === 'Running' && this.step === 5)
       this.route = this.route === route ? westRoute : route
   }
+  get needsCourier() {
+    return this.step === 2 && !this.wounded[2].saved
+  }
   get waypoint() {
+    if (this.needsCourier) {
+      const {x, z} = this.wounded[2]
+      return [x, z, 'Aid the wounded courier']
+    }
     const inHouse = Math.abs(this.x - houseX) < halfWidth && this.z <= doorZ + 0.55 && this.z > houseZ - halfDepth
     if (this.step === 8 && !inHouse && (Math.abs(this.x - houseX) > 0.26 || this.z > doorZ + 1.6)) return entrance
     if (this.step === 9 && inHouse) return exit
@@ -219,6 +227,7 @@ export class Run {
       separate(t, this.x, this.z, 1.15)
       avoidRocks(t)
     }
+    if (this.needsCourier) return
     const [x, z] = this.route[this.step]
     if (actions[this.step]) {
       this.interaction=this.prompt && aidHeld ? this.interaction+dt/1.2 : 0

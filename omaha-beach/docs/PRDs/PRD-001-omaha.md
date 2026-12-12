@@ -411,3 +411,11 @@ The Vierville walking check first failed at x = -95. All 79 tests and the build 
 ## Coast visibility from inland
 
 The crest now hides complete static batches from both sides and keeps openings and tall silhouettes. The reverse test failed before the fix. The 15 stone checks and build passed. All 12 matched camera pairs were byte-identical. Excluding streamed scatter, the west, centre and east approaches saved 928,224, 897,023 and 908,049 triangles per frame. Two interleaved browser-paced Chrome runs per version at 1440 × 810 confirmed fewer draws in each view. FPS ranged from 21.4–26.1 before and 22.1–26.1 after. The western and central views averaged fewer frames per second despite lighter geometry. No overall frame rate improvement established.
+
+## Recovering the courier’s satchel
+
+The third beach objective now has two stages. After collecting the signal book, hold E beside the wounded courier for 1.2 seconds. The objective then points to the missing satchel. The eight landings lead to five possible courier positions. Early aid counts and the other two rescues remain optional.
+
+The original marker skipped the courier. The new tests cover interrupted aid, early aid, pickup order and all 16 landing and relay combinations. A frame inspection found a triangle between the knees. The mesh check failed before the pose began using the shin joint for leg assignment. All 82 tests and the typed build passed. Easy Green completed the browser route, pause, timeout and restart. The earlier playtest still expected two cottages. It now checks all three floor and rug clearances.
+
+The seven other landing sectors reached the checkpoint in headed Chrome. The independent review confirmed separate legs and clear foreground. The aid label then moved above the courier to clear a cuff. Only Easy Green was played through to delivery in this pass. The courier uses a stationary pose and the rescue does not animate a recovery.

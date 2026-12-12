@@ -158,21 +158,34 @@ try {
   assert.equal(await page.textContent('h1'), 'Paused')
   assert.equal(await page.isVisible('#landings'), false)
   await page.click('button')
-  if (flank) {
-    for (let i = 0; i < 4; i++) {
+  async function aidCourier(){
+    await hold('', 6)
+    assert.equal(await page.textContent('h2'), 'Aid the wounded courier')
+    await hold('e', 36)
+    await shot('courier')
+    assert.ok(await page.locator('#aid').evaluate(el => el.getBoundingClientRect().bottom < innerHeight * .3), 'keep aid clear of the courier')
+    assert.match(await page.textContent('#aid'), /50%/)
+    await hold('e', 36)
+    assert.equal(await page.textContent('h2'), 'Recover the courier’s satchel')
+    await shot('satchel')
+  }
+  for (let i = 0; i < 4; i++) {
+    if (i === 2) {
       const [x,z] = await page.evaluate(() => window.landing.run.waypoint)
-      await walkTo(x,z,i)
-      await hold('',6)
-      await shot(['shore','beach','hill','bluff'][i])
+      await walkTo(x,z,i,1.7)
+      await aidCourier()
     }
-  } else for (const [i, [turn, n]] of [
-    [-10, 405],
-    [27, 664],
-    [-44, 568],
-    [36, 630],
-  ].entries()) {
-    await hold(turn < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(turn))
-    if (i === 1) {
+    if (flank || i > 1) {
+      const [x,z] = await page.evaluate(() => window.landing.run.waypoint)
+      if (!flank && i === 3) {
+        for (const [distance, caption] of [[8,'approach'], [4,'post'], [2,'handoff']]) {
+          await walkTo(x,z,i,distance)
+          await shot(caption)
+        }
+      }
+      await walkTo(x,z,i)
+    } else if (i === 1) {
+      await hold('ArrowRight', 27)
       await hold('w', 63)
       await shot('shallows')
       await hold('m', 1)
@@ -190,38 +203,30 @@ try {
       await hold('e', 36)
       assert.match(await page.textContent('#aid'), /SOLDIER AIDED/)
       await hold('w', 483)
-    } else if (i === 3) {
-      for (const [steps, caption] of [
-        [510, 'approach'],
-        [58, 'post'],
-        [33, 'handoff'],
-      ]) {
-        await hold('w', steps)
-        await shot(caption)
-      }
-      await hold('w', n - 601)
-    } else if (i === 2) {
-      await hold('w', 65)
+      await hold('ArrowLeft',44)
+      await hold('w',65)
       await shot('shingle')
-      await hold('w', n - 65)
-    } else await hold('w', n)
+    } else {
+      await hold('ArrowLeft', 10)
+      await hold('w', 405)
+    }
     await hold('', 6)
     console.log(i, await page.textContent('h2'), await page.textContent('strong'))
     await shot(['shore', 'beach', 'hill', 'bluff'][i])
   }
   // Follow the route from simulation telemetry using only ordinary key events.
-  async function walkTo(x,z,step){
+  async function walkTo(x,z,step,stop=0){
     for(let n=0;n<35;n++){
       const state=await page.evaluate(()=>{
         const {yaw,run:{x,z,step,status}}=window.landing
         return {x,z,step,yaw,status}
       })
       assert.equal(state.status,'Running',JSON.stringify(state))
-      if(state.step>step || Math.hypot(x-state.x,z-state.z)<.48)return
+      if(state.step>step || Math.hypot(x-state.x,z-state.z)<stop+.35)return
       const diff=Math.atan2(x-state.x,state.z-z)-state.yaw
       const ticks=Math.round(Math.atan2(Math.sin(diff),Math.cos(diff))/.03)
       if(ticks)await hold(ticks>0?'ArrowRight':'ArrowLeft',Math.abs(ticks))
-      await hold('w',Math.min(90,Math.max(1,Math.floor(Math.hypot(x-state.x,z-state.z)*60/3.8))))
+      await hold('w',Math.min(90,Math.max(1,Math.floor((Math.hypot(x-state.x,z-state.z) - stop)*60/3.8))))
       if(n===3)await shot('lane'+step)
     }
     throw Error('Route blocked before '+step+' at '+JSON.stringify(await page.evaluate(()=>[window.landing.run.x,window.landing.run.z])))
@@ -284,7 +289,7 @@ try {
     const floor = levels('Cottage floor', 1)
     return levels('Cottage rug', -1).map((bottom, i) => bottom - floor[i])
   })
-  assert.equal(gaps.length, 2)
+  assert.equal(gaps.length, 3)
   for (const gap of gaps) assert.ok(Math.abs(gap) < 0.003, 'rug clearance ' + gap)
   await walkTo(5,-230,7)
   assert.equal(await page.textContent('h2'), 'Enter the ledger cottage')

@@ -40,6 +40,11 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
     ranger.scene.traverse((o) => {
       if (!(o instanceof T.Mesh) || !o.name.startsWith('DrawCall_')) return
       const g = o.geometry.clone()
+      // The inside of one trouser leg crosses the centre line in the rest pose.
+      const shinSide = o instanceof T.SkinnedMesh
+        ? o.skeleton.bones.map(b => b.name === 'Shin1' ? 1 : b.name === 'Shin-1' ? -1 : 0)
+        : []
+      const joints = g.attributes.skinIndex
       g.deleteAttribute('skinIndex')
       g.deleteAttribute('skinWeight')
       const p = g.attributes.position
@@ -47,7 +52,7 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
         const x = p.getX(j),
           y = p.getY(j),
           z = p.getZ(j),
-          s = Math.sign(x)
+          s = (joints && shinSide[joints.getX(j)]) || Math.sign(x)
         const leg = T.MathUtils.smoothstep(3.7 - y, 0, 3.6),
           arm = T.MathUtils.smoothstep(Math.abs(x), 0.96, 1.55)
         const spread = s === side ? 0.88 : 0.21
