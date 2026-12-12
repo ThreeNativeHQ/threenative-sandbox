@@ -207,3 +207,26 @@ Chrome DevTools CPU profiling and two successive timing samples used the same th
 | church 2 | 106.3 | 41.8 | 76.7 | 46.3 | 18.9 |
 
 The 60 FPS target remains open. The geometry reduction is repeatable. Timing samples vary with load.
+
+## Village roads
+
+Two curved wheel tracks now follow each road into the squares. The existing field texture stores both coverage and tread depth. The road material uses that depth to shape wet margins and broken reflections. A first attempt filled entire tracks with water. Grain variation and less water in the grooves leave exposed gravel between puddles. The last pass places 5,170 small stones in three instanced batches using the existing pebble mesh. Their centers sit below the sampled terrain. The final version adds 32,850 triangles across three village meshes for uneven 3D banks. Ridge crests rise up to 77 mm and the outer vertices sit 26 mm under the sampled road. The banks cast shadows and share the ground texture. Gameplay still uses the original road height.
+
+The new regression first reported a missing tread two metres from the Colleville junction. It checks both sides at 25 points along the approach and checks that stones in all three villages occupy track margins. All 37 tests passed. The typed production build passed with the dependency export warning. Compared with the pre-road version, normalized mean absolute pixel difference on the beach was below 0.00001%.
+
+The independent road review passed the market and alley relief and reflections. The reviewer still saw repeated elongated clumps at the bend and crossroads.
+
+The first bank render lacked surface coordinates for gravel normals. That left the sunlit side smooth and shiny. The revised mesh uses world-aligned texture coordinates. The regression checks the UV count, buried edges, crest heights on a slope and a per-village geometry budget. Run 124 passed the eight-objective route, both interior floor checks, timeout, restart and pause. The gallery loaded 44 stills and all ten blast frames.
+
+The same timing harness used two visits to each location. Run 112 had the visibility changes and the old road surface. Run 125 used the new tracks, gravel and banks. These separate runs share a GPU with other workloads.
+
+| View | Prior triangles | Current triangles | FPS | p95 ms | Hidden p95 ms |
+|---|---:|---:|---:|---:|---:|
+| lookout 1 | 3,361,517 | 3,157,057 | 65.5 | 44.1 | 20.2 |
+| village 1 | 1,757,861 | 1,992,746 | 27.4 | 123.1 | 21.9 |
+| church 1 | 1,171,146 | 1,206,850 | 82.1 | 45.9 | 19.0 |
+| lookout 2 | 3,109,213 | 3,087,190 | 86.6 | 29.7 | 19.7 |
+| village 2 | 1,801,197 | 1,856,882 | 99.2 | 41.1 | 18.6 |
+| church 2 | 1,164,722 | 1,202,991 | 88.2 | 44.9 | 19.0 |
+
+The 60 FPS target remains open.

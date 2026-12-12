@@ -28,7 +28,7 @@ const bendEast = (v: number) => Math.sin(v * 0.031) * 7
 const bendSouth = (u: number) => Math.sin(u * 0.038) * 4.4
 
 // Bake parcel boundaries and worn lanes into the ground itself so no decal floats on a slope.
-export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
+export function farmMap() {
   const width = 2048,
     height = 1024,
     size = 0.3125
@@ -68,15 +68,24 @@ export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
         for (let n = 0; n < 3; n++) data[(j * width + i) * 4 + n] *= ao
       }
   }
-  function track(x: number, z: number, r: number) {
+  // Alpha 0–166 records road coverage. The remaining values store compressed wheel paths.
+  function track(x: number, z: number, r: number, tx = 0, tz = 0, drift = 0) {
     const cx = (x + 320) / size,
       cy = (-89 - z) / size
     const range = Math.ceil((r + 1) / size)
     for (let j = Math.round(cy) - range; j <= Math.round(cy) + range; j++)
       for (let i = Math.round(cx) - range; i <= Math.round(cx) + range; i++) {
+        if (i < 0 || i >= width || j < 0 || j >= height) continue
         const d = Math.hypot(i - cx, j - cy) * size
         const offset = (j * width + i) * 4 + 3
-        data[offset] = Math.max(data[offset], 255 * (1 - T.MathUtils.smoothstep(d, r - 1.7, r + 0.79)))
+        const coverage = 166 * (1 - T.MathUtils.smoothstep(d, r - 1.7, r + 0.79))
+        let value = coverage
+        if ((tx || tz) && d < 1.6 && Math.abs((i - cx) * tx - (j - cy) * tz) * size < 0.35) {
+          const across = ((i - cx) * tz + (j - cy) * tx) * size
+          const distance = Math.abs(Math.abs(across - drift) - 0.87)
+          value = Math.max(value, 255 - 89 * distance / 0.45)
+        }
+        data[offset] = Math.max(data[offset], value)
       }
   }
   for (const [x, z] of villages) track(x, z, 10.5)
@@ -86,33 +95,100 @@ export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
       const [x, z] = road[i - 1],
         dx = road[i][0] - x,
         dz = road[i][1] - z
-      const steps = Math.ceil(Math.hypot(dx, dz) * 1.6)
+      const length = Math.hypot(dx, dz), steps = Math.ceil(length * 1.6)
       for (let n = 0; n <= steps; n++)
-        track(x + (dx * n) / steps, z + (dz * n) / steps, 2.12 + 0.19 * Math.sin(n * 0.23))
+        track(x + (dx * n) / steps, z + (dz * n) / steps, 2.12 + 0.19 * Math.sin(n * 0.23),
+          dx / length, dz / length, 0.23 * Math.sin(n * 0.13) + 0.075 * Math.sin(n * 0.42))
     }
   const map = new T.DataTexture(data, width, height)
   map.magFilter = T.LinearFilter
   map.minFilter = T.LinearMipMapLinearFilter
   map.generateMipmaps = true
   map.needsUpdate = true
+  return map
+}
+
+// Read only the compressed margins of the wheel paths, leaving the wet centres clear.
+type RoadChip = [x: number, z: number, angle?: number]
+
+export function gravelBanks(map: T.DataTexture) {
+  const { data, width } = map.image
+  if (!data) throw new Error('Missing field map pixels')
+  const size = 640 / width
+  return villages.map(([x, z]) => {
+    const points: RoadChip[] = []
+    const cx = Math.round((x + 320) / size), cy = Math.round((-89 - z) / size)
+    for (let j = cy - 96; j <= cy + 96; j++)
+      for (let i = cx - 96; i <= cx + 96; i++) {
+        const k = j * width + i
+        const depth = data[4*k + 3]
+        if (depth <= 166 || depth >= 212 || Math.sin(k * 42.37) < -0.35) continue
+        // The bank runs perpendicular to the local depth gradient.
+        const angle = Math.atan2(data[4*(k-width)+3] - data[4*(k+width)+3],
+          data[4*(k+1)+3] - data[4*(k-1)+3])
+        const count = 1 + Math.floor(6 * Math.sin(k * 0.11) ** 4)
+        for (let n = 0; n < count; n++) {
+          const h = k + n * 17
+          points.push([(i + 0.5 + 0.48 * Math.sin(h * 27.1)) * size - 320,
+            -89 - (j + 0.5 + 0.48 * Math.sin(h * 13.9)) * size, n === 0 ? angle : undefined])
+        }
+      }
+    return points
+  })
+}
+
+// Each short ridge follows the actual terrain, with its entire skirt below the road.
+export function mudRidges(points: RoadChip[], ground: (x: number, z: number) => number) {
+  const positions: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = []
+  for (const [x, z, angle] of points) {
+    if (angle === undefined) continue
+    const c = Math.cos(angle), s = Math.sin(angle)
+    const length = 0.15 + 0.24 * Math.sin(x * 13 + z * 7) ** 2
+    const width = 0.10 + 0.10 * Math.cos(x * 7 - z * 9) ** 2
+    const high = 0.029 + 0.048 * Math.sin(x * 1.77 - z * 2.4) ** 2
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const k = positions.length / 3
+      const rim = i === 0 || j === 0 || i === 3 || j === 3
+      const u = (i * 2 / 3 - 1 + 0.21 * Math.sin(k * 7.41)) * width
+      const v = (j * 2 / 3 - 1 + 0.19 * Math.cos(k * 9.22)) * length
+      const a = x + u * c - v * s, b = z + u * s + v * c
+      const height = rim ? -0.026 : high * (0.72 + 0.28 * Math.sin(k * 21))
+      positions.push(a, ground(a,b) + height, b)
+      uvs.push(a, -b)
+      const shade = rim ? 0.29 : 0.73 + 0.16 * Math.cos(k * 3)
+      colors.push(shade, shade * 0.91, shade * 0.78)
+      if (i && j) indices.push(k-5,k-1,k-4, k-4,k-1,k)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
+
+export function farmland(land: Node<'vec3'>, gravel: T.Texture, map: T.DataTexture) {
   const p = vec2(positionWorld.x, positionWorld.z.negate())
   const parcel = texture(map, p.add(vec2(320, -89)).div(vec2(640, 320)))
   const stones = texture(gravel, p.mul(0.34)).rgb
   const turf = land.mul(parcel.rgb.mul(vec3(1.68, 2.45, 1.67)))
   const shoulder = mix(stones, turf, 0.58)
-  const rut = parcel.a.sub(0.8).abs().smoothstep(0.025, 0.12)
+  const coverage = parcel.a.mul(255 / 166).min(1)
+  const wheel = parcel.a.sub(166 / 255).mul(255 / 89).max(0)
   const churn = texture(gravel, p.mul(0.078)).r
   const contact = parcel.g.mul(3).clamp(0.35, 1)
-  const dirt = stones.mul(contact).mul(vec3(0.84, 1.04, 1.19)).mul(rut.mul(0.39).add(0.61))
+  const dirt = stones.mul(contact).mul(vec3(0.84, 1.04, 1.19)).mul(0.82)
     .mul(churn.mul(2.9).add(0.52))
-  const verge = mix(turf, shoulder, parcel.a.smoothstep(0.05, 0.8))
-  const road = parcel.a
+  const verge = mix(turf, shoulder, coverage.smoothstep(0.05, 0.8))
+  const road = coverage
     .mul(1.3)
     .mul(p.x.abs().smoothstep(250, 317).oneMinus())
     .add(stones.r.sub(0.18).mul(1.8))
     .smoothstep(0.18, 1)
   const inland = p.y.smoothstep(94, 114)
-  return { tint: mix(land, mix(verge, dirt, road), inland), lane: road.mul(inland) }
+  return { tint: mix(land, mix(verge, dirt, road), inland), lane: road.mul(inland), wheel }
 }
 
 // The oak crown reaches 9.29 m at source scale. Reserve another half metre for eaves.

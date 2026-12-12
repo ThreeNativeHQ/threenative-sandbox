@@ -1,7 +1,7 @@
 import { reinforcements } from './reinforcements.js'
 import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
-import { inland } from './inland.js'
+import { inland, farmMap, gravelBanks, mudRidges } from './inland.js'
 import { inlandHeight } from './inland-layout.js'
 import { InstancedModel, type ICtx } from '@threenative/core'
 import { beachHeight, coastVisibility } from './beach.js'
@@ -147,7 +147,8 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     parent.add(obj)
     return obj
   }
-  const groundMaterial = await terrainMaterial(sand, grass, stone, shingle, sky)
+  const parcels = farmMap()
+  const groundMaterial = await terrainMaterial(sand, grass, stone, shingle, sky, parcels)
   const strips: T.Mesh[] = []
   terrainGrids.length = 0
   for (const [lo, hi] of [
@@ -270,6 +271,23 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
   }
   wash.receiveShadow = true
   scene.add(wash)
+  for (const bank of gravelBanks(parcels)) {
+    const ridge = new T.Mesh(mudRidges(bank, ground), groundMaterial)
+    ridge.castShadow = ridge.receiveShadow = true
+    scene.add(ridge)
+    const chips = new T.InstancedMesh(pebble, rock, bank.length)
+    bank.forEach(([x, z], i) => {
+      const r = 0.011 + 0.044 * sin(i * 17.23) ** 4
+      chip.position.set(x, ground(x, z) - 0.12 * r, z)
+      chip.scale.set(r, r * 0.71, r * 0.79)
+      chip.rotation.set(0.35 * sin(i), i, 0.24 * cos(i))
+      chip.updateMatrix()
+      chips.setMatrixAt(i, chip.matrix)
+      chips.setColorAt(i, tint.setScalar(1.06 + 2.35 * sin(i * 13.27) ** 2))
+    })
+    chips.receiveShadow = true
+    scene.add(chips)
+  }
   // Splintered driftwood and shingle accumulate around the impact rims.
   for (const [cx, cz, r] of craters) {
     for (let j = 0; j < 72; j++) {

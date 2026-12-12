@@ -1,8 +1,9 @@
 import { farmland } from './inland.js'
-import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three'
+import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture, type DataTexture } from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import {
   cameraPosition,
+  bumpMap,
   color,
   equirectUV,
   mix,
@@ -20,6 +21,7 @@ export async function terrainMaterial(
   stone: Texture,
   shingle: Texture,
   sky: Texture,
+  parcels: DataTexture,
 ) {
   const loader = new TextureLoader()
   const [beachN, grassN, rockN, beach, tracks, road, roadN] = await Promise.all([
@@ -58,14 +60,20 @@ export async function terrainMaterial(
   const drift = texture(tracks, vec2(p.x.mul(0.61).sub(p.y.mul(0.27)), p.y.mul(1.31)).div(19))
   const grain = texture(beach, p.mul(0.81)).rgb
   const sandTone = beachColor.mul(grain.mul(4.08).add(0.4)).mul(color(0xd8e2f7))
-  const { tint, lane } = farmland(mix(mix(sandTone, pebbles, gravel), hill, bluff), road)
+  const { tint, lane, wheel } = farmland(mix(mix(sandTone, pebbles, gravel), hill, bluff), road, parcels)
   const flat = band.smoothstep(59, 66).oneMinus().max(lane)
-  const rut = marks.b.mul(flat)
+  const track = wheel.add(grain.r.sub(0.18).mul(1.05)).smoothstep(0.17, 0.81).mul(lane)
+  const rut = marks.b.mul(flat).max(track.mul(0.82))
   const water = marks.a.max(drift.a.mul(0.89)).sub(0.5).mul(2)
-    .add(grit.r.sub(0.22).mul(1.7)).add(pockets.mul(0.12)).add(rut.mul(0.37))
+    .add(grit.r.sub(0.22).mul(1.7)).add(pockets.mul(0.12)).add(rut.mul(0.37)).add(lane.mul(0.11))
+    .add(track.mul(0.21)).sub(grain.r.sub(0.17).mul(lane).mul(1.35))
   const damp = water.smoothstep(0.12, 0.62).mul(flat)
-  const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.mul(0.36).add(0.64))
+  const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.max(lane).mul(0.36).add(0.64))
+  // Leave a broken gravel ridge on each side of the compressed mud.
+  const edge = wheel.add(grain.r.sub(0.18).mul(0.48))
+  const lip = edge.smoothstep(0.025, 0.2).mul(edge.smoothstep(0.2, 0.46).oneMinus()).mul(lane)
   const surface = tint.mul(rut.mul(-0.64).add(1)).mul(damp.mul(-0.39).add(1))
+    .mul(lip.mul(grain.r.sub(0.19).mul(6).clamp(-0.59, 0.52)).add(1))
   // Draw actual five-metre contours only from the overview camera.
   const aerial = cameraPosition.y.greaterThan(100)
   const elevation = positionWorld.y.div(5)
@@ -85,7 +93,8 @@ export async function terrainMaterial(
   const detail = mix(mix(texture(beachN, coarse).rgb, hillNormal, gravel),
     texture(roadN, p.mul(0.34)).rgb, lane)
   const relief = detail.add(vec3(marks.rg.sub(0.502).mul(flat).mul(1.27), 0))
-  mat.normalNode = normalMap(relief, vec2(wet.mul(-0.48).add(1.72).mul(pool.mul(-0.9).add(1))))
+  const base = normalMap(relief, vec2(wet.mul(-0.48).add(1.72).mul(pool.mul(-0.9).add(1))))
+  mat.normalNode = bumpMap(wheel.smoothstep(0.025, 0.24).mul(0.60).sub(wheel.mul(1.6)), pool.oneMinus().mul(3.8), base)
   mat.roughnessNode = mix(wet.max(lane.mul(0.64)).mul(-0.38).add(0.82).sub(damp.mul(0.23)), grit.r.mul(0.28).add(0.17), pool)
   return mat
 }

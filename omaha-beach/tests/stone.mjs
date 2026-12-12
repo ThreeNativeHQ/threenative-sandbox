@@ -199,3 +199,47 @@ test('the sea trims invisible rows and returns when the camera turns offshore', 
   assert.deepEqual(mesh.geometry.drawRange, { start: 0, count: mesh.geometry.index.count })
   assert.equal(rocks.visible, true)
 })
+
+test('paired wheel tracks continue through the Colleville square without filling the crown', async t => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const { farmMap, gravelBanks, mudRidges } = await server.ssrLoadModule('/src/inland.ts')
+  const map = farmMap()
+  const { data, width } = map.image
+  const banks = gravelBanks(map)
+  assert.equal(banks.length, 3)
+  for (const points of banks) {
+    assert.ok(points.length > 100 && points.length < 3500)
+    const slope = (x, z) => 0.12 * x - 0.08 * z
+    const ridge = mudRidges(points, slope)
+    const vertices = ridge.getAttribute('position')
+    assert.equal(ridge.getAttribute('uv').count, vertices.count)
+    assert.ok(vertices.count > 100)
+    assert.ok(ridge.index.count / 3 < 24000)
+    for (let i = 0; i < vertices.count; i++) {
+      const h = vertices.getY(i) - slope(vertices.getX(i), vertices.getZ(i))
+      if (i % 16 < 4 || i % 16 >= 12 || i % 4 === 0 || i % 4 === 3) assert.ok(h < 0)
+      else assert.ok(h > 0 && h < 0.11)
+    }
+    for (const [x, z] of points) {
+      const cell = Math.floor((-89 - z) / 0.3125) * width + Math.floor((x + 320) / 0.3125)
+      assert.ok(data[cell * 4 + 3] > 166 && data[cell * 4 + 3] < 212)
+    }
+  }
+  // Follow the last six metres of the approach from the crossroads.
+  const len = Math.hypot(29, 34)
+  for (let d = 2; d <= 8; d += 0.25) {
+    const alpha = side => {
+      const x = 119 + (34 * side - 29 * d) / len
+      const z = -184 + (29 * side + 34 * d) / len
+      return data[(Math.round((-89 - z) / 0.3125) * width + Math.round((x + 320) / 0.3125)) * 4 + 3]
+    }
+    for (const sign of [-1, 1]) {
+      const wear = [0.53, 0.72, 0.91, 1.1, 1.29].map(r => alpha(r * sign))
+      assert.ok(Math.max(...wear) > alpha(0) + 30, 'missing tread at ' + [d, sign])
+    }
+  }
+})
