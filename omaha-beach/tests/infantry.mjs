@@ -135,3 +135,33 @@ test('direct fire cannot bypass acquisition or fire on a stale sighting', () => 
   fireAt(2.499, 1)
   fireAt(2.501, 2)
 })
+
+test('the front group clears the boats at a rush and stays low between bounds', () => {
+  const r = new Run(), b = r.battle
+  b.next = Infinity
+  b.barrage = false
+  for (const tank of b.tanks) tank.next = Infinity
+  b.rand = () => .999
+  const lead = b.troops.slice(0, 4)
+  const states = new Set()
+  let fastest = 0
+  for (let i = 0; i < 60 * 32; i++) {
+    const before = lead[0].z
+    r.advance(1/60, 0, 0)
+    fastest = Math.max(fastest, (before - lead[0].z)*60)
+    if (i === 299) assert.ok(lead.every(t => t.z < 7), JSON.stringify(lead.map(t => t.z)))
+    for (const t of b.troops.slice(0,27)) states.add(t.action)
+  }
+  assert.ok(fastest > 4)
+  assert.ok(!states.has('Walk') && !states.has('Idle'))
+  for (const action of ['Run','Crouch','Aim','Rifle','Burst']) assert.ok(states.has(action), action)
+})
+
+test('near misses send the landing group diagonally up the beach', () => {
+  const r = new Run(), b = r.battle, t = b.troops[0]
+  b.strike(t.x + 8, t.z)
+  const {x,z} = t
+  for (let i = 0; i < 60; i++) b.advance(1/60,r)
+  assert.equal(t.mode,'evade')
+  assert.ok(t.x < x-1 && t.z < z-1)
+})

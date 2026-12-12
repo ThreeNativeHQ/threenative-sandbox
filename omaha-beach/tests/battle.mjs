@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Group, Vector3 } from 'three'
+import { Box3, Group, Vector3 } from 'three'
 import { createServer } from 'vite'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -139,7 +139,14 @@ test('both sides vary their movement and plant their feet for each gesture', () 
   for (const enemy of [false, true]) {
     const side = states.filter((_, i) => b.troops[i].enemy === enemy)
     assert.deepEqual(new Set(side.flatMap((s) => [...s])), new Set(['Walk', 'Run', 'Crouch', 'Idle', 'Throw', 'Aim', 'Rifle', 'Burst']))
-    assert.ok(side.every((s) => s.size >= 5))
+    for (const [i, actions] of states.entries()) {
+      const t = b.troops[i]
+      if (t.enemy !== enemy) continue
+      if (t.rushing) {
+        assert.ok(actions.has('Run') && actions.has('Crouch'))
+        assert.ok(!actions.has('Idle') && !actions.has('Walk'))
+      } else assert.ok(actions.size >= 5)
+    }
   }
 })
 
@@ -186,13 +193,28 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: file
   for (const prone of [0, .25, .5, .75, 1, .75, .5, .25, 0]) {
     pose({ action: 'Crouch', phase: 0, elapsed: .3, prone }, 1 / 60, new Vector3(0,1,0))
     scene.updateMatrixWorld(true)
-    body.computeBoundingBox()
-    const box = body.boundingBox.clone().applyMatrix4(body.matrixWorld)
+    // The local ranger's head and helmet are separate from the body mesh.
+    const box = new Box3()
+    for (const part of scene.getObjectsByProperty('isSkinnedMesh', true)) {
+      if (!part.name.startsWith('DrawCall_')) continue
+      part.computeBoundingBox()
+      box.union(part.boundingBox.clone().applyMatrix4(part.matrixWorld))
+    }
     assert.ok(Math.abs(box.min.y) < .03, 'dive contact ' + box.min.y)
     if (prone === 1) {
       assert.ok(box.max.y < .72 && box.max.z-box.min.z > 1.6)
     } else if (!prone) assert.ok(box.max.y > 1.2)
   }
+  const chest = scene.getObjectByName('Chest')
+  pose({ action: 'Run', phase: 0, elapsed: 1, rushing: true }, 1/60)
+  assert.ok(chest.rotation.x > .44, 'exposed sprint leans into the bound')
+  // Sprint has one support and one flight phase per step.
+  const clearance = []
+  for (let frame = 0; frame < 24; frame++) {
+    const feet = pose({ action: 'Run', phase: frame*Math.PI/12, elapsed: 1, rushing: true }, 1/45, new Vector3(0,1,0))
+    clearance.push(Math.min(...feet.map(f => f.y)))
+  }
+  assert.ok(Math.min(...clearance) < .001 && Math.max(...clearance) > .04)
   const bank = new Vector3(0, 1, .6)
   pose({ action: 'Crouch', phase: 0, elapsed: .3, prone: 1 }, 1 / 60, bank)
   scene.updateMatrixWorld(true)

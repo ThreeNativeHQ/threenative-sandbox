@@ -25,19 +25,53 @@ function stride(source: T.AnimationClip) {
   return clip
 }
 
+// Quaternius UAL1 Sprint_Loop (CC0), sampled at 30 Hz. Average opposite
+// half-strides so the same thigh and calf pitch curves serve both legs.
+const thighPitch = [-0.52, -0.825, -0.892, -0.594, 0.098, 0.658, 0.648, 0.531, 0.442, 0.296, 0.106, -0.133, -0.474, -0.868, -1.12, -1.179, -1.129, -1.002, -0.738, -0.574]
+const calfPitch = [-0.361, -0.071, 0.286, 0.742, 0.814, 0.663, 0.926, 1.246, 1.349, 1.465, 1.585, 1.682, 1.591, 1.239, 0.807, 0.378, -0.001, -0.284, -0.469, -0.438]
+const sprints = new WeakMap<T.AnimationClip, T.AnimationClip>()
+function sprint(run: T.AnimationClip, rig: T.Object3D) {
+  const cached = sprints.get(run)
+  if (cached) return cached
+  const clip = run.clone()
+  const axis = new T.Vector3(1,0,0), q = new T.Quaternion()
+  clip.tracks = clip.tracks.map(track => {
+    if (!/^(Thigh|Shin).*\.quaternion$/.test(track.name)) return track
+    const name = track.name.split('.')[0]
+    const rest = rig.getObjectByName(name)!.quaternion
+    const times = [], keys: number[] = []
+    for (let frame = 0; frame <= 20; frame++) {
+      const i = (frame + (name.endsWith('-1') ? 10 : 0)) % 20
+      const angle = name.startsWith('Thigh') ? thighPitch[i] : calfPitch[i] - thighPitch[i]
+      times.push(frame * clip.duration / 20)
+      q.setFromAxisAngle(axis, .88 * angle).multiply(rest).toArray(keys, frame * 4)
+    }
+    return new T.QuaternionKeyframeTrack(track.name, times, keys)
+  })
+  sprints.set(run, clip)
+  return clip
+}
+
 export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   const mixer = new T.AnimationMixer(figure)
   const byName = new Map(clips.map((clip) => [clip.name, clip]))
   const run = byName.get('Run')
   if (run) byName.set('Run', stride(run))
+  const dash = run && mixer.clipAction(sprint(run, figure))
   const walk = byName.get('Walk')
   const walking = walk && mixer.clipAction(walk)
   // Crossfading joint rotations bends the legs more than interpolating the baked hip heights.
   const boots: { shin: T.Bone; sole: T.Vector3[]; heights: Float32Array }[] = []
+  const knees: { mesh: T.SkinnedMesh; indices: number[] }[] = []
   figure.traverse((mesh) => {
     if (!(mesh instanceof T.SkinnedMesh) || !mesh.name.startsWith('DrawCall_0')) return
     const { bones, boneInverses } = mesh.skeleton
     const { position, skinIndex } = mesh.geometry.attributes
+    // The three uniforms have different padding around the bent knee.
+    const indices = []
+    for (let i = 0; i < position.count; i++)
+      if (Math.abs(position.getY(i) - 1.86) < .45) indices.push(i)
+    knees.push({ mesh, indices })
     for (const shin of bones.filter((bone) => bone.name.startsWith('Shin'))) {
       const index = bones.indexOf(shin)
       const sole = []
@@ -62,8 +96,8 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   const pivot = new T.Vector3(0,1.41,0)
   let adjusted = false
   const up = new T.Vector3(0, 1, 0)
-  function flatten(weight: number, slope?: T.Vector3) {
-    if (!chest || !weight) return
+  function posture(weight: number, rush: number, slope?: T.Vector3) {
+    if (!chest || (!weight && !rush)) return
     adjusted = true
     for (const { bone, q, p } of joints) {
       if (!bone) continue
@@ -76,12 +110,13 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
         point.applyQuaternion(pitch.copy(figure.quaternion).invert())
         point.lerp(up, 1-weight).normalize()
         bone.quaternion.premultiply(pitch.setFromUnitVectors(up,point))
-      } else if (bone === chest) bone.rotateX(1.16 * weight)
+      } else if (bone === chest) bone.rotateX(1.16 * weight + .24 * rush)
       else if (bone.parent === chest) {
-        pitch.setFromAxisAngle(axis,-1.16 * weight)
+        pitch.setFromAxisAngle(axis,-1.16 * weight - .58 * rush)
         bone.position.sub(pivot).applyQuaternion(pitch).add(pivot)
         bone.quaternion.premultiply(pitch)
-      } else if (bone.name.startsWith('Thigh')) {
+      } else if (!weight) continue
+      else if (bone.name.startsWith('Thigh')) {
         bone.rotateX((4.57 - T.MathUtils.euclideanModulo(bone.rotation.x,2*Math.PI)) * weight)
         bone.rotateZ((bone.name.endsWith('-1') ? -.18 : .18) * weight)
       } else bone.quaternion.slerp(pitch.setFromAxisAngle(axis,2.45 - 2.2*Math.max(0,2*weight-1)),Math.min(1,weight*3))
@@ -90,7 +125,8 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   let current: T.AnimationAction | undefined
   let guide = 0, torso = 0
   return (soldier: Battle['troops'][number], dt: number, slope?: T.Vector3, depth = 0) => {
-    const clip = byName.get(soldier.action) ?? clips[0]
+    const clip = soldier.rushing && soldier.action === 'Run' && dash
+      ? dash.getClip() : byName.get(soldier.action) ?? clips[0]
     if (current?.getClip() !== clip) {
       const previous = current
       current = mixer.clipAction(clip).reset().play()
@@ -112,7 +148,7 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
       adjusted = false
     }
     mixer.update(dt)
-    flatten(soldier.prone, slope)
+    posture(soldier.prone || 0, dash?.isScheduled() ? dash.getEffectiveWeight() : 0, slope)
     // Shift the hips over the supporting leg, pivoting at ground level.
     figure.rotation.z = walking?.isScheduled() ? -0.032 * Math.sin(soldier.phase - 0.65) * walking.getEffectiveWeight() : 0
     figure.position.y = 0
@@ -134,7 +170,6 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
         shin.updateMatrix()
         local.multiply(shin.matrix)
         feet[i].knee.setFromMatrixPosition(local)
-        if (adjusted) floor = Math.min(floor, (slope ? feet[i].knee.dot(slope) : feet[i].knee.y) - .08)
         let low = Infinity
         for (let j = 0; j < sole.length; j++) {
           point.copy(sole[j]).applyMatrix4(local)
@@ -155,6 +190,15 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
         foot.divideScalar(weight).applyMatrix4(local)
         foot.y = low
       }
+      if (soldier.prone > 0) {
+        figure.updateMatrixWorld(true)
+        for (const { mesh, indices } of knees) {
+          for (const index of indices) {
+            mesh.getVertexPosition(index, point).applyMatrix4(orientation)
+            floor = Math.min(floor, slope ? point.dot(slope) : point.y)
+          }
+        }
+      }
       // Follow the hips, not the root correction which cancels the clip’s baked bounce.
       // Fade out before the boots emerge so dry footsteps still lock to the terrain.
       const height = feet[0].hip.y - floor
@@ -163,6 +207,15 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
       guide = T.MathUtils.damp(guide, height, 12, dt)
       torso = T.MathUtils.damp(torso, guide, 12, dt)
       floor += (height - torso) * wading
+      // Between toe-off and contact, let both feet leave the sand. Pinning
+      // the swinging boot through this interval adds a second dip per step.
+      if (soldier.rushing && soldier.action === 'Run' && !wading) {
+        const flight = ((soldier.phase % Math.PI) / Math.PI - .42) / .58
+        if (flight > 0) {
+          const arc = 4 * flight * (1-flight)
+          floor -= Math.max(0, .86 + .035*arc - height) * arc * current.getEffectiveWeight()
+        }
+      }
       figure.position.y = -floor
       if (slope) {
         for (const foot of feet) {

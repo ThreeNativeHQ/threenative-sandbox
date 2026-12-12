@@ -14,7 +14,11 @@ is CC BY 4.0. The calls were `engine_search_references` and `engine_reference_de
 
 ## Local decisions
 
-The existing staggered 13 s movement cycle sets opportunities. A 140° field of view,
+Beach allies sprint through the surf and advance in staggered 7.2–8.5 s cycles.
+On open sand they reach 4.3–5.0 m/s before terrain and turn adjustments.
+At the line they crouch between short moves. Other patrols retain their 13 s cycle.
+
+A 140° field of view,
 80 m range, 0.25–0.5 s continuous sight, turn tolerance of about 3.6° and a second
 line from 1.4 m gate standing fire. Losing sight leaves a fixed point for 1.35 s.
 A hit probability multiplier rises from 0.45 to 1 in 1.1 s. These are game tuning choices.
@@ -38,3 +42,10 @@ The left and right thigh, calf and foot vectors drive Thigh1/Shin1 and Thigh-1/S
 The bake solves the arms around Carry. The live dive layers a chest fold, shoulder
 counter-rotation, knee bend and leg extension over Crouch, aligning Hips to the bank.
 Travel stays in Battle. There is no independent neck joint. No new model or pack ships.
+
+
+For the landing sprint, `src/cast.ts` uses thigh and calf angles sampled from
+Quaternius UAL1 Standard `Sprint_Loop` (CC0). It averages the two legs half a
+cycle apart and applies the rotations relative to the uniform's bind pose.
+The 2.45 m stride follows travel after collision resolution. The chest leans
+forward while both arms and Carry turn together around the shoulders.

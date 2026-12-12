@@ -53,6 +53,7 @@ test('landing groups cross the beach between obstacles', async (t) => {
   camera.updateMatrixWorld()
   frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
   const matrix = new T.Matrix4()
+  let firstZ
   for (let t = 40; t <= 73; t += 0.25) {
     update(t, camera, frustum)
     assert.equal(group.visible, true)
@@ -61,6 +62,8 @@ test('landing groups cross the beach between obstacles', async (t) => {
     for (let i = 0; i < 80; i++) {
       batch.getMatrixAt(i, matrix)
       const { x, y, z } = new T.Vector3().setFromMatrixPosition(matrix)
+      if (i === 0 && t === 42) firstZ = z
+      if (i === 0 && t === 43) assert.ok(firstZ - z > 4, "reinforcements sprint across the sand")
       // They grow in over 0.8 s from the moment the bluff-top view opens, then stand full size.
       if (t >= 42) assert.ok(Math.abs(y - 0.5 - ground(x,z)) < 0.02)
       else if (t === 40) assert.ok(y - ground(x,z) < 0.2, 'popped in at full size')

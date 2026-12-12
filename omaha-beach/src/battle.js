@@ -13,7 +13,7 @@ function soldier(_, i) {
   const x = village ? village[0] : enemy
     ? [-41, -26, -13, 11, 24, 43][i - 27]
     : i < 4
-      ? [-1.06, 1.7, -4.4, 5][i]
+      ? [-1.06, 1.05, -4.4, 5][i]
       : 85 * Math.sin(i * 43)
   const z = village ? village[1] + (enemy ? -4.5 : 4.5) : enemy ? -64 - (i % 3) * 2 : i < 4 ? [21.65, 21, 16, 13][i] : 21 - ((i * 47) % 76)
   return {
@@ -22,6 +22,7 @@ function soldier(_, i) {
     enemy,
     down: false,
     inland: !!village,
+    rushing: !enemy && !village,
     home: x,
     line: village ? z : enemy ? -68 + (i % 5) * 1.25 : -57 + ((i * 7) % 12),
     phase: i * 3.94,
@@ -353,7 +354,7 @@ export class Battle {
       } else if (time >= t.reactAt && time < t.until) {
         t.mode = 'evade'
         dx = t.side
-        dz = t.enemy ? -0.5 : 0.5
+        dz = t.rushing && t.z > t.line ? -.85 : t.enemy ? -.5 : .5
       } else if (t.enemy || t.z <= t.line) {
         t.mode = t.enemy ? 'patrol' : 'regroup'
         const center = t.home
@@ -365,11 +366,17 @@ export class Battle {
         dx = Math.max(-1, Math.min(1, (t.home - t.x) * 0.22 + 0.2 * Math.sin(time + t.home)))
         dz = -1
       }
-      const cycle = (time + t.offset) % 13
+      // Stagger short bounds on the landing. Keep moving through the surf.
+      const cycle = (time + t.offset) % (t.rushing ? 7.2 + .1*t.offset : 13)
       let action = t.mode === 'advance' || cycle < 1.4 ? 'Run' : 'Walk'
       if (t.mode === 'dive') action = 'Crouch'
       else if (t.mode === 'evade') action = 'Run'
-      else if (t.z < 8 && cycle >= 5) {
+      else if (t.rushing) {
+        if (t.z > -4 || cycle < (t.mode === 'advance' ? 3.4 : 1.15)) action = 'Run'
+        else if (cycle < 4.65 || cycle >= 6.95) action = 'Crouch'
+        else if (cycle < 5.45) action = 'Aim'
+        else action = t.automatic ? 'Burst' : 'Rifle'
+      } else if (t.z < 8 && cycle >= 5) {
         if (cycle < 6.5) action = 'Crouch'
         else if (cycle < 7.9) action = 'Aim'
         else if (cycle < 9.5) action = t.automatic ? 'Burst' : 'Rifle'
@@ -380,7 +387,8 @@ export class Battle {
       }
       if (t.memory && time >= t.memory.until) t.memory = undefined
       const aiming = action === 'Aim' || action === 'Rifle' || action === 'Burst'
-      const seeking = !t.inland && t.mode !== 'dive' && t.mode !== 'evade' && cycle >= 3 && cycle < 6.5
+      const seeking = !t.inland && t.mode !== 'dive' && t.mode !== 'evade' &&
+        (t.rushing ? t.z <= -4 && cycle < 4.65 : cycle >= 3 && cycle < 6.5)
       if (aiming || seeking || action === 'Throw' || action === 'Idle') {
         if (time >= t.scanAt || t.target) {
           this.acquire(t)
@@ -390,13 +398,18 @@ export class Battle {
       if (!seeking) t.cover = undefined
       else if (this.#world && t.target && time >= t.seekAt) {
         t.seekAt = time + .75
-        if (!t.cover || this.clear(t.cover,t.target,1.15)) t.cover = seek(this,t,t.target,this.#world.sites)
+        if (!t.cover || this.clear(t.cover,t.target,1.15)) {
+          const next = seek(this,t,t.target,this.#world.sites)
+          if (next || !t.cover || Math.hypot(t.x-t.cover.x, t.z-t.cover.z) < .18) t.cover = next
+        }
       }
       if (t.cover) {
         dx = t.cover.x-t.x
         dz = t.cover.z-t.z
         action = Math.hypot(dx,dz) > .18 ? 'Run' : 'Crouch'
       }
+      // Stay down between bounds if there is nothing to engage.
+      if (t.rushing && aiming && !t.target && !t.memory) action = t.mode === 'advance' ? 'Run' : 'Crouch'
       const flatten = t.mode === 'dive' || (action === 'Crouch' && t.cover?.prone)
       if (t.prone > 0 && !flatten) action = 'Crouch'
       posture(t,dt,action,flatten)
@@ -405,7 +418,7 @@ export class Battle {
       const point = mark ?? t.memory
       const heading = moving ? Math.atan2(-dx, -dz) : point ? Math.atan2(t.x - point.x,t.z - point.z) : (t.enemy ? Math.PI : 0) + .22*Math.sin(t.offset)
       const ready = !t.low && mark && time-t.sighted >= reaction(Math.hypot(mark.x-t.x,mark.z-t.z)) && Math.cos(heading-t.yaw) > .998
-      if (aiming && !ready && action !== 'Crouch') action = 'Aim'
+      if (aiming && !ready && !moving && action !== 'Crouch') action = 'Aim'
       if (ready && action !== t.action && action === 'Throw') this.lob(t)
       t.elapsed = action === t.action ? t.elapsed + dt : 0
       t.action = action
@@ -414,14 +427,16 @@ export class Battle {
       const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
       t.yaw += Math.max(-7 * dt, Math.min(7 * dt, turn))
       if (!moving) continue
-      const speed = (t.mode === 'evade' ? 3.6 : action === 'Run' ? 2.45 : 1.25) * drag(t.x, t.z)
+      const pace = t.rushing ? (t.z > 3 ? 3.55 : 4.3) + .055*t.offset
+        : t.mode === 'evade' ? 3.6 : action === 'Run' ? 2.45 : 1.25
+      const speed = pace * drag(t.x, t.z)
       const distance = dt * speed * Math.max(0.3, Math.cos(turn))
       t.sx = t.x
       t.sz = t.z
       t.x -= Math.sin(t.yaw) * distance
       t.z -= Math.cos(t.yaw) * distance
       // Two steps per cycle, matched to the planted boots' travel in each clip.
-      t.stride = action === 'Walk' ? 1.1 : 1.9
+      t.stride = action === 'Walk' ? 1.1 : t.rushing ? 2.45 : 1.9
       t.planned = distance
       t.phase += distance * 2 * Math.PI / t.stride
     }

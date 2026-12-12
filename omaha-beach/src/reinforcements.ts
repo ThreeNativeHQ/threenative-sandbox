@@ -79,7 +79,8 @@ export function reinforcements(
     if (!group.visible) return
     for (let n = 0; n < count; n++) {
       const lane = Math.floor(n / 8)
-      const distance = (t * (2.35 + 0.24 * Math.sin(lane)) + lane * 19 + (n % 8 < 4 ? 0 : 35)
+      const speed = 4.45 + .32 * Math.sin(lane)
+      const distance = (t * speed + lane * 19 + (n % 8 < 4 ? 0 : 35)
         + (n % 4) * 3.4 + 0.9 * Math.sin(n * 47)) % 70
       const point = advance(routes[lane], distance)
       point.x += 1.1 * Math.sin(n * 7 + distance * 0.15)
@@ -91,7 +92,7 @@ export function reinforcements(
       body.rotation.y = yaw
       body.scale.setScalar(appear)
       body.updateMatrix()
-      const pose = poses[Math.floor(t * 29 + n * 6.3) % poses.length]
+      const pose = poses[Math.floor(t * speed * poses.length / 2.45 + n * 6.3) % poses.length]
       meshes.forEach(({ mesh, offset }, i) => mesh.setMatrixAt(offset + n, transform.multiplyMatrices(body.matrix, pose[i])))
     }
     for (const batch of batches.values()) batch.instanceMatrix.needsUpdate = true
