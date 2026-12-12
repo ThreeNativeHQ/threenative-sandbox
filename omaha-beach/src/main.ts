@@ -3,7 +3,7 @@ import { loadFlora } from './foliage.js'
 import './style.css'
 import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
 import * as T from 'three'
-import { Run, route, sectors, center, blastKick, cameraPitch, recoilKick, settleRecoil, spreadCone, stanceFor } from './run.js'
+import { Run, route, sectors, center, blastKick, cameraPitch, recoilKick, settleRecoil, spreadCone, stanceFor, sprinting } from './run.js'
 import { aidPost, ledger, beachExits, roads, villages } from './inland-layout.js'
 import { coast, ground } from './coast.js'
 
@@ -217,7 +217,7 @@ class Landing extends Scene<State, undefined> {
       this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
       this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?targetPitch-this.pitch:0,9,dt)
       // Sprint runs forward only, and not while focused.
-      const sprint = input.pressed('sprint') && dz < 0 && this.focus < 0.5
+      const sprint = sprinting(input.pressed('sprint'), dz, this.focus)
       r.advance(dt, dx * c - dz * s, dx * s + dz * c, sprint, keys.has('KeyE')&&!this.map)
       moving = r.gait > gait
       this.sound.move(gait, r, previous, r.message !== message)

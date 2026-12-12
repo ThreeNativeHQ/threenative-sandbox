@@ -31,5 +31,6 @@ Source: `docs/mechanics-audit-2026-12-12.md`. Each fix has a red-green test in `
 - [x] Turret traverses at 0.42 rad/s onto its target and fires only on the line. The barrel recoils, the hull rocks, and the flash sits at the real muzzle. `tools/tank-split.py` split `wreck.glb` and `armor.glb` into Hull > Turret > Gun.
 
 ## Notes
-- The muzzle flash and smoke in `src/viewmodel.ts` still read last frame's rifle matrix. That file belongs to the viewmodel lane.
+- The muzzle flash and smoke in `src/viewmodel.ts` read last frame's rifle matrix. The viewmodel lane applied `mesh.updateWorldMatrix(true, false)` at line 172 (verified in the file, 2026-12-12). It ships with that lane's viewmodel commit.
+- Audit 4.2 pitch flip: `cameraPitch` clamps to ±1.48 from the real grade (bfa9f3d, `tests/blast.mjs`). Audit 4.3 sprint: `sprinting()` forward only and not aimed, both Shift keys, stamina recovers with Shift held (`tests/movement.mjs`, `tests/weapon.mjs`). Waterline: `Run.depth` drives speed, wading sway and footsteps.
 - The frozen-surf cap in `tools/mission.mjs` (3.0 M triangles) failed at 3,011,166 after commits 852c8b6 and 36b029b. Loose toe-belt coils now sit on every sixth section, and the committed mission passes headed.

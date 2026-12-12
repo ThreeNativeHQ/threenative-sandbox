@@ -159,3 +159,12 @@ test('a moving tank knocks the runner clear; a still hull only blocks', () => {
   still2.advance(1 / 60, 0, 0)
   assert.equal(still2.knock, 0)
 })
+
+test('sprint runs forward only, not backwards, sideways or aimed', async () => {
+  const { sprinting } = await import('../src/run.js')
+  assert.equal(sprinting(true, -1, 0), true)
+  assert.equal(sprinting(true, 1, 0), false, 'backwards')
+  assert.equal(sprinting(true, 0, 0), false, 'strafing')
+  assert.equal(sprinting(true, -1, 0.8), false, 'aimed')
+  assert.equal(sprinting(false, -1, 0), false)
+})

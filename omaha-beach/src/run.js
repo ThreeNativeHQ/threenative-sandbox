@@ -559,3 +559,8 @@ export function spreadCone(stance, focus, speed, sprinting) {
 export function stanceFor(posture, duck) {
   return duck && posture !== 'prone' ? 'crouch' : posture
 }
+
+/** Sprint only forward (dz < 0 in view space) and not while aiming down the sights. */
+export function sprinting(held, dz, focus) {
+  return held && dz < 0 && focus < 0.5
+}
