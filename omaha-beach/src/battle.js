@@ -7,6 +7,8 @@ export const crossingEnd = 11
 export const troopCount = beachCount + villages.length * 2
 export const isEnemy = (i) => i < beachCount ? i >= 27 : (i - beachCount) % 2 === 1
 
+export const isAutomatic = i => i % 4 === 1
+
 function soldier(_, i) {
   const enemy = isEnemy(i)
   const village = villages[Math.floor((i - beachCount) / 2)]
@@ -29,7 +31,7 @@ function soldier(_, i) {
     action: enemy ? 'Walk' : 'Run',
     elapsed: 0,
     offset: (i * 5.73) % 13,
-    automatic: i % 4 === 1,
+    automatic: isAutomatic(i),
     yaw: enemy ? Math.PI : 0,
     mode: enemy ? 'patrol' : 'advance',
     reactAt: 0,
@@ -61,7 +63,8 @@ const casemates = bunkers.filter((b) => b.i !== 0)
 // Turret traverse in rad/s, and the muzzle's reach ahead of the hull centre in metres.
 const TRAVERSE = 0.42, MUZZLE = 3.3
 // Small arms: aimed rifle cadence and machine-gun cyclic in seconds, rifle range in metres.
-const RIFLE = 1.1, BURST = 0.11, RANGE = 80
+const RIFLE = 1.1, RANGE = 80
+export const BURST = 0.11
 /** Reaction before a new target can be shot: 0.5 s, down to half at point blank (Return to Castle Wolfenstein's 384 units). */
 export const reaction = (d) => 0.5 * (d < 9.75 ? 0.5 + (0.5 * d) / 9.75 : 1)
 /**
@@ -82,6 +85,8 @@ export class Battle {
   shells = []
   volleys = 0
   next = 1.8
+  /** @type {{site: typeof bunkers[number], start: number, count: number} | undefined} */
+  postBurst = undefined
   /** Landing frontage centre: the barrage follows the runner's sector. */
   center = 0
   barrage = true
@@ -234,7 +239,8 @@ export class Battle {
     if (d >= RANGE || time-t.sighted < reaction(d) || Math.cos(Math.atan2(t.x-mark.x,t.z-mark.z)-t.yaw) <= .998) return
     t.shotAt = time
     const yaw = Math.atan2(mark.x - t.x, mark.z - t.z)
-    const report = { kind: 'rifle', x: t.x + 0.6 * Math.sin(yaw), z: t.z + 0.6 * Math.cos(yaw), yaw, tracer: burst && this.volleys % 3 === 0, tx: mark.x, tz: mark.z, time }
+    const report = { kind: 'rifle', incoming: burst && t.enemy && !t.inland, x: t.x + 0.6 * Math.sin(yaw), z: t.z + 0.6 * Math.cos(yaw), yaw, tracer: burst && this.volleys % 3 === 0, tx: mark.x, tz: mark.z, time }
+    if (report.incoming) report.actor = this.troops.indexOf(t)
     this.events.push(report)
     this.fresh.push(report)
     const runner = mark === this.player
@@ -251,7 +257,9 @@ export class Battle {
     if (!runner && !mark.inland && burst) this.suppress(mark)
     // A miss kicks up the ground past or beside the mark.
     const a = yaw + (this.rand() - 0.5) * 0.5, past = 0.6 + 2.5 * this.rand()
-    this.events.push({ kind: 'dust', surface: undefined, x: mark.x + Math.sin(a) * past, z: mark.z + Math.cos(a) * past, time })
+    const miss = { kind: 'dust', surface: undefined, x: mark.x + Math.sin(a) * past, z: mark.z + Math.cos(a) * past, time }
+    this.events.push(miss)
+    if (report.incoming) report.miss = miss
   }
 
   /** A stick grenade or a Mk 2 thrown at the soldier's mark: about 12 m/s, a 4 s fuse from the pin (Enemy Territory). */
@@ -287,7 +295,9 @@ export class Battle {
       const n = this.volleys++
       // The three casemates closest to the runner's frontage take turns.
       const near = casemates.slice().sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))
-      const { x, z, angle } = near[n % 3]
+      const site = near[n % 3]
+      const { x, z, angle } = site
+      this.postBurst = { site, start: time + .55, count: 0 }
       const mx = x + 4 * Math.sin(angle), mz = z + 4 * Math.cos(angle)
       const report = { kind: 'bunker', x: mx, z: mz, time }
       this.events.push(report)
@@ -301,6 +311,20 @@ export class Battle {
       // About 1.9 s across the 115 m from the bluff, so the flash leads the impact.
       this.fire(mx, mz, ax, az, Math.min(2.5, 0.6 + Math.hypot(ax - mx, az - mz) / 90), runner, target || undefined)
       this.next = time + 3.1 + 1.8 * Math.abs(Math.sin(n * 48))
+    }
+    // Suppression uses the existing miss path. Keep damage, shells and the combat RNG unchanged.
+    const burst = this.postBurst
+    if (burst && burst.count < 9 && time >= burst.start + burst.count * BURST) {
+      const { i, x, z, angle } = burst.site
+      const k = burst.count++, s = Math.sin(angle), c = Math.cos(angle)
+      const mx = x + 1.02*c + 1.92*s, mz = z - 1.02*s + 1.92*c
+      const depth = 75 + 9*Math.sin(k*13+i), side = 2*Math.cos(k*7+i)
+      const tx = mx + depth*s + side*c, tz = mz + depth*c - side*s
+      const miss = { kind: 'dust', x: tx, z: tz, time }
+      const report = { kind: 'rifle', post: i, incoming: true, x: mx, z: mz, yaw: angle,
+        tx, tz, tracer: k % 3 === 0, time, miss }
+      this.events.push(report,miss)
+      this.fresh.push(report)
     }
     if (this.barrage) {
       // Off-map batteries keep four shells falling across the frontage on a 6.7 s cycle.

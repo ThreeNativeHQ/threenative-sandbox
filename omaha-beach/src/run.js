@@ -204,8 +204,19 @@ export class Run {
    * Boxes are oriented in their own axes: side across, along the hull.
    */
   shoot(ray, ground) {
+    const strike = this.traceScenery(ray, ground, 400, true)
+    if (!strike) return
+    const { hit, ...point } = strike
+    if (hit?.enemy) this.battle.fell(hit, [ray.direction.x * 2.4, 0.5, ray.direction.z * 2.4])
+    for (const t of this.battle.troops)
+      if (t.enemy && Math.hypot(t.x-point.x,t.z-point.z) < 2) this.battle.suppress(t)
+    const event = { kind: 'dust', ...point, time: this.battle.time }
+    this.battle.events.push(event)
+    return event
+  }
+  traceScenery(ray, ground, limit, includeTroops = false, originPost = undefined) {
     const box = new Box3(), p = new Vector3(), local = new Ray()
-    let distance = 400, hit, surface = 'earth'
+    let distance = limit, hit, surface = 'earth'
     function check(x, z, w, d0, d1, y, h, kind, yaw = 0, unit = undefined) {
       const reach = distance + w + Math.max(-d0, d1)
       if (Math.abs(x - ray.origin.x) > reach || Math.abs(z - ray.origin.z) > reach) return
@@ -223,14 +234,14 @@ export class Run {
         surface = kind
       }
     }
-    for (const t of this.battle.troops)
+    if (includeTroops) for (const t of this.battle.troops)
       if (!t.down) check(t.x, t.z, .36, -.36-.66*t.prone, .36+.58*t.prone, ground(t.x, t.z), height(t), 'flesh', t.prone ? t.yaw : 0, t)
     // Hulls 6.6 by 2.7 m, turned with the vehicle as avoid() turns them.
     for (const t of this.battle.tanks) check(t.x, t.z, 1.35, -3.3, 3.3, ground(t.x, t.z), 2.45, 'metal', t.yaw)
     // Landing craft float at the sea surface; the hull spans -5.94 to 6.83 m along the keel.
     for (const [x, z, yaw] of craft) check(x, z, 1.75, -5.94, 6.83, -0.5, 2.4, 'metal', yaw)
     for (const s of buildings) check(s[0], s[1], s[2], -s[3], s[3], ground(s[0], s[1]), heights.get(s) ?? 5, 'stone')
-    for (const b of bunkers) if (b.i) check(b.x, b.z, 5, -5, 5, ground(b.x, b.z), 3.5, 'stone')
+    for (const b of bunkers) if (b.i && b.i !== originPost) check(b.x, b.z, 5, -5, 5, ground(b.x, b.z), 3.5, 'stone')
     for (const [x, z] of blocks) check(x, z, .55, -.55, .55, ground(x, z), 1.25, 'metal')
     for (const [x, z] of seawall) check(x, z, .25, -1.55, 1.55, ground(x, z), 1.6, 'wood', Math.PI / 2)
     for (const rock of rocks) {
@@ -247,14 +258,9 @@ export class Run {
         break
       }
     }
-    if (distance === 400) return
-    if (hit?.enemy) this.battle.fell(hit, [ray.direction.x * 2.4, 0.5, ray.direction.z * 2.4])
+    if (distance === limit) return
     ray.at(distance, p)
-    for (const t of this.battle.troops)
-      if (t.enemy && Math.hypot(t.x-p.x,t.z-p.z) < 2) this.battle.suppress(t)
-    const event = { kind: 'dust', surface, x: p.x, y: p.y, z: p.z, time: this.battle.time }
-    this.battle.events.push(event)
-    return event
+    return { surface, x: p.x, y: p.y, z: p.z, hit }
   }
   gait = 0
   bob = 0

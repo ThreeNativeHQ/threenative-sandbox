@@ -22,3 +22,4 @@
 - weathered_planks_diff_1k.jpg: Weathered Planks by Dario Barresi, Dimitrios Savva. Powered by Poly Haven (cc0, https://polyhaven.com/a/weathered_planks)
 - Universal Animation Library_Standard_.zip: Quaternius Universal Animation Library 1 by quaternius (cc0, https://quaternius.itch.io/universal-animation-library)
 - Universal Animation Library 2_Standard_.zip: Quaternius Universal Animation Library 2 by quaternius (cc0, https://quaternius.itch.io/universal-animation-library-2)
+[MG42](https://sketchfab.com/3d-models/mg42-325abbe1c6614dd58480db5557c4c7a2) by [AlbertoGalindo3D](https://sketchfab.com/AlbertoGalindo3D) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Blender adaptation adds separate cosmetic belt and support meshes. The preview uses studio lighting.

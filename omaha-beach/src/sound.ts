@@ -41,6 +41,7 @@ export async function soundscape(bus:AudioBus) {
   // Built on first use: AudioBuffer exists only in the browser.
   let clipPing:AudioBuffer|undefined, brassTink:AudioBuffer|undefined, ricochet:AudioBuffer|undefined, loading:AudioBuffer|undefined, dryClick:AudioBuffer|undefined, lastTink=0, lastCrack=0, kit:AudioBuffer|undefined, morse:AudioBuffer|undefined
   return {
+    get outdoor(){ return outdoor },
     start(){
       for(const x of [-144,-72,0,72,144]) bed(waves,new Vector3(x,0,10),.28,24,x*.42)
       if(distant) bed(distant,new Vector3(-22,12,-65),.8,74)

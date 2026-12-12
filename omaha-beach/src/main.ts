@@ -1,3 +1,4 @@
+import { incomingAudio } from './incoming.js'
 import {soundscape} from './sound.js'
 import { loadFlora } from './foliage.js'
 import './style.css'
@@ -87,6 +88,10 @@ class Landing extends Scene<State, undefined> {
   checkpointUntil=0
   readonly ears = new T.Object3D()
   bus!: AudioBus
+  incoming!: ReturnType<typeof incomingAudio>
+  readonly onVisibility = () => {
+    if (document.hidden) this.incoming.reset()
+  }
   override async load(ctx: ICtx<State, undefined>) {
     const { shadowMap } = ctx.renderer.raw as T.WebGLRenderer
     shadowMap.enabled = true
@@ -100,11 +105,14 @@ class Landing extends Scene<State, undefined> {
     void loadFlora(ctx.scene, ground, ctx.assets)
       .then((update) => ctx.beforeRender(() => update(ctx.camera)))
       .catch(console.error)
+    this.incoming = incomingAudio(bus)
+    document.addEventListener("visibilitychange", this.onVisibility)
     this.sound = sound
     this.tick = tick
     let started = false
     const briefing = get('p').textContent
     const reset = (run: Run) => {
+      this.incoming.reset()
       this.run = run
       this.shotAge = Infinity
       this.eye = 1.7
@@ -144,6 +152,8 @@ class Landing extends Scene<State, undefined> {
     }
   }
   exit() {
+    document.removeEventListener("visibilitychange", this.onVisibility)
+    this.incoming?.reset()
     this.bus.dispose()
     this.ears.removeFromParent()
   }
@@ -232,6 +242,7 @@ class Landing extends Scene<State, undefined> {
     if (!this.playing && brief.hidden) {
       input.releaseMouse()
       brief.hidden = false
+      this.incoming.reset()
       this.bus.pause()
       // After a checkpoint timeout the sectors stay offered, so the runner can restart from the beach.
       landings.hidden = r.status === 'Running'
@@ -419,6 +430,10 @@ class Landing extends Scene<State, undefined> {
       this.shotAge === 0 && r.loaded === 0,
       (landed) => this.sound.tink(landed),
       clipOut,
+      event => {
+        if (this.playing && !document.hidden)
+          this.incoming.play(event, r, ground, this.ears.position, this.sound.outdoor)
+      },
     )
   }
 }

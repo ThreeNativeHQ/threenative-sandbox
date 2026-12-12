@@ -1,3 +1,4 @@
+import { alignFlash, equip, standingPosts, recoilTime } from './gunners.js'
 import { reinforcements } from './reinforcements.js'
 import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
@@ -11,7 +12,7 @@ import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { uniform, texture, positionWorld, mix, vec3, vec2, uv } from 'three/tsl'
 import { fallen } from './fallen.js'
-import { type Battle, troopCount, isEnemy } from './battle.js'
+import { type Battle, troopCount, isEnemy, isAutomatic } from './battle.js'
 import { fortifications } from './fortifications.js'
 import { createViewmodel } from './viewmodel.js'
 import { scatterCoast } from './foliage.js'
@@ -102,7 +103,10 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
   const gltf = new GLTFLoader(),
     loader = new T.TextureLoader()
   const defender = import.meta.env.HAS_DEFENDER ? await gltf.loadAsync('/local/defender.glb') : null
-  const ranger = await gltf.loadAsync(import.meta.env.HAS_RANGERS ? '/ranger.glb' : '/field.glb')
+  const [ranger, automatic] = await Promise.all([
+    gltf.loadAsync(import.meta.env.HAS_RANGERS ? '/ranger.glb' : '/field.glb'),
+    gltf.loadAsync(new URL('../assets/mg42/mg42-display.glb', import.meta.url).href),
+  ])
   const [hedge, arms, prop, wreck, bunker, escort, radio, landing, armor, transport] = await Promise.all(
     ['hedge', 'arms', 'prop', 'wreck', 'bunker', 'escort', 'radio', 'landing', 'armor', 'transport'].map(
       (n) => n === 'transport' ? ctx.assets.model<GLTF>('/transport.glb') : gltf.loadAsync('/' + n + '.glb'),
@@ -424,6 +428,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       room.rotation.y = angle
       piece(room, cell, 0, 3.2, -1.2, 3.8, 2.2, 4)
       piece(room, slab, 0, 2.05, -0.5, 5.2, 0.1, 5.4)
+      piece(room, concrete, 1.12, 2.71, 1.69, 1.38, 1.22, .52)
       for (let k = 0; k < 6; k++) piece(room, brassShell, -1.65, 2.36, -2.9 + k * 0.3, 0.09, 0.52, 0.09, round)
       for (const [h, w] of [[0, 0], [1, 0], [0, 1], [0, 2]])
         piece(room, khaki, 1.45, 2.27 + h * 0.34, -2.8 + w * 0.62, 0.62, 0.33, 0.5).rotation.y = 0.05 * (h + w)
@@ -639,6 +644,16 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     shades.setMatrixAt(shades.count++, shade.matrix)
   }
   const wetCloth = new Map<T.Material, MeshStandardNodeMaterial>()
+  function uniformForEnemy(o: T.Object3D) {
+    if (!(o instanceof T.Mesh) || defender) return
+    if (!enemyFabric.has(o.material)) {
+      const grey = o.material.clone()
+      grey.color.setHex(import.meta.env.HAS_RANGERS ? 0x758a99 : 0x9abbd1)
+      enemyFabric.set(o.material, grey)
+    }
+    o.material = enemyFabric.get(o.material)
+  }
+  const updatePosts = standingPosts(scene, defender ?? ranger, automatic.scene, ground, uniformForEnemy)
   const squad = Array.from({ length: troopCount }, (_, i) => {
     const b = new T.Group()
     scene.add(b)
@@ -651,6 +666,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     figure.scale.setScalar(0.252)
     b.add(figure)
     figure.traverse((o) => {
+      if (isEnemy(i)) uniformForEnemy(o)
       if (o instanceof T.Mesh) {
         if (o.geometry.index?.count < 470) fine.push(o)
         if (o.geometry.index?.count > 1300) casters.push({ mesh: o, index: i })
@@ -664,18 +680,11 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
           }
           o.material = wetCloth.get(o.material)
         }
-        if (isEnemy(i) && !defender) {
-          if (!enemyFabric.has(o.material)) {
-            const grey = o.material.clone()
-            grey.color.setHex(import.meta.env.HAS_RANGERS ? 0x758a99 : 0x9abbd1)
-            enemyFabric.set(o.material, grey)
-          }
-          o.material = enemyFabric.get(o.material)
-        }
       }
     })
+    const tip = isEnemy(i) && isAutomatic(i) ? equip(figure, automatic.scene) : undefined
     const run = createCast(figure, actor.animations)
-    return { b, run, fine, fall: null as ReturnType<typeof createRagdoll>, settled: false }
+    return { b, run, fine, tip, fall: null as ReturnType<typeof createRagdoll>, settled: false }
   })
   const medic = clone(ranger.scene)
   medic.name = 'Aid post attendant'
@@ -870,6 +879,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     emptied = false,
     tink: (landed: number) => void = () => {},
     clipOut = false,
+    incoming: (event: Battle['fresh'][number]) => void = () => {},
   ) => {
     // The bluff occludes villages and their gravel roads at beach level.
     country.update(camera.position)
@@ -916,7 +926,6 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     const landed = spent.update(dt)
     if (landed) tink(landed)
     sandBed.update(battle.time, battle.fresh)
-    animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland, drawView)
     sea.setTime(t, battle.troops, battle.tanks[0])
     for (const b of boats) {
       const { x, z } = b.position
@@ -996,7 +1005,9 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       for (const mesh of fine) mesh.visible = close
       slope.set((ground(x - 0.25, p) - ground(x + 0.25, p)) * 2, 1,
         (ground(x, p - 0.25) - ground(x, p + 0.25)) * 2)
-      const feet = run(unit, dt, close || unit.prone ? slope : undefined, -b.position.y)
+      const pose = actor.tip && unit.action === 'Burst'
+        ? { ...unit, elapsed: recoilTime(battle.time - unit.shotAt) } : unit
+      const feet = run(pose, dt, close || unit.prone ? slope : undefined, -b.position.y)
       if (feet && p > 0 && feet.length === 2) {
         churn(x, b.position.y, p, t, unit.phase, feet[0], slope)
         churn(x, b.position.y, p, t, unit.phase + Math.PI, feet[1], slope)
@@ -1013,6 +1024,14 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
         }
       }
     }
+    updatePosts(battle, camera.position)
+    for (const event of battle.fresh) {
+      if (!event.incoming) continue
+      const actor = squad[event.actor]
+      if (actor?.tip && actor.b.visible) alignFlash(event, actor.tip)
+      incoming(event)
+    }
+    animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland, drawView)
     shades.instanceMatrix.needsUpdate = true
     mist.instanceMatrix.needsUpdate = true
   }

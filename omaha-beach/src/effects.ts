@@ -435,7 +435,7 @@ export async function effects(
     burst(-38, 63, (t + 2.3) % 10.4, false)
     burst(134, 44, (t + 6.1) % 13.7, false)
     // Each blast is heard once. A retry brings a new battle with its own list.
-    for (const e of battle.fresh.splice(0)) impact(e.x, e.z, e.kind)
+    for (const e of battle.fresh.splice(0)) if (!e.incoming) impact(e.x, e.z, e.kind)
     // Shells in flight: a hot point on a ballistic arc with a short fading trail.
     for (const s of battle.shells) {
       if (s.kind === 'grenade') {
@@ -468,12 +468,12 @@ export async function effects(
       const age = battle.time - e.time
       if (e.kind === 'rifle') {
         // A rifle's flash at the muzzle, and a machine gun's tracer racing to the mark at 750 m/s.
-        const r = e as typeof e & { yaw: number, tracer: boolean, tx: number, tz: number }
-        const y = ground(e.x, e.z) + 1.4
+        const r = e as typeof e & { yaw: number, tracer: boolean, tx: number, ty?: number, tz: number }
+        const y = e.y ?? ground(e.x, e.z) + 1.4
         if (age < 0.06) blast.add(e.x, y, e.z, 0.5, 0.4, 5, 1.35, 1 - age / 0.06)
         const d = Math.hypot(r.tx - e.x, r.tz - e.z), f = (age * 750) / Math.max(1, d)
         if (r.tracer && f < 1) {
-          const ty = ground(r.tx, r.tz) + 1.1
+          const ty = r.ty ?? ground(r.tx, r.tz) + 1.1
           for (let k = 0; k < 3; k++) {
             const g = Math.max(0, f - k * 0.02)
             blast.add(e.x + (r.tx - e.x) * g, y + (ty - y) * g, e.z + (r.tz - e.z) * g, 0.22 - k * 0.05, 0.22 - k * 0.05, 1, 2.4, 1 - k * 0.3)
