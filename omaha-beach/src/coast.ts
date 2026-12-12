@@ -15,6 +15,7 @@ import { fallen } from './fallen.js'
 import { type Battle, troopCount, isEnemy, isAutomatic } from './battle.js'
 import { fortifications } from './fortifications.js'
 import { createViewmodel } from './viewmodel.js'
+import { debrisSites } from './debris.js'
 import { scatterCoast } from './foliage.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { effects } from './effects.js'
@@ -243,6 +244,12 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     strips.push(terrain)
     scene.add(terrain)
   }
+  const debris = import.meta.glob<string>([
+    '../assets/debris/*.glb',
+    '!../assets/debris/landing-ramp.glb',
+    '!../assets/debris/overturned-jeep.glb',
+  ], { eager: true, query: '?url', import: 'default' })
+  const props = Promise.all(Object.values(debris).map(url => gltf.loadAsync(url)))
   const sandBed = beachSand(scene, terrainGrids[0], ground)
   const scans = scatterCoast(scene, ground, rand, cliffStone, grass, soil)
   const fireTime = uniform(0)
@@ -537,7 +544,29 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     sea.wake(ship, 53 * ship.scale.z, 18 * ship.scale.x, 0)
     batches.add(ship)
   }
-  await works
+  const [rocks, kit] = await Promise.all([scans, props, works])
+  // Bucket the scattered kit by location and leave small details out of the aerial map.
+  const loose = new T.Group()
+  loose.name = 'Beach debris'
+  scene.add(loose)
+  const pieces = new Map(kit.map(({ scene }) => [scene.children[0].name, new InstancedModel({ source: scene, cellSize: 24 })]))
+  const pose = new T.Object3D()
+  const sites = debrisSites(ground)
+  for (const { name, x, y, z, dx, dz, yaw, r } of sites) {
+    pose.position.set(x, y, z)
+    pose.quaternion.setFromUnitVectors(pose.up, new T.Vector3(-dx, 1, -dz).normalize())
+    pose.rotateY(yaw)
+    pose.updateMatrix()
+    pieces.get(name)!.add(pose.matrix)
+    shadow(x, z, r)
+  }
+  for (const model of pieces.values()) {
+    for (const mesh of model.build({ parent: loose, castShadow: true, receiveShadow: true })) {
+      mesh.geometry.computeBoundingSphere()
+      mesh.userData.drawDistance = Math.max(36, mesh.geometry.boundingSphere!.radius * 47)
+      staticMeshes.push(mesh)
+    }
+  }
   batches.updateMatrixWorld(true)
   const groups = new Map<string, T.Mesh[]>()
   batches.traverse((o) => {
@@ -565,7 +594,6 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
   }
   const casualties = fallen(scene, ground, ranger, trauma.scene)
   staticMeshes.push(...casualties.meshes)
-  const rocks = await scans
   hinterland.add(...roadDetails)
   const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...roadDetails, ...staticMeshes], sun, terrainGrids[2])
   let cullVillage: ReturnType<typeof coastVisibility> | undefined

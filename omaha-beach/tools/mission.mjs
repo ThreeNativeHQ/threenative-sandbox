@@ -193,6 +193,11 @@ try {
     return writes
   })
   assert.equal(idleWrites, 0, 'stationary HUD should retain its text and stamina nodes')
+  const kitSize = await page.evaluate(() => {
+    const kit = window.gameCtx.scene.getObjectByName('Beach debris')
+    return new Set(kit.children.filter(mesh => mesh.count > 0).map(mesh => mesh.geometry)).size
+  })
+  assert.equal(kitSize, 30, 'every selected model has a viable site on the rendered terrain')
   await shot('surf')
   const armPose = () =>
     page.evaluate(() => {
