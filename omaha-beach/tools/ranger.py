@@ -1,15 +1,17 @@
-"""Blender batch import of the first complete figure in João's local lineup."""
+"""Bake the local lineup or build the original public uniform with -- --field."""
 from pathlib import Path
-import math
+import math, sys
 import bpy
 from mathutils import Quaternion, Matrix, Vector
 
 source = Path.home() / "Downloads/ww2-game/us_ranger_infantry_-_call_of_duty_2_hd.glb"
-output = Path(__file__).resolve().parents[1] / "public/ranger.glb"
+field = "--field" in sys.argv
+output = Path(__file__).resolve().parents[1] / "public" / ("field.glb" if field else "ranger.glb")
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=str(source))
-meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"][:10]
-assert len(meshes[0].data.vertices) == 3441, "Unexpected Ranger export"
+if not field:
+    bpy.ops.import_scene.gltf(filepath=str(source))
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"][:10]
+    assert len(meshes[0].data.vertices) == 3441, "Unexpected Ranger export"
 bpy.ops.object.select_all(action="DESELECT")
 bpy.ops.object.armature_add()
 rig = bpy.context.object
@@ -35,35 +37,41 @@ for s in (-1,1):
     bone(f"Hand{s}",fore.tail,(1.81*s,-1.66,4.23),fore)
 bpy.ops.object.mode_set(mode="OBJECT")
 
-def ramp(x):
-    return min(1,max(0,x))
+if not field:
+    def ramp(x):
+        return min(1,max(0,x))
 
-for i, obj in enumerate(meshes):
-    world = obj.matrix_world.copy()
-    obj.parent = rig
-    obj.data.transform(world)
-    obj.matrix_basis.identity()
-    obj.matrix_parent_inverse.identity()
-    obj.select_set(True)
-    obj.modifiers.new("Run", "ARMATURE").object = rig
-    groups = {b.name:obj.vertex_groups.new(name=b.name) for b in rig.data.bones}
-    for v in obj.data.vertices:
-        x,y,z = v.co
-        # The inside seam on the right knee crosses the mesh origin.
-        s = 1 if x>0 or (1.5<z<1.75 and x>-.006) else -1
-        arm = ramp((abs(x)-.78)/.73)*ramp((z-3.5)/.35) if i==0 else 0
-        leg = ramp((3.82-z)/.83)*(1-arm) if i==0 else 0
-        fore = ramp((abs(x) - y - z + 3.22)/.76)
-        hand = ramp((-y - 1.31 + (4.36-z)*.32)/.18)
-        calf = ramp((2.21-z)/.7)
-        trunk = ramp((z-3.78)/.69)
-        weights = {f"Arm{s}":arm*(1-fore), f"Fore{s}":arm*fore*(1-hand),
-                   f"Hand{s}":arm*fore*hand, f"Thigh{s}":leg*(1-calf), f"Shin{s}":leg*calf,
-                   "Chest":trunk*(1-arm), "Hips":1-leg-arm-trunk*(1-arm)}
-        for name, weight in weights.items():
-            if weight>0:
-                groups[name].add([v.index],weight,"REPLACE")
+    for i, obj in enumerate(meshes):
+        world = obj.matrix_world.copy()
+        obj.parent = rig
+        obj.data.transform(world)
+        obj.matrix_basis.identity()
+        obj.matrix_parent_inverse.identity()
+        obj.select_set(True)
+        obj.modifiers.new("Run", "ARMATURE").object = rig
+        groups = {b.name:obj.vertex_groups.new(name=b.name) for b in rig.data.bones}
+        for v in obj.data.vertices:
+            x,y,z = v.co
+            # The inside seam on the right knee crosses the mesh origin.
+            s = 1 if x>0 or (1.5<z<1.75 and x>-.006) else -1
+            arm = ramp((abs(x)-.78)/.73)*ramp((z-3.5)/.35) if i==0 else 0
+            leg = ramp((3.82-z)/.83)*(1-arm) if i==0 else 0
+            fore = ramp((abs(x) - y - z + 3.22)/.76)
+            hand = ramp((-y - 1.31 + (4.36-z)*.32)/.18)
+            calf = ramp((2.21-z)/.7)
+            trunk = ramp((z-3.78)/.69)
+            weights = {f"Arm{s}":arm*(1-fore), f"Fore{s}":arm*fore*(1-hand),
+                       f"Hand{s}":arm*fore*hand, f"Thigh{s}":leg*(1-calf), f"Shin{s}":leg*calf,
+                       "Chest":trunk*(1-arm), "Hips":1-leg-arm-trunk*(1-arm)}
+            for name, weight in weights.items():
+                if weight>0:
+                    groups[name].add([v.index],weight,"REPLACE")
 
+else:
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from field_uniform import uniform
+    meshes = [uniform(rig)]
 # Bind a reduced prop to the same chest transform as the arms.
 bpy.ops.import_scene.gltf(filepath=str(next(source.parent.glob("m1_garand*.glb"))))
 prop = bpy.data.objects["defaultMaterial"]
@@ -194,11 +202,13 @@ bpy.ops.object.select_all(action="DESELECT")
 for obj in [rig,*meshes]:
     obj.select_set(True)
 bpy.context.view_layer.objects.active=rig
+limit = 512 if field else 1024
 for image in bpy.data.images:
-    if image.size[0] > 1024:
-        image.scale(1024,1024)
+    if image.size[0] > limit:
+        image.scale(limit,limit)
         image.pack()
 scene.frame_set(1)
 bpy.ops.export_scene.gltf(filepath=str(output),use_selection=True,export_animations=True,
     export_animation_mode="NLA_TRACKS",export_force_sampling=True,export_reset_pose_bones=True,
+    export_vertex_color="ACTIVE" if field else "MATERIAL",
     export_image_format="JPEG",export_jpeg_quality=90)

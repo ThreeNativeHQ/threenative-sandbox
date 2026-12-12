@@ -80,7 +80,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
   const gltf = new GLTFLoader(),
     loader = new T.TextureLoader()
   const defender = import.meta.env.HAS_DEFENDER ? await gltf.loadAsync('/local/defender.glb') : null
-  const ranger = import.meta.env.HAS_RANGERS ? await gltf.loadAsync('/ranger.glb') : null
+  const ranger = await gltf.loadAsync(import.meta.env.HAS_RANGERS ? '/ranger.glb' : '/field.glb')
   const [hedge, arms, prop, wreck, bunker, escort, radio, landing, armor, transport] = await Promise.all(
     ['hedge', 'arms', 'prop', 'wreck', 'bunker', 'escort', 'radio', 'landing', 'armor', 'transport'].map(
       (n) => n === 'transport' ? ctx.assets.model<GLTF>('/transport.glb') : gltf.loadAsync('/' + n + '.glb'),
@@ -587,30 +587,27 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     scene.add(b)
 
     const fine: T.Mesh[] = []
-    let run
     const actor = isEnemy(i) && defender ? defender : ranger
-    if (actor) {
-      const figure = clone(actor.scene)
-      figure.rotation.y = Math.PI
-      figure.scale.setScalar(0.252)
-      b.add(figure)
-      figure.traverse((o) => {
-        if (o instanceof T.Mesh) {
-          if (o.geometry.index?.count < 470) fine.push(o)
-          if (o.geometry.index?.count > 1300) casters.push({ mesh: o, index: i })
-          o.receiveShadow = true
-          if (isEnemy(i) && !defender) {
-            if (!enemyFabric.has(o.material)) {
-              const grey = o.material.clone()
-              grey.color.setHex(0x758a99)
-              enemyFabric.set(o.material, grey)
-            }
-            o.material = enemyFabric.get(o.material)
+    const figure = clone(actor.scene)
+    figure.rotation.y = Math.PI
+    figure.scale.setScalar(0.252)
+    b.add(figure)
+    figure.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        if (o.geometry.index?.count < 470) fine.push(o)
+        if (o.geometry.index?.count > 1300) casters.push({ mesh: o, index: i })
+        o.receiveShadow = true
+        if (isEnemy(i) && !defender) {
+          if (!enemyFabric.has(o.material)) {
+            const grey = o.material.clone()
+            grey.color.setHex(import.meta.env.HAS_RANGERS ? 0x758a99 : 0x9abbd1)
+            enemyFabric.set(o.material, grey)
           }
+          o.material = enemyFabric.get(o.material)
         }
-      })
-      run = createCast(figure, actor.animations)
-    } else run = standIn(b, i)
+      }
+    })
+    const run = createCast(figure, actor.animations)
     return { b, run, fine, fall: null as ReturnType<typeof createRagdoll>, settled: false }
   })
   const crate = import.meta.env.HAS_CRATE ? (await gltf.loadAsync('/local/crate.glb')).scene : null

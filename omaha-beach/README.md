@@ -15,6 +15,7 @@ Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 - [Poly Haven](https://polyhaven.com/) CC0 [rock_face_03](https://polyhaven.com/a/rock_face_03), coast_sand_01, coast_sand_rocks_02, aerial_grass_rock, cracked_concrete_wall, rusty_metal_02, overcast_soil_puresky.
 - [Three.js water normals](https://github.com/mrdoob/three.js/blob/dev/examples/textures/waternormals.jpg) and Anton (see public/OFL.txt).
 
+- The public field uniform, head, pack and skeleton are original meshes with baked cloth shading. The eight animations combine custom poses with retargeted [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) motion (CC0).
 - Local cast from the [Ranger lineup](https://sketchfab.com/3d-models/us-ranger-infantry-call-of-duty-2-hd-fb2e52e95ed341929ccfdfc0f6cae9b6) by Nazar Okruzhko and [WW2 German Wehrmacht Soldier](https://sketchfab.com/3d-models/ww2-german-wehrmacht-soldier-8f519608b01247fbb9d7bc119ce961ff) by Tactical_Gamer. Both files declare CC BY 4.0. Figures isolated, skinned and animated with Quaternius CC0 motion clips and custom poses. Keep the local build private until underlying game asset rights are cleared.
 - Poly Haven CC0 scans sand_rocks_small_01, coast_rocks_05, coastal_cliff_02, coast_land_rocks_03 and wild_rooibos_bush are reduced for real-time rendering and scattered with ThreeNative InstancedModel.
 - [M4A3 Sherman DD](https://sketchfab.com/3d-models/m4a3-sherman-dd-d6c852a6a6d84783b445d9b95d08f587) by 42manako, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scaled and shaded for moving vehicles and wrecks.
@@ -56,7 +57,7 @@ Sources under `~/Downloads/ww2-game/`. A built asset is a processed derivative i
 Run these steps in the game folder before starting Vite. Restart Vite after adding files. A production build copies `public/`, including ignored local assets. Keep private builds noncommercial.
 
 1. Keep the supplied GLBs in `~/Downloads/ww2-game/`. Put the four in-place clips from [ThreeNative’s Quaternius release](https://github.com/ThreeNativeHQ/threenative-asset-mcp/releases/tag/animation-assets-v0.8.0) in `public/local/ual/`. Remove the `ual1__in_place__` prefix from `Walk_Loop.glb`, `Idle_Loop.glb` and `Crouch_Idle_Loop.glb`, and the `ual2__in_place__` prefix from `OverhandThrow.glb`. The jog donor lives under `assets/acquisitions/`.
-2. Run `blender -b --python-exit-code 1 -P tools/ranger.py` followed by `blender -b --python-exit-code 1 -P tools/defender.py`. The second bake needs `public/ranger.glb`. It writes `public/local/defender.glb`. Both share eight actions. Without local figures the game uses articulated stand-ins.
+2. Run `blender -b --python-exit-code 1 -P tools/ranger.py` followed by `blender -b --python-exit-code 1 -P tools/defender.py`. The second bake needs `public/ranger.glb`. It writes `public/local/defender.glb`. Both share eight actions. The public game uses the original rigged field uniform. Rebuild it with `blender -b --python-exit-code 1 -P tools/ranger.py -- --field` using the same motion clips and the credited Sky_Hunter prop. This path skips both private figures.
 3. For local surfaces, place the supplied concrete and sand JPEGs together in `public/local/`, changing each extension to `.jpg`. The presence of `sand.jpg` selects the entire set. The optional processed `public/local/crate.glb` replaces a simple stand.
 4. Restore the local ElevenLabs audio as a set under `public/local/`. Use a seamless 16-second `distant.ogg` loop, individual `steps.ogg` and `wade.ogg` footfalls (0.37 and 0.51 seconds), and a 2-second `wireless.ogg` cue. Without this set the game still plays surf, wind, roof fires, impacts, paper pickups and footsteps on five surfaces. No API key is needed at runtime.
 
@@ -85,7 +86,7 @@ Use `tools/capture-lock.sh node tools/profile.mjs --timing-only --control` to in
 
 ## Browser release
 
-The ThreeNative Store links to https://omaha-beach.threenative.com/. Use a desktop browser with WebGPU, a keyboard and a mouse. The public version uses the game's procedural cast and CC0 audio. The local figures, private recordings and source animation bundles stay out of this build.
+The ThreeNative Store links to https://omaha-beach.threenative.com/. Use a desktop browser with WebGPU, a keyboard and a mouse. The public version uses the game's original animated cast and CC0 audio. The local figures, private recordings and source animation bundles stay out of this build.
 
 Run `pnpm build:web` before `wrangler deploy`. The Worker serves only `dist/web`. The Store mode copies reviewed files from `tools/web-assets.txt` and emits credits. Include new runtime assets in that list after checking redistribution rights. A separate route with no script for `omaha-beach.threenative.com/*` lets this custom domain take precedence over the zone's Studio catch-all. Keep it in place between releases.
 

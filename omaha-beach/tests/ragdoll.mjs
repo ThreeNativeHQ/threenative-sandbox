@@ -15,7 +15,7 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
   const { createCast } = await server.ssrLoadModule('/src/cast.ts')
   const ground = (x, z) => 4 + 0.13 * x - 0.09 * z
   assert.equal(createRagdoll(new Group(), ground), null)
-  for (const path of ['public/ranger.glb', 'public/local/defender.glb']) {
+  for (const path of ['public/field.glb', 'public/ranger.glb', 'public/local/defender.glb']) {
     await t.test(path, { skip: !existsSync(path) }, async () => {
       const data = readFileSync(path)
       const end = 20 + data.readUInt32LE(12)
@@ -27,7 +27,7 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
         data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
         '',
       )
-      if (path === 'public/ranger.glb') {
+      if (path !== 'public/local/defender.glb') {
         const { fallen } = await server.ssrLoadModule('/src/fallen.ts')
         const beach = new Group()
         fallen(beach, ground, { scene })

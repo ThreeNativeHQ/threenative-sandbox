@@ -20,18 +20,7 @@ const sites = [
   ...aidSites.slice(3),
 ]
 
-export function fallen(scene: T.Scene, ground: (x: number, z: number) => number, ranger: GLTF | null) {
-  if (!ranger) {
-    const kit = new T.MeshStandardMaterial({ color: 0x545440 })
-    const torso = new T.CapsuleGeometry(0.21, 1.13)
-    for (const [x, z] of aidSites) {
-      const body = new T.Mesh(torso, kit)
-      body.rotation.x = 1.52
-      body.position.set(x, ground(x, z) + 0.16, z)
-      scene.add(body)
-    }
-    return
-  }
+export function fallen(scene: T.Scene, ground: (x: number, z: number) => number, ranger: GLTF) {
   // The supplied mesh has a baked rest pose. Splay the limbs once in its local coordinates.
   const patchGrid = new T.PlaneGeometry(1.75, 2.68, 22, 32).rotateX(-Math.PI / 2)
   const { width, height, widthSegments: cols, heightSegments: rows } = patchGrid.parameters

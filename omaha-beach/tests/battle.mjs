@@ -125,8 +125,8 @@ test('both sides vary their movement and plant their feet for each gesture', () 
   }
 })
 
-for (const file of ['public/ranger.glb', 'public/local/defender.glb'])
-test(file + ' clips keep the planted boot grounded while blending', { skip: !existsSync(file) }, async (t) => {
+for (const file of ['public/field.glb', 'public/ranger.glb', 'public/local/defender.glb'])
+test(file + ' clips keep the planted boot grounded while blending', { skip: file !== 'public/field.glb' && !existsSync(file) }, async (t) => {
   const server = await createServer({
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
@@ -142,6 +142,11 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: !exi
   const { scene, animations } = await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')
   const pose = createCast(scene, animations)
   const body = scene.getObjectsByProperty('isSkinnedMesh', true).find((mesh) => mesh.name.startsWith('DrawCall_0'))
+  if (file === 'public/field.glb') {
+    assert.ok(body.geometry.attributes.uv, 'missing canvas texture coordinates')
+    assert.ok(body.geometry.attributes.color, 'missing field cloth colors')
+    assert.ok(body.geometry.index.count <= 30000, 'uniform exceeds 10k triangles')
+  }
   const vertex = new Vector3()
   for (const action of ['Run', 'Walk', 'Crouch', 'Aim', 'Rifle', 'Burst', 'Idle', 'Throw']) {
     assert.ok(animations.some((clip) => clip.name === action), action)
