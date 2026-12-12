@@ -1,4 +1,5 @@
 import { beachExits } from './inland-layout.js'
+import { overcast } from './sea.js'
 import { farmland } from './inland.js'
 import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture, type DataTexture } from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
@@ -6,7 +7,6 @@ import {
   cameraPosition,
   bumpMap,
   color,
-  equirectUV,
   float,
   mix,
   normalMap,
@@ -88,7 +88,12 @@ export async function terrainMaterial(
     const damp = water.smoothstep(0.12, 0.62).mul(flat)
     // A graded lane can stay damp, but standing water drains off the incline.
     const retention = normalWorldGeometry.y.smoothstep(0.981, 0.999)
-    const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.max(lane).mul(0.36).add(0.64)).mul(retention)
+    // Sand stays saturated up to the high-water mark between successive waves.
+    const film = inland ? float(0) : p.y.add(pockets.mul(1.8)).add(grit.r.mul(3.2))
+      .smoothstep(4.1, 9.3).oneMinus().mul(cover.mul(-0.67).add(1))
+      .mul(grain.r.smoothstep(0.09, 0.32).mul(-0.35).add(0.96))
+    const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.max(lane).mul(0.36).add(0.64))
+      .max(film).mul(retention)
     // Leave a broken gravel ridge on each side of the compressed mud.
     const edge = wheel.add(grain.r.sub(0.18).mul(0.48))
     const lip = edge.smoothstep(0.025, 0.2).mul(edge.smoothstep(0.2, 0.46).oneMinus()).mul(lane)
@@ -109,8 +114,8 @@ export async function terrainMaterial(
     mat.colorNode = aerial.select(chart, surface)
     const ray = positionWorld.sub(cameraPosition).normalize()
     const reflected = reflect(ray, vec3(grit.r.sub(0.22).mul(0.36), 1, grit.g.sub(0.17).mul(0.4)).normalize())
-    const skyLight = texture(sky, equirectUV(vec3(reflected.x, reflected.y.abs(), reflected.z))).rgb
-    const reflectedLight = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.23).add(0.034))
+    const skyLight = overcast(sky, vec3(reflected.x, reflected.y.abs(), reflected.z), 3)
+    const reflectedLight = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(3).mul(0.49).add(0.038))
     mat.emissiveNode = reflectedLight
     const hillNormal = mix(texture(grassN, turf).rgb, texture(rockN, rock).rgb, pockets)
     const stones = texture(shingleN, bank).rgb

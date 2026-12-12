@@ -131,7 +131,14 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
       const original = body.geometry
       for (const wound of ['leg', 'waist', 'burst']) {
         pose({ action: 'Run', phase: .4, elapsed: .43 }, 1/60)
+        const read = t.mock.method(original.index, 'getX')
+        const sample = t.mock.method(body, 'getVertexPosition')
         const fall = createRagdoll(root, ground, 3, 0, 3, undefined, trauma, wound, 1)
+        assert.equal(read.mock.callCount(), 0, 'do not scan the triangle index during a fall')
+        const ids = sample.mock.calls.map(call => call.arguments[0])
+        assert.equal(ids.length, new Set(ids).size, 'skin each shared vertex once')
+        read.mock.restore()
+        sample.mock.restore()
         const parts = world.children.filter(o => o.name === 'Detached uniform')
         assert.equal(parts.length, wound === 'burst' ? 2 : 1)
         for (const part of parts) assert.ok(part.position.distanceTo(at(hips)) < 1, "fragment separated away from its rig")

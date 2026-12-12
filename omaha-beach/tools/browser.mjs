@@ -28,8 +28,19 @@ try {
   await button.waitFor({timeout:90000})
   console.log('Ready in ms', Date.now()-start, await button.textContent(), errors.slice(0,3))
   assert.match(await button.textContent(),/Begin landing/)
+  assert.ok(requests.includes('/village/houses.glb'), 'decode the village kit before the sprint')
   await page.waitForTimeout(2400)
   await shot('brief')
+  if (process.argv.includes('--screens')) {
+    for (const [width, height] of [[960,540],[1280,600],[1440,810]]) {
+      await page.setViewportSize({width,height})
+      await shot('brief-' + width + 'x' + height)
+      assert.ok(await page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect()
+        return box('header').bottom < box('#brief').top && box('#brief').bottom < box('footer').top
+      }), 'briefing overlaps the header or controls at ' + width + 'x' + height)
+    }
+  }
   assert.ok(!requests.some(s => ['/village/ledger.jpg', '/village/families.jpg'].includes(s)), 'cottage papers loaded before landing')
   await button.click()
   async function hold(key, delay) {
@@ -49,8 +60,14 @@ try {
   assert.equal(await page.isVisible('footer'),false)
   assert.equal(await page.isVisible('#vitals'),true)
   const gap = await page.locator('#vitals').evaluate(el =>
-    el.querySelector('progress').getBoundingClientRect().left - el.querySelector('em').getBoundingClientRect().right)
-  assert.ok(gap >= 4, 'Stamina bar overlaps the cross')
+    el.querySelector('progress').getBoundingClientRect().left - el.querySelector('svg').getBoundingClientRect().right)
+  assert.ok(gap >= 4, 'Stamina bar overlaps the icon')
+  assert.equal(await page.isVisible('h2'), true, 'the current objective should stay in view while walking')
+  assert.equal(await page.isVisible('#mark span'), false, 'keep the moving label clear of mission text')
+  assert.ok(await page.locator('#mark i').evaluate(icon => {
+    const r = icon.getBoundingClientRect(), pin = getComputedStyle(icon.parentElement)
+    return Math.hypot(r.left + r.width/2 - parseFloat(pin.left), r.top + r.height/2 - parseFloat(pin.top)) < 1
+  }), 'the waypoint icon must stay centred on the projected target')
   await shot('surf')
   await hold('m',150)
   await page.waitForTimeout(2200)
@@ -109,7 +126,7 @@ try {
   }
   const stats = await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime),r.transferSize]))
   console.log('Resources',requests.length,'bytes',stats.reduce((n,r)=>n+r[2],0),'ledger',stats.find(r=>r[0]==='/village/ledger.jpg'),'duplicates',requests.filter((s,i)=>requests.indexOf(s)<i))
-  for (const asset of ['/field.glb', '/props.glb', '/vegetation/oak-1944-lod2.glb', '/vegetation/thornbush-1944-lod2.glb'])
+  for (const asset of ['/field.glb', '/village/houses.glb', '/props.glb', '/vegetation/oak-1944-lod2.glb', '/vegetation/thornbush-1944-lod2.glb'])
     assert.equal(requests.filter(path => path === asset).length, 1, asset)
   assert.ok(requests.includes('/village/ledger.jpg'))
   assert.equal(requests.filter(s => s === '/village/families.jpg').length, 1)

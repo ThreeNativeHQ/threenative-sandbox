@@ -4,23 +4,26 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  three@0.187.0: 5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119
+
 importers:
 
   .:
     dependencies:
       '@threenative/core':
         specifier: file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz
-        version: file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(playwright@1.62.1)
+        version: file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1)
       three:
         specifier: 0.187.0
-        version: 0.187.0
+        version: 0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)
     devDependencies:
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
       create-threenative:
         specifier: 0.2.45
-        version: 0.2.45(@threenative/assets@0.3.42(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(playwright@1.62.1))(vite@8.2.0(yaml@2.9.1)))(eslint@10.17.0)
+        version: 0.2.45(@threenative/assets@0.3.42(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1))(vite@8.2.0(yaml@2.9.1)))(eslint@10.17.0)
       playwright:
         specifier: 1.62.1
         version: 1.62.1
@@ -2262,12 +2265,12 @@ snapshots:
 
   '@swc/helpers@0.5.24': {}
 
-  '@threenative/assets@0.3.42(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(playwright@1.62.1))(vite@8.2.0(yaml@2.9.1))':
+  '@threenative/assets@0.3.42(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1))(vite@8.2.0(yaml@2.9.1))':
     dependencies:
       '@gltf-transform/core': 4.4.2
       '@gltf-transform/extensions': 4.4.2
       '@gltf-transform/functions': 4.4.2
-      '@threenative/terrain': 0.1.36(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(playwright@1.62.1))(three@0.187.0)(vite@8.2.0(yaml@2.9.1))
+      '@threenative/terrain': 0.1.36(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1))(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119))(vite@8.2.0(yaml@2.9.1))
       '@wasm-audio-decoders/ogg-vorbis': 0.1.20
       draco3dgltf: 1.5.9
       jpeg-js: 0.4.4
@@ -2276,8 +2279,8 @@ snapshots:
       meshoptimizer: 1.1.1
       pngjs: 7.0.0
       sharp: 0.35.4
-      three: 0.187.0
-      three-mesh-bvh: 0.9.14(three@0.187.0)
+      three: 0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)
+      three-mesh-bvh: 0.9.14(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119))
       wasm-media-encoders: 0.7.0
       xatlasjs: 0.2.0
     transitivePeerDependencies:
@@ -2287,16 +2290,16 @@ snapshots:
       - '@types/node'
       - vite
 
-  '@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(playwright@1.62.1)':
+  '@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1)':
     dependencies:
       chrome-devtools-mcp: 1.11.0
-      three: 0.187.0
-      three-mesh-bvh: 0.9.14(three@0.187.0)
-      threenative-asset-mcp: 0.24.1(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0))(playwright@1.62.1)(three@0.187.0)
+      three: 0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)
+      three-mesh-bvh: 0.9.14(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119))
+      threenative-asset-mcp: 0.24.1(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119))
       threenative-sculpt-mcp: 0.2.4
       zustand: 5.0.14
     optionalDependencies:
-      '@threenative/playtest': 0.3.40(playwright@1.62.1)(three@0.187.0)
+      '@threenative/playtest': 0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119))
     transitivePeerDependencies:
       - '@blackwell-systems/gcf'
       - '@cfworker/json-schema'
@@ -2310,19 +2313,19 @@ snapshots:
 
   '@threenative/jspeg@0.1.0': {}
 
-  '@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0)':
+  '@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119))':
     dependencies:
       pngjs: 7.0.0
     optionalDependencies:
       playwright: 1.62.1
-      three: 0.187.0
+      three: 0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)
 
-  '@threenative/terrain@0.1.36(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(playwright@1.62.1))(three@0.187.0)(vite@8.2.0(yaml@2.9.1))':
+  '@threenative/terrain@0.1.36(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1))(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119))(vite@8.2.0(yaml@2.9.1))':
     dependencies:
       sharp: 0.35.4
-      three: 0.187.0
+      three: 0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)
     optionalDependencies:
-      '@threenative/core': file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(playwright@1.62.1)
+      '@threenative/core': file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1)
       vite: 8.2.0(yaml@2.9.1)
     transitivePeerDependencies:
       - '@types/node'
@@ -2474,20 +2477,20 @@ snapshots:
       object-assign: 4.1.1
       vary: 1.1.2
 
-  create-threenative@0.2.45(@threenative/assets@0.3.42(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(playwright@1.62.1))(vite@8.2.0(yaml@2.9.1)))(eslint@10.17.0):
+  create-threenative@0.2.45(@threenative/assets@0.3.42(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1))(vite@8.2.0(yaml@2.9.1)))(eslint@10.17.0):
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.17.0)
       '@gltf-transform/core': 4.4.2
       '@gltf-transform/extensions': 4.4.2
       '@gltf-transform/functions': 4.4.2
       '@jridgewell/trace-mapping': 0.3.31
-      '@threenative/assets': 0.3.42(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(playwright@1.62.1))(vite@8.2.0(yaml@2.9.1))
+      '@threenative/assets': 0.3.42(@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1))(vite@8.2.0(yaml@2.9.1))
       draco3dgltf: 1.5.9
       eslint-plugin-react-hooks: 7.1.1(eslint@10.17.0)
       ktx-parse: 1.1.0
       ktx2-encoder: 0.6.0
       meshoptimizer: 1.1.1
-      three: 0.187.0
+      three: 0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)
       typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
       - '@types/node'
@@ -3203,24 +3206,24 @@ snapshots:
 
   statuses@2.0.2: {}
 
-  three-mesh-bvh@0.9.14(three@0.187.0):
+  three-mesh-bvh@0.9.14(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)):
     dependencies:
-      three: 0.187.0
+      three: 0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)
 
-  three@0.187.0: {}
+  three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119): {}
 
-  threenative-asset-mcp@0.24.1(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0))(playwright@1.62.1)(three@0.187.0):
+  threenative-asset-mcp@0.24.1(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)))(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)):
     dependencies:
       '@gltf-transform/core': 4.4.2
       '@gltf-transform/extensions': 4.4.2
       '@gltf-transform/functions': 4.4.2
       '@modelcontextprotocol/server': 2.4.0
-      '@threenative/playtest': 0.3.40(playwright@1.62.1)(three@0.187.0)
+      '@threenative/playtest': 0.3.40(playwright@1.62.1)(three@0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119))
       '@zip.js/zip.js': 2.8.34
       meshoptimizer: 1.1.1
       playwright: 1.62.1
       sharp: 0.35.6
-      three: 0.187.0
+      three: 0.187.0(patch_hash=5e1c9b6030256227cdbe62f897150fa3ba63f9b8174ba259c8c9727088019119)
       yaml: 2.9.1
       zod: 4.6.7
     transitivePeerDependencies:

@@ -57,7 +57,10 @@ try {
   if (sampleCPU) await cdp.send('Profiler.enable')
   await cdp.send('Performance.enable')
   const crossing = process.argv.includes('--crossing')
-  for (const phase of crossing ? ['crossing'] : ['surf', 'walk', 'sprint', 'overview', 'hill', 'post', 'lookout', 'village', 'church']) {
+  const village = process.argv.includes('--village')
+  const phases = village ? ['entry', 'street', 'village', 'church']
+    : crossing ? ['crossing'] : ['surf', 'walk', 'sprint', 'overview', 'hill', 'post', 'lookout', 'village', 'church']
+  for (const phase of phases) {
     if (phase === 'overview' || phase === 'hill') {
       await p.keyboard.down('m')
       await p.waitForTimeout(180)
@@ -67,23 +70,31 @@ try {
       hill: [-11, -53.5, 3, -0.81, 0],
       post: [-1.8, -86, 3, 0.27, 0],
       lookout: [40.32, -110.07, 4, 2.615, -0.245],
+      entry: [116.5, -167, 6, 0, 0],
       village: [117, -180, 6, -0.35, 0],
       church: [5, -230, 9, 0, -0.29],
     }[phase]
-    if (viewpoint)
+    if (viewpoint && !village)
       await p.evaluate(([x, z, step, yaw, pitch]) => {
         Object.assign(window.landing.run, { x, z, step, time: 110 })
         Object.assign(window.landing, { yaw, pitch })
       }, viewpoint)
-    await p.waitForTimeout(phase === 'surf' ? 4800 : 2400)
-    await p.waitForFunction(() => window.ctx.scene.getObjectByName('drygrass')?.stats.pending === 0)
-    const moving = crossing || phase === 'walk' || phase === 'sprint'
+    if (!village) {
+      await p.waitForTimeout(phase === 'surf' ? 4800 : 2400)
+      await p.waitForFunction(() => window.ctx.scene.getObjectByName('drygrass')?.stats.pending === 0)
+    }
+    const moving = crossing || phase === 'street' || phase === 'walk' || phase === 'sprint'
     if (moving) {
       if (crossing || phase === 'sprint') await p.keyboard.down('Shift')
       await p.keyboard.down('w')
     }
     if (sampleCPU) await cdp.send('Profiler.start')
-    const result = await p.evaluate(async crossing => {
+    const result = await p.evaluate(async ({ crossing, jump }) => {
+      if (jump) {
+        const [x, z, step, yaw, pitch] = jump
+        Object.assign(window.landing.run, { x, z, step, time: 110 })
+        Object.assign(window.landing, { yaw, pitch })
+      }
       const start = performance.now(),
         frames = []
       const startZ = window.landing.run.z
@@ -143,6 +154,14 @@ try {
         scene.onAfterRender = original
       }
       if (!intervals.length || !triangles) throw Error('No main camera renders')
+      // Count complete one-second windows immediately before each new camera draw.
+      let low = Infinity, elapsed = 0, windowMs = 0, left = 0
+      for (let i = 0; i < intervals.length; i++) {
+        elapsed += intervals[i]
+        windowMs += intervals[i]
+        while (windowMs > 1000) windowMs -= intervals[left++]
+        if (elapsed >= 1000) low = Math.min(low, i + 1 - left)
+      }
       intervals.sort((a, b) => a - b)
       frames.sort((a, b) => a - b)
       gpu.sort((a, b) => a - b)
@@ -158,18 +177,19 @@ try {
         median: frames[Math.floor(frames.length / 2)],
         p95: frames[Math.floor(frames.length * 0.95)],
         renderFps: (intervals.length * 1000) / (lastRender - start),
+        lowestSecond: low,
         renderP95: intervals[Math.floor(intervals.length * 0.95)],
         meanDrawCalls: Math.round(drawCalls / intervals.length),
         meanTriangles: Math.round(triangles / intervals.length),
         withinBudget: frames.filter((ms) => ms <= 1000 / 60).length / frames.length,
       }
-    }, crossing)
+    }, { crossing, jump: village ? viewpoint : null })
     const { profile } = sampleCPU ? await cdp.send('Profiler.stop') : { profile: { nodes: [] } }
     if (moving) {
       await p.keyboard.up('w')
       await p.keyboard.up('Shift')
-      if (crossing && (result.warm || result.inlandAt === null || result.distance < 30))
-        throw Error('Expected a cold village load during a 30 m sprint')
+      if (crossing && (!result.warm || result.inlandAt === null || result.distance < 30))
+        throw Error('Expected a prepared village before a 30 m sprint')
       if (result.distance < 5) throw Error(phase + ' did not advance')
     }
     // Interleave a hidden-scene baseline on the same display. Simulation still runs.

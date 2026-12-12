@@ -5,6 +5,21 @@ import * as T from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import { attribute, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
 
+// A catch-up tick replaces the previous prefix before the renderer consumes it.
+export function uploadParticles(mesh: T.InstancedMesh, frames?: T.InstancedBufferAttribute) {
+  mesh.visible = mesh.count > 0
+  const matrices = mesh.instanceMatrix
+  matrices.clearUpdateRanges()
+  frames?.clearUpdateRanges()
+  if (!mesh.visible) return
+  matrices.addUpdateRange(0, mesh.count * matrices.itemSize)
+  matrices.needsUpdate = true
+  if (frames) {
+    frames.addUpdateRange(0, mesh.count * frames.itemSize)
+    frames.needsUpdate = true
+  }
+}
+
 export async function effects(
   scene: T.Scene,
   ground: (x: number, z: number) => number,
@@ -33,9 +48,8 @@ export async function effects(
     const map = spark ? grain : await loader.loadAsync('/vfx/' + file + '.webp')
     if (!spark) map.colorSpace = T.SRGBColorSpace
     const plane = new T.PlaneGeometry()
-    const frames = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(
-      T.DynamicDrawUsage,
-    )
+    // Versioned uploads keep extra renders between ticks from resending the entire pool.
+    const frames = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
     plane.setAttribute('atlasFrame', frames)
     const frame = attribute('atlasFrame', 'vec4')
     // Warp the cloud silhouette inside its atlas cell. The turbulence follows each puff.
@@ -61,7 +75,6 @@ export async function effects(
     mesh.name = file
     mesh.frustumCulled = false
     mesh.renderOrder = order
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     scene.add(mesh)
     return {
       reset() {
@@ -90,9 +103,7 @@ export async function effects(
         frames.setXYZW(i, cell % cols, rows - 1 - Math.floor(cell / cols), light, alpha)
       },
       upload() {
-        mesh.visible = mesh.count > 0
-        frames.needsUpdate = true
-        mesh.instanceMatrix.needsUpdate = true
+        uploadParticles(mesh, frames)
       },
     }
   }

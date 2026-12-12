@@ -191,7 +191,10 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: file
   scene.scale.setScalar(0.252)
   const hips = scene.getObjectByName('Hips')
   for (const prone of [0, .25, .5, .75, 1, .75, .5, .25, 0]) {
+    const skin = t.mock.method(body, 'getVertexPosition')
     pose({ action: 'Crouch', phase: 0, elapsed: .3, prone }, 1 / 60, new Vector3(0,1,0))
+    if (file === 'public/field.glb') assert.equal(skin.mock.callCount(), 0, 'rigid knees share the shin and thigh transforms')
+    skin.mock.restore()
     scene.updateMatrixWorld(true)
     // The local ranger's head and helmet are separate from the body mesh.
     const box = new Box3()

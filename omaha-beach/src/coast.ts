@@ -3,11 +3,11 @@ import { reinforcements } from './reinforcements.js'
 import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { streamInland } from './stream.js'
-import { planVillage, inland, farmMap, gravelBanks, mudRidges } from './inland.js'
+import { planVillage, cottageLights, inland, farmMap, gravelBanks, mudRidges } from './inland.js'
 import { aidPost, westPost, stairHeight, bunkerBerm, bunkers, exitDistance, inlandHeight, trenchGrade } from './inland-layout.js'
 import { InstancedModel, lodChainOf, type ICtx } from '@threenative/core'
 import { beachSand } from './sand.js'
-import { beachHeight, coastVisibility } from './beach.js'
+import { beachHeight, coastVisibility, prepareScenery } from './beach.js'
 import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { uniform, texture, positionWorld, mix, vec3, uv } from 'three/tsl'
@@ -18,7 +18,7 @@ import { createViewmodel } from './viewmodel.js'
 import { debrisSites } from './debris.js'
 import { scatterCoast } from './foliage.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { effects } from './effects.js'
+import { effects, uploadParticles } from './effects.js'
 import { casings } from './casings.js'
 import * as T from 'three'
 import { channel } from './sea.js'
@@ -122,7 +122,7 @@ export function hullMaterial(paint: T.MeshStandardMaterial, rust: T.Texture) {
   return plate
 }
 
-export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera' | 'interpolate' | 'beforeRender'>) {
+export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera' | 'interpolate' | 'beforeRender' | 'startup'>) {
   const { scene, camera } = ctx
   const gltf = new GLTFLoader(),
     loader = new T.TextureLoader()
@@ -278,7 +278,15 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
   const scans = scatterCoast(scene, ground, rand, cliffStone, grass, soil)
   const fireTime = uniform(0)
   const village = planVillage(ground)
-  const country = streamInland(ctx.assets, () => inland(ctx, ground, village, fireTime))
+  cottageLights(ctx, ground)
+  let cullVillage: ReturnType<typeof coastVisibility> | undefined
+  const country = streamInland(ctx.assets, async loading => {
+    const group = await inland(ctx, ground, village, fireTime, loading)
+    const buildings = group.children.filter(o => o instanceof T.Mesh)
+    cullVillage = coastVisibility([], buildings, sun, terrainGrids[2])
+    return group
+  })
+  const houses = country.prime()
   const hinterland = country.group
   scene.add(hinterland)
   const waterline: [number, number][] = []
@@ -541,7 +549,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     sea.wake(ship, 53 * ship.scale.z, 18 * ship.scale.x, 0)
     batches.add(ship)
   }
-  const [rocks, kit] = await Promise.all([scans, props, works])
+  const [rocks, kit] = await Promise.all([scans, props, works, houses])
   // Bucket the scattered kit by location and leave small details out of the aerial map.
   const loose = new T.Group()
   loose.name = 'Beach debris'
@@ -577,10 +585,10 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     const { geometry, material, parent } = list[0]
     const vertices = geometry.attributes.position.count
     const indices = geometry.index?.count ?? vertices
-    // Split costly rows along the beach. Leave small props in one draw.
+    // AutoLOD already partitions its placements. Only split large single-detail rows.
     const model = new InstancedModel({
       source: new T.Mesh(geometry, material),
-      cellSize: lodChainOf(geometry) ? 128 : indices * list.length >= 150000 ? 64 : indices * list.length > 72000 ? 128 : false,
+      cellSize: lodChainOf(geometry) ? false : indices * list.length >= 150000 ? 64 : indices * list.length > 72000 ? 128 : false,
     })
     for (const mesh of list) model.add(mesh.matrixWorld)
     staticMeshes.push(...model.build({
@@ -590,17 +598,13 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       receiveShadow: true,
     }))
   }
+  prepareScenery(scene, [...rocks, ...staticMeshes])
   const casualties = fallen(scene, ground, ranger, trauma.scene)
   staticMeshes.push(...casualties.meshes)
   hinterland.add(...roadDetails)
   const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...roadDetails, ...staticMeshes], sun, terrainGrids[2])
-  let cullVillage: ReturnType<typeof coastVisibility> | undefined
   ctx.beforeRender(() => {
-    if (hinterland.visible && country.inland) {
-      const buildings = country.inland.children
-      cullVillage ??= coastVisibility([], buildings.filter(o => o instanceof T.Mesh), sun, terrainGrids[2])
-      cullVillage(camera)
-    }
+    if (hinterland.visible) cullVillage?.(camera)
     sea.setDistance(Math.max(camera.position.y, -camera.position.z))
     casualties.update(cull(camera))
   })
@@ -1064,6 +1068,6 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     }
     animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland, drawView)
     shades.instanceMatrix.needsUpdate = true
-    mist.instanceMatrix.needsUpdate = true
+    uploadParticles(mist)
   }
 }

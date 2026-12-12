@@ -100,7 +100,9 @@ For a second timing pass without CPU sampling, append `--timing-only` to the pro
 
 For the Store art set under the private X11 display, run `tools/capture-lock.sh node tools/profile.mjs --store --paced --timing-only --xvfb`. The Store flag selects public art on the development server. The Xvfb flag disables Chromium’s Vulkan presentation surface while keeping the WebGPU adapter. Check the printed vendor and compare runs with identical flags. A colour clear on this virtual display was limited to about 28 FPS with the usual surface and 60 FPS without it. The same flag is available for `tools/browser.mjs`. These tests measure browser callbacks on a virtual display. They cannot establish physical display throughput.
 
-Append `--crossing` to that Store command to measure the first inland load during an 8.5-second sprint. Compare `worst` and `over33` (longest render interval in milliseconds and count above 33.4 ms) between alternating runs. The check fails if the village was already present, failed to appear or the runner covered less than 30 m.
+Append `--village` to measure village entry, a walk through the street, the village square and the church without a settling delay. `lowestSecond` counts main-camera draws over the slowest rolling second of each sample.
+
+Append `--crossing` to that Store command to measure the first 8.5-second sprint after shader warm-up. Compare `worst` and `over33` (longest render interval in milliseconds and count above 33.4 ms) between alternating runs. The check fails if the village was missing at the start or the runner covered less than 30 m.
 
 ## Movement references
 
@@ -114,4 +116,4 @@ The ThreeNative Store links to https://omaha-beach.threenative.com/. Use a deskt
 
 Run `pnpm build:web` before `wrangler deploy`. The Worker serves only `dist/web`. The Store mode copies reviewed files from `tools/web-assets.txt` and emits credits. Include new runtime assets in that list after checking redistribution rights. A separate route with no script for `omaha-beach.threenative.com/*` lets this custom domain take precedence over the zone's Studio catch-all. Keep it in place between releases.
 
-Run `tools/capture-lock.sh node tools/browser.mjs https://omaha-beach.threenative.com/ live` to check the briefing, village request timing, overview, pause and resume. The prefix names the captures under `~/Downloads/Omaha`. Append `--screens` to resize the open overview through five desktop sizes and check canvas coverage, label clipping and overlaps. The inland assets start streaming after the runner advances eight metres or opens the overview. Hedges and trees use 64-metre world cells. On a slow connection the first overview can open while these assets are still loading.
+Run `tools/capture-lock.sh node tools/browser.mjs https://omaha-beach.threenative.com/ live` to check the briefing, village request timing, overview, pause and resume. The prefix names the captures under `~/Downloads/Omaha`. Append `--screens` to resize the open overview through five desktop sizes and check canvas coverage, label clipping and overlaps. Village geometry and shadows warm up before the landing button activates. Cottage papers stream after the runner advances eight metres or opens the overview. Hedges and trees use 64-metre world cells.

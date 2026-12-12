@@ -241,8 +241,15 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
     }
   }
   const meadow = new T.Scene()
-  await loadFlora(meadow, ground, { model: url => new GLTFLoader().loadAsync(url) })
+  const updateFlora = await loadFlora(meadow, ground, { model: url => new GLTFLoader().loadAsync(url) })
   for (const field of meadow.children) {
+    if (field.name === 'oak' || field.name === 'beech') {
+      let samples = 0
+      field.getHeight = (x, z) => { samples++; return ground(x, z) }
+      field.buildBudgetMs = 0
+      field.update(new T.Vector3(117, 22, -180))
+      assert.ok(samples <= 1024 * field.stats.built, field.name + ' sampled ' + samples + ' heights')
+    }
     if (['meadowgrass', 'drygrass', 'tussock'].includes(field.name)) {
       const { material } = field.parts[0]
       assert.ok(material.normalNode, field.name + ' must light both blade faces from the sky')
@@ -253,6 +260,15 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
     assert.ok(field.place({ x: -65, z: -118 }, out))
     assert.ok(out.y < ground(-65, -118))
   }
+  const grasses = meadow.children.filter(field => ['drygrass', 'meadowgrass', 'tussock'].includes(field.name))
+  const updates = grasses.map(field => t.mock.method(field, 'update', () => {}))
+  const eye = new T.PerspectiveCamera()
+  eye.position.set(117, 22, -180)
+  for (let frame = 1; frame <= 3; frame++) {
+    updateFlora(eye)
+    assert.equal(updates.reduce((n, fn) => n + fn.mock.callCount(), 0), frame)
+  }
+  assert.ok(updates.every(fn => fn.mock.callCount() === 1))
   assert.ok(stems > 150)
   assert.equal(Object.keys(gaps).length, 4, JSON.stringify(gaps))
   assert.ok(
@@ -462,6 +478,12 @@ test('roof flames and smoke follow streamed village visibility', async t => {
   const render = await effects(scene, ground, tank, new T.PerspectiveCamera(), tank.clone(), new T.Mesh())
   const frame = visible => {
     render(3, () => {}, battle, () => {}, visible)
+    for (const layer of scene.children.filter(o => o.geometry?.attributes.atlasFrame)) {
+      for (const attr of [layer.instanceMatrix, layer.geometry.attributes.atlasFrame]) {
+        assert.notEqual(attr.usage, T.DynamicDrawUsage, "do not resend unchanged buffers between ticks")
+        assert.deepEqual(attr.updateRanges, layer.count ? [{ start: 0, count: layer.count * attr.itemSize }] : [], layer.name)
+      }
+    }
     return [1, 2].map(order => scene.children.find(o => o.isInstancedMesh && o.renderOrder === order).count)
   }
   const [smoke, flames] = frame(false)

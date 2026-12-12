@@ -19,6 +19,45 @@ export function partition(mesh: T.SkinnedMesh, wound: string, side: number) {
   return parts
 }
 
+// Clones share the same triangle layout. Only the deformed positions depend on this frame.
+function layout(mesh: T.SkinnedMesh, wound: string, side: number) {
+  const [body, ...pieces] = partition(mesh, wound, side)
+  const geometry = mesh.geometry.clone().setIndex(body)
+  const unique: number[] = []
+  const slot = new Int32Array(geometry.attributes.position.count).fill(-1)
+  const parts = pieces.filter(ids => ids.length).map(ids => {
+    const source = new T.BufferGeometry().setIndex(ids)
+    source.attributes = { ...mesh.geometry.attributes }
+    source.deleteAttribute('skinIndex')
+    source.deleteAttribute('skinWeight')
+    const from = ids.map(id => {
+      if (slot[id] < 0) slot[id] = unique.push(id) - 1
+      return slot[id]
+    })
+    return { from, template: source.toNonIndexed() }
+  })
+  return { geometry, parts, unique, positions: new Float32Array(3 * unique.length) }
+}
+
+type Layouts = Record<'left' | 'right' | 'waist' | 'burst', ReturnType<typeof layout>>
+const layouts = new WeakMap<T.BufferGeometry, Layouts>()
+export function prepareUniform(mesh: T.SkinnedMesh) {
+  const source = mesh.geometry
+  let variants = layouts.get(source)
+  if (!variants) {
+    variants = {
+      left: layout(mesh, 'leg', -1), right: layout(mesh, 'leg', 1),
+      waist: layout(mesh, 'waist', 1), burst: layout(mesh, 'burst', 1),
+    }
+    layouts.set(source, variants)
+    source.addEventListener('dispose', () => {
+      for (const variant of Object.values(variants!)) variant.geometry.dispose()
+      layouts.delete(source)
+    })
+  }
+  return variants
+}
+
 const stainMaterial = new T.MeshBasicMaterial({
   vertexColors: true, transparent: true, blending: T.MultiplyBlending,
   premultipliedAlpha: true, depthWrite: false, fog: false,
@@ -30,7 +69,9 @@ export function separate(root: T.Object3D, assets: T.Group, wound: string, side:
   // Refresh AttachedBindMode inverse after the actor moves, before sampling skinned vertices.
   mesh.updateMatrixWorld(true)
   const original = mesh.geometry
-  const [body, ...pieces] = partition(mesh, wound, side)
+  const variants = prepareUniform(mesh)
+  const variant = wound === 'leg' ? (side < 0 ? variants.left : variants.right)
+    : wound === 'burst' ? variants.burst : variants.waist
   const hips = root.getObjectByName('Hips')!
   const stump = assets.getObjectByName('Stump')!
   const cap = (wound === 'leg' ? stump : assets.getObjectByName('Waist')!).clone()
@@ -38,15 +79,17 @@ export function separate(root: T.Object3D, assets: T.Group, wound: string, side:
   cap.position.set(wound === 'leg' ? .43 * side : 0, -.12, 0)
   hips.add(cap)
   // Bake only the detached triangles in their current animated pose.
-  const fragments = pieces.filter(ids => ids.length).map((ids, i) => {
-    const g = original.clone().setIndex(ids).toNonIndexed()
-    const p = g.attributes.position, point = new T.Vector3()
-    for (let j = 0; j < ids.length; j++) {
-      mesh.getVertexPosition(ids[j], point).applyMatrix4(mesh.matrixWorld)
-      p.setXYZ(j, point.x, point.y, point.z)
+  const { unique, positions } = variant
+  const point = new T.Vector3()
+  for (let i = 0; i < unique.length; i++)
+    mesh.getVertexPosition(unique[i], point).applyMatrix4(mesh.matrixWorld).toArray(positions, 3 * i)
+  const fragments = variant.parts.map(({ from, template }, i) => {
+    const g = template.clone()
+    const p = g.attributes.position
+    for (let j = 0; j < from.length; j++) {
+      const k = 3 * from[j]
+      p.setXYZ(j, positions[k], positions[k+1], positions[k+2])
     }
-    g.deleteAttribute('skinIndex')
-    g.deleteAttribute('skinWeight')
     g.computeVertexNormals()
     g.computeBoundingBox()
     const part = new T.Mesh(g, mesh.material)
@@ -66,7 +109,7 @@ export function separate(root: T.Object3D, assets: T.Group, wound: string, side:
     const v = velocity.clone().multiplyScalar(.55).add(new T.Vector3(sign * 2.7, 1.6, -sign * 1.2))
     return { part, v, sign, resting: false }
   })
-  mesh.geometry = original.clone().setIndex(body)
+  mesh.geometry = variant.geometry
   let stain: T.Mesh | undefined
   return {
     settle(center: T.Vector3, ground: (x: number, z: number) => number) {
@@ -111,7 +154,6 @@ export function separate(root: T.Object3D, assets: T.Group, wound: string, side:
       return fragments.every(f => f.resting)
     },
     reset() {
-      mesh.geometry.dispose()
       mesh.geometry = original
       stain?.removeFromParent()
       stain?.geometry.dispose()

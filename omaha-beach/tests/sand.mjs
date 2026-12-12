@@ -42,3 +42,24 @@ test('sand craters change walking height, eject sand, erase prints and reset on 
   assert.equal(height(),2)
   assert.ok(grid.attributes.color.array.every(c => c === 1))
 })
+
+test('terrain queries reuse the stretched grid search while reading live elevations', () => {
+  const grid = new PlaneGeometry(2, 2, 460, 155).rotateX(-Math.PI / 2)
+  const p = grid.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i), v = (1 - p.getZ(i)) / 2
+    const x = 152 * u + 713 * u ** 7, z = -66 - 148 * v - 606 * v ** 8
+    p.setXYZ(i, x, x + z, z)
+  }
+  let reads = 0
+  p.array = new Proxy(p.array, { get(a, key) { reads++; return a[key] } })
+  beachHeight(grid, 0, -100)
+  reads = 0
+  for (let i = 0; i <= 100; i++) {
+    const x = 17.3 * i - 865, z = -820 + 7.54 * i
+    assert.ok(Math.abs(beachHeight(grid, x, z) - (x + z)) < .001)
+  }
+  assert.ok(reads < 1500, reads + ' packed coordinate reads')
+  p.setY(0, 42)
+  assert.equal(beachHeight(grid, -865, -820), 42)
+})

@@ -28,8 +28,7 @@ section,
 footer,
 #timer,
 #mark,
-#brief,
-progress {
+#brief {
   position: absolute;
 }
 header {
@@ -89,11 +88,6 @@ footer {
   bottom: 4%;
   font-size: clamp(9px, .96vw, 14px);
 }
-progress {
-  right: 4%;
-  bottom: 12%;
-  width: 15%;
-}
 #mark {
   white-space: nowrap;
   text-align: center;
@@ -113,20 +107,10 @@ i {
 main:has(#brief:not([hidden])) {
   background: linear-gradient(60deg, #040b15de, transparent 65%);
 }
-main:has(#brief:not([hidden])) :is(section, progress, #mark) {
+main:has(#brief:not([hidden])) :is(section, #timer, #mark) {
   display: none;
 }
 
-progress {
-  appearance: none;
-  height: 5px;
-}
-progress::-webkit-progress-bar {
-  background: #ffffff52;
-}
-progress::-webkit-progress-value {
-  background: #ffdc92;
-}
 #player {
   line-height: 1;
   position: absolute;
@@ -161,9 +145,13 @@ progress::-webkit-progress-value {
 #aid {
   left: 50%;
   top: 65%;
-  background: #0a181ccc;
-  padding: 10px 16px;
-  border-bottom: 2px solid #b8dfc9;
+  text-align: center;
+  background: linear-gradient(90deg, transparent, #08191ce6 14% 86%, transparent);
+  padding: .8em 4em;
+  font-size: clamp(11px, .95vw, 17px);
+  line-height: 1.4;
+  width: max-content;
+  max-width: 70vw;
 }
 #aid.courier { top: 21%; }
 #aid.note { top: 13%; }
@@ -266,7 +254,7 @@ main:has(#atlas:not([hidden])) {
 #landings label:has(:checked) { background: #493921e0; border-color:#ffd584 }
 #landings label:hover, #landings label:focus-within { outline: 1px solid #fff9 }
 /* Leave the shoreline clear for the runner at either end of the beach. */
-main:has(#atlas:not([hidden])) :is(progress,footer) { display:none }
+main:has(#atlas:not([hidden])) footer { display:none }
 main:has(#atlas:not([hidden])) section {
   bottom: 2%;
   display: flex;
@@ -283,6 +271,14 @@ main:has(#atlas:not([hidden])) h2 { font-size: clamp(17px,1.9vw,32px) }
 #support a {
   color: inherit;
   pointer-events: auto;
+}
+@media (max-height: 680px) {
+  #brief { bottom: 12.5% }
+  h1 { font-size: min(8vw, 12vh) }
+  p { font-size: clamp(14px, 2.6vh, 17px); max-width: 26em }
+  #landings { margin: 1em 0 }
+  #landings label { padding-block: 7px }
+  button { padding-block: 12px }
 }
 #atlas svg {
   position: absolute;
@@ -301,60 +297,116 @@ main:has(#atlas:not([hidden])) h2 { font-size: clamp(17px,1.9vw,32px) }
   border: 1px solid #f5d79a;
 }
 
-/* Keep full mission text and controls on the briefing and overview. */
+/* The objective stays readable even when its location is behind the runner. */
 main:has(#brief[hidden]) footer,
-main:has(#brief[hidden]):has(#atlas[hidden]) :is(header,section > small:first-child,h2),
+main:has(#brief[hidden]):has(#atlas[hidden]) header,
 main:has(#brief:not([hidden]),#atlas:not([hidden])) :is(#vitals,#supply,#shock),
-#atlas:not([hidden]) ~ #mark span { display:none }
+#mark span { display:none }
+
 main:has(#brief[hidden]):has(#atlas[hidden]) {
-  background: linear-gradient(#22233317,transparent 36%,#18142030);
+  background: radial-gradient(ellipse 43vw 20vh at 8% 0%, #071018a8, transparent),
+    linear-gradient(#22233317, transparent 36%, #18142030);
   box-shadow: inset 0 0 14vw #0f09195e;
 }
-#vitals,#supply,#atlas[hidden] ~ #mark,#atlas[hidden] ~ #timer {
-  font: 400 clamp(12px,1.15vw,22px)/1.17 Arial,sans-serif;
-  letter-spacing:.025em;
-  color:#e0ddd4;
-  text-shadow:0 1px 3px #000,0 0 6px #000b;
+#atlas[hidden] ~ #mark, #vitals, #supply, #atlas[hidden] ~ #timer, section {
+  text-shadow: 0 1px 3px #000, 0 0 7px #000a;
 }
-#vitals,#supply { position:absolute; bottom:4%; }
-#vitals { left:5%; display:flex; align-items:center; gap:.5em; opacity:.84 }
-#vitals em {
-  width:1.34em; height:1.34em; text-align:center;
-  font:normal 2.1em/1.34 Arial,sans-serif;
-  border:2px solid #ded9c8; border-bottom-color:transparent;
-  border-radius:50%; box-shadow:0 -1px 2px #0006;
+main:has(#atlas[hidden]) section {
+  top: 5%;
+  bottom: auto;
+  border-left: 3px solid #efc481;
+  padding-left: clamp(10px, .96vw, 20px);
+  font-size: clamp(11px, .85vw, 17px);
+}
+main:has(#atlas[hidden]) section small { font-size: 1em }
+main:has(#atlas[hidden]) h2 {
+  margin: .23em 0 0;
+  font: 600 clamp(17px, 1.46vw, 31px)/1.12 system-ui, sans-serif;
+  text-transform: none;
+  letter-spacing: .005em;
+}
+main:has(#atlas[hidden]) #relay {
+  position: fixed;
+  bottom: 11%;
+  left: 4%;
+  max-width: 48vw;
+  line-height: 1.5;
+  letter-spacing: .06em;
+}
+#atlas[hidden] ~ #mark {
+  font: 700 clamp(12px, .98vw, 20px)/1 monospace;
+  letter-spacing: .015em;
+}
+#atlas[hidden] ~ #mark i {
+  width: .91em;
+  height: .91em;
+  margin: 0;
+  background: radial-gradient(circle, #ffe2a8 0 23%, #1b170ec9 26%);
+  border: 2px solid #ffcf78;
+  box-shadow: 0 0 0 1px #261a09, 0 0 .65em #17100f;
+}
+#atlas[hidden] ~ #mark strong {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + .75em);
+  padding: .35em .95em;
+  background: radial-gradient(ellipse closest-side, #101315a8 35%, transparent);
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}
+#atlas[hidden] ~ #timer {
+  color: #ffce90;
+  font-size: clamp(23px, 2.15vw, 46px);
+  line-height: 1;
+  top: 5%;
+}
+#atlas[hidden] ~ #timer::before {
+  content: "";
+  display: inline-block;
+  width: .56em;
+  height: .56em;
+  margin-right: .33em;
+  border: 2px solid;
+  border-radius: 50%;
+  background: linear-gradient(currentColor 0 0) center 20% / 2px 42%,
+    linear-gradient(45deg, transparent 40%, currentColor 41% 57%, transparent 58%) 70% 70% / 35% 35%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 2px #000);
+}
+#vitals, #supply { position: absolute; bottom: 5%; }
+#vitals {
+  left: 4%;
+  display: flex;
+  gap: .55em;
+  align-items: center;
+  color: #a2dbb6;
+}
+#vitals:has(.low) { color: #ff957a }
+#vitals svg {
+  width: clamp(19px, 1.64vw, 34px);
+  height: auto;
+  filter: drop-shadow(0 1px 2px #000);
 }
 #vitals progress {
-  position:static; width:23vw;
-  height:clamp(5px,.73vw,14px); background:#15171a99;
+  appearance: none;
+  width: clamp(130px, 15vw, 340px);
+  height: clamp(6px, .5vw, 11px);
+  color: inherit;
+  background: #10191bd6;
+  border: 0;
+  mask: repeating-linear-gradient(90deg, black 0 calc(20% - 2px), transparent 0 20%);
 }
-progress::-webkit-progress-bar { background:#10141670 }
-progress::-webkit-progress-value { background:#4e8166 }
-progress.low::-webkit-progress-value { background:#ab3942 }
-progress.low::-moz-progress-bar { background:#ab3942 }
-#supply { right:9.5%; text-align:right }
-#supply span { font-size:2.8em; line-height:1; font-weight:300; display:inline-block; transform:scaleX(.8) }
-#supply sup { vertical-align:top; font-size:1.08em; line-height:1.6 }
-#supply div { margin-top:.12em }
-#atlas[hidden] ~ #mark {
-  display:flex; flex-direction:column; align-items:center;
-  transform:translate(-50%,calc(-100% + .7em));
-  max-width:17vw; white-space:normal;
+progress::-webkit-progress-bar { background: transparent }
+progress::-webkit-progress-value { background: currentColor }
+progress::-moz-progress-bar { background: currentColor }
+#supply { right: 5%; text-align: right; font-size: clamp(11px, .84vw, 18px) }
+#supply span { font: 400 3em/1 Anton; letter-spacing: .03em }
+#supply sup { vertical-align: baseline; font-size: 1.25em }
+#supply sup::before { content: ' / '; color: #ffdb98 }
+#supply div { margin-top: .4em; text-transform: uppercase; letter-spacing: .11em }
+@media (max-height: 650px), (min-aspect-ratio: 2/1) {
+  #atlas[hidden] ~ #mark strong { top: calc(100% + .75em); bottom: auto }
 }
-#atlas[hidden] ~ #mark[hidden] { display:none }
-#atlas[hidden] ~ #mark span,#atlas[hidden] ~ #mark strong {
-  background:linear-gradient(90deg,transparent,#100e1666,transparent);
-  width:100%; padding:.17em .3em; box-sizing:border-box;
-}
-#atlas[hidden] ~ #mark span { border-top:2px solid #742339bf }
-#atlas[hidden] ~ #mark strong { border-bottom:2px solid #742339bf; font-weight:500 }
-#atlas[hidden] ~ #mark i {
-  order:1; border:1px solid #ede5d5bf; border-radius:50%;
-  width:1.23em; height:1.23em; margin:.52em 0 0;
-  background:#17171aaa; transform:none; font-style:normal;
-}
-#atlas[hidden] ~ #mark i::before { content:'★' }
-#atlas[hidden] ~ #timer { color:#ffe1cd; font-size:1.7em }
 #shock {
   opacity:0; position:absolute; inset:0; margin:auto; width:43vh; height:43vh;
   border-radius:50%; border-top:1.2vh solid #8f0019;

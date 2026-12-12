@@ -21,7 +21,7 @@ import {
 } from 'three/tsl'
 import type { ICtx } from '@threenative/core'
 import { WorldCells } from '@threenative/core/world'
-import { loadInlandAssets } from './stream.js'
+import { cottagePapers, loadInlandAssets } from './stream.js'
 import { yardOrigin, trenchYard, westPost, rooms, ledgerRoom, ledger, familyNotes, houses, church, churchyard, graves, market, aidPost, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
@@ -403,15 +403,33 @@ export async function hedgeCells(
   })
 }
 
+// Keep the light count stable when the village comes into view.
+export function cottageLights(ctx: Pick<ICtx, 'scene' | 'camera' | 'beforeRender'>, ground: (x: number, z: number) => number) {
+  // The cottages are over 80 m apart. Share one pair of pendant lights across them.
+  const pendants = [new T.PointLight(0xffc78a, 0, 4.4), new T.PointLight(0xffc78a, 0, 4.4)]
+  ctx.scene.add(...pendants)
+  ctx.beforeRender(() => {
+    const { x, z } = ctx.camera.position
+    const room = rooms.find(({ home: [a, b] }) => Math.abs(a - x) < 24 && Math.abs(b - z) < 24)
+    for (const light of pendants) light.intensity = room ? 13 : 0
+    if (!room) return
+    const [a, b] = room.home
+    const y = ground(a, b) + 2.16
+    pendants[0].position.set(a - 1.51, y, b - 0.2)
+    pendants[1].position.set(a + 1.51, y, b - 0.2)
+  })
+}
+
 export async function inland(
-  ctx: Pick<ICtx, 'scene' | 'camera' | 'assets' | 'add' | 'beforeRender'>,
+  ctx: Pick<ICtx, 'scene' | 'camera' | 'assets' | 'add' | 'beforeRender' | 'startup'>,
   ground: (x: number, z: number) => number,
   { buildings, rand }: ReturnType<typeof planVillage>,
   fireTime = uniform(0),
+  loading = false,
 ) {
   const group = new T.Group()
   group.name = 'Inland'
-  const [render, stone, stoneN, wood, woodN, page, concrete, bush, oak, props, fern, families, gorse, residences, yard] =
+  const [render, stone, stoneN, wood, woodN, concrete, bush, oak, props, fern, gorse, residences, yard] =
     await loadInlandAssets(ctx.assets)
   for (const mesh of yard.scene.children) {
     const section = mesh.clone()
@@ -422,7 +440,7 @@ export async function inland(
   // Spend spare beach frames on scenery. A map or inland arrival needs it immediately.
   let start = performance.now()
   async function pace() {
-    if (ctx.camera.position.y > 7 || ctx.camera.position.z <= -20 || performance.now() - start < 2.5) return
+    if (loading || ctx.camera.position.y > 7 || ctx.camera.position.z <= -20 || performance.now() - start < 2.5) return
     await new Promise<void>(resolve => {
       const off = ctx.beforeRender(() => { off(); resolve() })
     })
@@ -586,20 +604,7 @@ export async function inland(
     }
     piece(x, y + 0.81, z - side * 0.19, 2.08, 0.21, 0.06, oak, -side * 0.15, joinery)
   }
-  // The cottages are over 80 m apart. Share one pair of pendant lights across them.
-  const pendants = [new T.PointLight(0xffc78a, 13, 4.4), new T.PointLight(0xffc78a, 13, 4.4)]
-  group.add(...pendants)
-  ctx.beforeRender(() => {
-    const { x, z } = ctx.camera.position
-    const room = rooms.find(({ home: [a, b] }) => Math.abs(a - x) < 24 && Math.abs(b - z) < 24)
-    for (const light of pendants) light.intensity = room ? 13 : 0
-    if (!room) return
-    const [a, b] = room.home
-    const y = ground(a, b) + 2.16
-    pendants[0].position.set(a - 1.51, y, b - 0.2)
-    pendants[1].position.set(a + 1.51, y, b - 0.2)
-  })
-  // Leave the interactive papers and breakfast settings in the mission layer.
+  const papers = cottagePapers(ctx)
   for (const room of rooms) {
     const { home: [x, z], table: [tx, tz] } = room
     const y = ground(x, z), oak = 0xa37f5a
@@ -610,9 +615,7 @@ export async function inland(
     if (room === ledgerRoom) {
       const [lx, lz] = ledger
       const pages = new T.PlaneGeometry()
-      page.colorSpace = T.SRGBColorSpace
-      page.anisotropy = 4
-      finishes.set(pages, new T.MeshBasicMaterial({ map: page, color: 0xc9bfae }))
+      finishes.set(pages, papers.pages)
       const yaw = Math.PI / 2 - 0.075
       piece(lx, surface + 0.01, lz, 0.67, 0.02, 0.43, 0x71351f, 0, joinery, yaw)
       piece(lx, surface + 0.035, lz, 0.64, 0.03, 0.4, cream, 0, trim, yaw)
@@ -637,8 +640,7 @@ export async function inland(
       const letter = new T.PlaneGeometry()
       const uv = letter.attributes.uv
       for (let i = 0; i < uv.count; i++) uv.setY(i, (uv.getY(i) + Number(note.west)) / 2)
-      families.colorSpace = T.SRGBColorSpace
-      finishes.set(letter, new T.MeshBasicMaterial({ map: families, color: 0xc9bfae }))
+      finishes.set(letter, papers.letters)
       // Rest on the schoolbooks in Vierville and directly on the table in Colleville.
       piece(nx, surface + (note.west ? 0.198 : 0.004), nz, 0.38, 0.253, 1, 0xffffff, -Math.PI/2, letter, Math.PI/2 - 0.08)
     }

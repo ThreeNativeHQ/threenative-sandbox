@@ -1,8 +1,36 @@
-import { InstancedModel } from '@threenative/core'
-import type * as T from 'three'
+import { InstancedModel, mergeByMaterial } from '@threenative/core'
+import * as T from 'three'
+import { mergeAttributes } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rooms, ledgerRoom, villages } from './inland-layout.js'
 import type { planVillage } from './inland.js'
 import { barricades, carts, rubble, walls, wells } from './village-sites.js'
+
+// Bake each module once. Keep the glass separate so Three can sort it.
+export function villageKit(source: T.Group) {
+  const kit = new T.Group()
+  for (const model of source.children) {
+    const module = new T.Group()
+    module.name = model.name
+    const parts = mergeByMaterial(model, {
+      label: model.name,
+      skip(mesh) {
+        if (Array.isArray(mesh.material) || !mesh.material.transparent) return false
+        module.add(mesh.clone())
+        return true
+      },
+      onGroup(mesh, sources) {
+        // The engine carries normals and UVs. Retain Blender's vertex paint as well.
+        const colors = mergeAttributes(sources.map(s => s.geometry.attributes.color as T.BufferAttribute))
+        if (!colors || colors.count !== mesh.geometry.attributes.position.count)
+          throw new Error('Missing village paint on ' + model.name)
+        mesh.geometry.setAttribute('color', colors)
+      },
+    })
+    module.add(...parts)
+    kit.add(module)
+  }
+  return kit
+}
 
 export function dressVillage(
   group: T.Group,
@@ -53,6 +81,13 @@ export function dressVillage(
     place('Tiles', x, z, radius / 1.37, i * 2.4)
     if (radius > 2) place('Wood', x, z, 1, i * 0.73)
   }
-  for (const [name, batch] of models)
-    batch.build({ name: 'Bourg ' + name, parent: group, castShadow: true, receiveShadow: true })
+  for (const [name, batch] of models) {
+    const meshes = batch.build({ name: 'Bourg ' + name, parent: group, castShadow: true, receiveShadow: true })
+    // Keep the shell at every distance. Only the contents behind the windows disappear.
+    for (const mesh of meshes) {
+      const material = mesh.material
+      if (!Array.isArray(material) && /^(jug_01|mantel_clock_01|painted_wooden_cabinet_02|wooden_bookshelf_worn|Pendant)/.test(material.name))
+        mesh.userData.drawDistance = 64
+    }
+  }
 }

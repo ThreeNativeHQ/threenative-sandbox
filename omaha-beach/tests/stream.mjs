@@ -1,7 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, RepeatWrapping } from 'three'
+import { Group, RepeatWrapping, Texture } from 'three'
+import { pmremTexture } from 'three/tsl'
 import { createServer } from 'vite'
+
+test('the installed Three build supports ThreeNative environment warm-up', () => {
+  assert.equal(typeof pmremTexture(new Texture()).constructor.prepareTextureAsync, 'function')
+})
 
 async function loadStream(t) {
   const server = await createServer({
@@ -21,12 +26,13 @@ test('inland loads once after startup and the map can bypass unfinished prefetch
   const assets = {
     prefetch(list) { paths = list; return promise },
     texture(path, options) { return { path, options } },
-    model(path, options) { return { path, options } },
+    model(path, options) { return { path, options, scene: new Group() } },
   }
   let builds = 0
   const build = async () => { builds++; return prefab }
   const country = streamInland(assets, build)
   const loads = await loadInlandAssets(assets)
+  const deferred = loads.map(load => load.path).filter(path => path !== '/village/houses.glb')
   assert.equal(paths, undefined)
   assert.equal(loads[2].options.data, true)
   assert.equal(loads[0].options.wrap, RepeatWrapping)
@@ -34,7 +40,7 @@ test('inland loads once after startup and the map can bypass unfinished prefetch
     assert.equal(loads.find(asset => asset.path === path).options.whole, true)
   assert.equal(builds, 0)
   country.update({ z: 15, y: 2 })
-  assert.deepEqual(paths, loads.map(load => load.path))
+  assert.deepEqual(paths, deferred)
   assert.equal(builds, 0)
   country.update({ z: 201, y: 152 })
   country.update({ z: -65, y: 4 })
@@ -43,7 +49,7 @@ test('inland loads once after startup and the map can bypass unfinished prefetch
   assert.equal(country.inland, prefab)
   assert.deepEqual(country.group.children, [prefab])
   country.update({ z: 15, y: 2 })
-  assert.deepEqual(paths, loads.map(load => load.path))
+  assert.deepEqual(paths, deferred)
   assert.equal(builds, 1)
   const warm = streamInland(assets, build)
   warm.update({ z: 24, y: 2 })
@@ -100,4 +106,50 @@ test('late prefetch settlement cannot bypass the approach and retry gates', asyn
   assert.equal(build.mock.callCount(), 2)
   assert.equal(prefetch.mock.callCount(), 1)
   assert.deepEqual(country.group.children, [country.inland])
+})
+
+test('startup prepares the village once and leaves a failed load eligible for streaming', async t => {
+  const { streamInland } = await loadStream(t)
+  const prefetch = t.mock.fn(async () => {})
+  const build = t.mock.fn(async () => new Group())
+  const country = streamInland({ prefetch }, build)
+  await country.prime()
+  country.update({ z: -72, y: 12 })
+  assert.deepEqual(country.group.children, [country.inland])
+  assert.equal(build.mock.callCount(), 1)
+  assert.equal(prefetch.mock.callCount(), 0)
+
+  t.mock.method(console, 'warn', () => {})
+  build.mock.mockImplementationOnce(async () => { throw new Error('offline') })
+  const retry = streamInland({ prefetch }, build)
+  await retry.prime()
+  assert.equal(retry.inland, undefined)
+  retry.update({ z: -72, y: 12 })
+  await new Promise(setImmediate)
+  assert.ok(retry.inland)
+  assert.equal(prefetch.mock.callCount(), 1)
+})
+
+test('paper requests ignore the warm-up camera and start once on approach', async t => {
+  const { cottagePapers } = await loadStream(t)
+  const texture = t.mock.fn(async () => new Texture())
+  const camera = { position: { y: 0, z: 0 } }
+  const startup = { phase: 'observing' }
+  let frame
+  const papers = cottagePapers({
+    assets: { texture }, camera, startup,
+    beforeRender(fn) { frame = fn; return () => { frame = undefined } },
+  })
+  frame()
+  assert.equal(texture.mock.callCount(), 0)
+  startup.phase = 'ready'
+  camera.position.z = 24
+  frame()
+  assert.equal(texture.mock.callCount(), 0)
+  camera.position.z = 16
+  frame()
+  await new Promise(setImmediate)
+  assert.equal(frame, undefined)
+  assert.equal(texture.mock.callCount(), 2)
+  assert.ok(papers.pages.map && papers.letters.map)
 })

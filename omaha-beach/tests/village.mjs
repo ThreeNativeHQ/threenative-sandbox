@@ -57,6 +57,12 @@ test('village models and planting fit the streets, cottage entrances and story t
   t.after(() => server.close())
   const { planVillage, roofFires } = await server.ssrLoadModule('/src/inland.ts')
   const { houses, rooms, church, solids, isRoad } = await server.ssrLoadModule('/src/inland-layout.js')
+  const { isLane } = await server.ssrLoadModule('/src/inland-layout.js')
+  for (const [x, z, w, d] of solids) {
+    for (const margin of [0.28, 2, 3]) {
+      assert.ok(isLane(x + w + margin - 0.01, z - d - margin + 0.01, margin))
+    }
+  }
   const { borders } = await server.ssrLoadModule('/src/fern.ts')
   for (const [x, z, w, d] of [...rooms.map(r => r.home), church]) {
     const plants = borders.filter(p => Math.abs(p.z - z - d) < 1.5 && Math.abs(p.x - x) < w + 1)
@@ -84,10 +90,27 @@ test('village models and planting fit the streets, cottage entrances and story t
   })
   const group = new Group()
   const { buildings } = planVillage(() => 0)
-  const { dressVillage } = await server.ssrLoadModule('/src/village-props.ts')
-  dressVillage(group, () => 0, scene, buildings)
+  const { dressVillage, villageKit } = await server.ssrLoadModule('/src/village-props.ts')
+  const kit = villageKit(scene)
+  function triangles(root) {
+    let count = 0
+    root.traverse(o => { if (o.isMesh) count += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 })
+    return count
+  }
+  assert.equal(triangles(kit), triangles(scene))
+  dressVillage(group, () => 0, kit, buildings)
+  assert.ok(group.children.some(mesh => mesh.material.name === 'mantel_clock_01' && mesh.userData.drawDistance === 64))
   group.updateMatrixWorld(true)
   assert.ok(group.children.length && group.children.every(child => child.isInstancedMesh))
+  const draws = new Set()
+  for (const mesh of group.children) {
+    const { color, position, normal, uv } = mesh.geometry.attributes
+    assert.ok([color, normal, uv].every(a => a?.count === position.count), mesh.name)
+    if (mesh.material.transparent) continue
+    const key = mesh.name.split(':').slice(0, 2).join(':') + ':' + mesh.material.uuid
+    assert.ok(!draws.has(key), 'duplicate material draw ' + mesh.name)
+    draws.add(key)
+  }
   assert.equal(scene.children.length, 22)
   const deployed = new Set(group.children.map(child => child.name.split(':')[0]))
   for (const model of scene.children) assert.ok(deployed.has(model.name.replace('Bourg_', 'Bourg ')), model.name)

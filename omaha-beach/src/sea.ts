@@ -1,11 +1,14 @@
 import { craft, wrecks } from './run.js'
+import { surfWindow } from './beach.js'
 import * as T from 'three'
-import { MeshBasicNodeMaterial } from 'three/webgpu'
+import { MeshBasicNodeMaterial, type Node } from 'three/webgpu'
 import {
   uniform,
   float,
   positionGeometry,
+  positionView,
   positionWorld,
+  cameraWorldMatrix,
   texture,
   vec3,
   mix,
@@ -14,8 +17,61 @@ import {
   vec2,
   equirectUV,
   reflect,
+  fog,
+  densityFogFactor,
+  reference,
+  renderGroup,
+  vec4,
 } from 'three/tsl'
-import { WaveField } from '@threenative/core'
+import { RippleField, WaveField } from '@threenative/core'
+
+type Wader = { x: number; z: number; phase: number; yaw: number; down: boolean }
+
+// The opening squad crosses a 24 m strip. Let the sea carry each footprint away from the leg.
+export function footWakes() {
+  const field = new RippleField({
+    size: 24, resolution: 80, step: 1 / 30, speed: 1.65, damping: 3.2,
+    foamHalfLife: .65, current: { x: .07, z: -.19 },
+  })
+  const pixels = new Uint8ClampedArray(field.height.length * 4)
+  const map = new T.DataTexture(new Uint8Array(pixels.buffer), field.resolution, field.resolution)
+  map.magFilter = map.minFilter = T.LinearFilter
+  const center = uniform(new T.Vector2())
+  const steps = new WeakMap<Wader, number>()
+  let squad: Wader[] | undefined, time = 0
+  function update(t: number, troops: Wader[]) {
+    const version = field.version
+    if (squad !== troops || t < time) {
+      field.reset()
+      field.recenter(troops[0].x, 12)
+      center.value.set(field.centerX, field.centerZ)
+      squad = troops
+      time = t
+    } else if (t === time) return
+    for (const unit of troops) {
+      if (unit.down || unit.z < 0 || !field.contains(unit.x, unit.z, .5)) continue
+      const step = Math.floor(unit.phase / Math.PI)
+      const previous = steps.get(unit)
+      steps.set(unit, step)
+      if (t === time || previous === undefined || step === previous) continue
+      const side = step % 2 ? .13 : -.13
+      field.impulse(unit.x + side * Math.cos(unit.yaw), unit.z - side * Math.sin(unit.yaw), .32, 1.4, 1)
+    }
+    field.advance(t - time)
+    time = t
+    if (version === field.version) return
+    // Pack the slope and foam into one filtered lookup. Leave the clamped border flat.
+    const { height, foam, resolution: n } = field
+    for (let i = 0; i < height.length; i++) {
+      const edge = i < n || i >= height.length - n || i % n === 0 || i % n === n - 1
+      pixels[4*i] = edge ? 128 : 128 + (height[i-1] - height[i+1]) * 480
+      pixels[4*i+1] = edge ? 128 : 128 + (height[i-n] - height[i+n]) * 480
+      pixels[4*i+2] = foam[i] * 255
+    }
+    map.needsUpdate = true
+  }
+  return { field, map, center, update }
+}
 
 // Store signed hull distance and obstacle radius once. Animation only distorts the foam edge.
 const surfWidth = 416, surfDepth = 48, shoreZ = -6
@@ -75,6 +131,21 @@ export function shipWakes() {
   return { map, stamp }
 }
 
+// A break in the cloud deck lights the mist, the sky and its reflection in the same direction.
+const opening = vec3(0.53, 0.28, -1).normalize()
+const haze = (ray: Node<'vec3'>) =>
+  mix(color(0x748490), color(0xffcf99), ray.dot(opening).max(0).pow(10).mul(0.52))
+export function overcast(sky: T.Texture, ray: Node<'vec3'>, mip: number) {
+  const direction = vec3(ray.x, ray.y.mul(2.15).add(0.12), ray.z).normalize()
+  // Fixed mip levels keep the longitude seam out of the sky and choppy reflections stable.
+  const clouds = texture(sky, equirectUV(direction).add(vec2(0.138, 0)), float(mip)).rgb
+  const alignment = ray.dot(opening).max(0)
+  const glow = alignment.pow(8).mul(0.46).add(alignment.pow(80).mul(1.46))
+  const storm = clouds.mul(clouds.mul(1.22).add(vec3(0.06, 0.14, 0.21)))
+  const light = clouds.mul(clouds).mul(3.2).add(0.06).mul(glow).mul(vec3(1, 0.68, 0.37))
+  return mix(haze(ray), storm.add(light), ray.y.smoothstep(0.01, 0.24))
+}
+
 export function channel(
   scene: T.Scene,
   ripples: T.Texture,
@@ -115,23 +186,28 @@ export function channel(
     const source = 2 * (Math.floor(i / stride) * (geo.parameters.widthSegments + 1) + i % stride)
     far.attributes.position.setXYZ(i, p.getX(source), p.getY(source), p.getZ(source))
   }
-  // Fade the horizon into the same haze as the distant ships.
-  const dome = new MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
+  const aerial = cameraPosition.y.greaterThan(100)
   const raySky = positionWorld.sub(cameraPosition).normalize()
-  // The longitude wrap jumps a full texture at due west. Implicit mip selection draws a bright seam.
-  const clouds = texture(
-    sky,
-    equirectUV(vec3(raySky.x, raySky.y.mul(1.38).add(0.065), raySky.z).normalize()),
-  ).level(float(0)).rgb
-  const storm = clouds.mul(vec3(.46, .52, .61))
-  const horizon = mix(color(0x676973),color(0x99877d),raySky.y.smoothstep(.015,.09))
-  dome.colorNode = mix(horizon, storm, raySky.y.smoothstep(0.012, 0.18))
+  if (scene.fog instanceof T.FogExp2) {
+    // Reconstruct from view space so billboards and GPU-driven vegetation get the same mist.
+    const view = cameraWorldMatrix.mul(vec4(positionView, 0)).xyz
+    const density = reference('density', 'float', scene.fog).setGroup(renderGroup)
+    const low = view.y.mul(0.5).add(cameraPosition.y).smoothstep(1, 12).oneMinus()
+    const path = view.length().mul(density).mul(low.mul(0.34).add(0.73))
+    scene.fogNode = fog(
+      aerial.select(color(scene.fog.color), haze(view.normalize())),
+      aerial.select(densityFogFactor(density), path.mul(path).negate().exp().oneMinus()),
+    )
+  }
+  const dome = new MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
+  dome.colorNode = aerial.select(color(0x676973).rgb, overcast(sky, raySky, 0))
   const skyMesh = new T.Mesh(new T.SphereGeometry(1250, 40, 24), dome)
   // Depth-test the sky after the opaque landscape.
   skyMesh.renderOrder = 10
   scene.add(skyMesh)
   const crossing = uniform(new T.Vector2())
   const wakes = Array.from({ length: 4 }, () => uniform(new T.Vector2()))
+  const steps = footWakes()
   const water = new MeshBasicNodeMaterial()
   const h = sea.heightNode({ point: positionGeometry.xz })
   // A single swash front on the slope prevents detached wave peaks inland.
@@ -153,7 +229,10 @@ export function channel(
   const small = texture(ripples, pt.mul(0.46).add(drift)).xy.sub(0.5)
   const chop = texture(ripples, pt.mul(0.113).sub(drift.mul(0.51))).xy.sub(0.5)
   const wash = texture(ripples, pt.mul(0.023).add(drift.mul(0.17))).xy.sub(0.5)
-  const slope = small.mul(0.36).add(chop.mul(0.6)).mul(near.mul(0.75).add(0.25))
+  const footprint = pt.sub(steps.center).add(chop.mul(.34)).add(small.mul(.19))
+  const stepUV = footprint.div(steps.field.dx * steps.field.resolution).add(.5)
+  const churn = texture(steps.map, stepUV).rgb
+  const slope = small.mul(0.36).add(chop.mul(0.6)).add(churn.xy.sub(128/255)).mul(near.mul(0.75).add(0.25))
   const depth = positionWorld.y.sub(positionGeometry.y)
   const shoal = depth.smoothstep(0.01, 0.28)
   const swell = sea.normalNode({ point: pt, fade: near })
@@ -168,6 +247,8 @@ export function channel(
   const crest = breaker.smoothstep(0.12, 0.298).mul(shore.mul(0.91).add(0.14)).mul(shoal)
   const grain = texture(ripples, pt.mul(1.26).add(drift)).xy.sub(0.5)
   const lace = depth.add(small.y.mul(0.12)).add(chop.x.mul(0.2)).add(grain.y.mul(0.07))
+  // Let channels of exposed sand cut back into the last centimetre of swash.
+  water.maskNode = depth.add(lace.mul(.28)).greaterThan(.008).or(pt.y.greaterThan(2))
   const rim = lace.sub(0.021).abs().smoothstep(0.003, 0.025).oneMinus()
   const froth = lace.smoothstep(0.014, 0.115).oneMinus()
   const bubbles = grain.x.add(small.x).add(chop.y.mul(0.65)).add(wash.y.mul(0.53)).smoothstep(-0.09, 0.154)
@@ -180,17 +261,15 @@ export function channel(
   const tracks = local.x.sub(0.48).abs().sub(2.19).max(local.y.abs().sub(1.34))
     .add(chop.x.mul(0.43)).add(grain.y.mul(0.23))
   const edgeDistance = hull.min(tracks)
-  const shade = edgeDistance.smoothstep(-0.21, 1.04).mul(0.7).add(0.3)
-  let contact = crest.add(edgeDistance.abs().smoothstep(0.04, 0.64).oneMinus().mul(0.93))
+  let shade = edgeDistance.smoothstep(-0.21, 1.04).mul(0.7).add(0.3)
+  let contact = crest.add(churn.z.sqrt().mul(1.46))
+    .add(edgeDistance.abs().smoothstep(0.04, 0.64).oneMinus().mul(0.93))
     .add(obstacle.smoothstep(0.16, 0.67).oneMinus().mul(1.24))
   for (const wake of wakes) {
-    // Two diverging ripples leave a darker channel directly behind the runner.
     const trail = pt.sub(wake)
-    const along = trail.y.clamp(0, 2)
-    const spread = along.mul(0.32).add(0.19)
-    const edge = trail.x.add(chop.y.mul(0.37)).abs().sub(spread).abs().add(grain.y.mul(0.36))
-    const fade = trail.y.smoothstep(-0.5, 0.08).mul(along.smoothstep(0.24, 2).oneMinus())
-    contact = contact.add(edge.smoothstep(0.01, 0.37).oneMinus().mul(fade).mul(1.55))
+    const radius = trail.add(chop.mul(.5)).add(grain.mul(.24)).length()
+    shade = shade.mul(radius.smoothstep(.13, .74).mul(.68).add(.32))
+    contact = contact.add(radius.sub(.25).abs().smoothstep(.02, .32).oneMinus().mul(.97))
   }
   const fleet = shipWakes()
   const fleetUV = pt.add(chop.mul(1.2)).add(vec2(fleetWidth/2, 0)).div(vec2(fleetWidth, fleetDepth))
@@ -198,11 +277,11 @@ export function channel(
   const foam = contact.add(rim.mul(0.74)).add(froth.mul(0.44)).mul(bubbles.mul(0.97).add(0.07)).add(spray).clamp(0, 0.89)
   const body = mix(color(0x293940), color(0x3d4b4e), shore)
   const ray = reflect(eye.normalize().negate(), n)
-  const reflection = texture(sky, equirectUV(vec3(ray.x, ray.y.abs(), ray.z))).rgb.mul(0.39)
-  const surface = mix(body, mix(color(0x656675), reflection, near.mul(0.76)), fresnel)
+  const reflection = overcast(sky, vec3(ray.x, ray.y.abs(), ray.z), 2)
+  const surface = mix(body, reflection, fresnel.mul(0.72).add(0.06))
   const shallows = mix(color(0x524a40), surface, shoal.mul(0.68).add(0.32))
   water.colorNode = mix(shallows.mul(shade), color(0xabaeb5).mul(grain.y.mul(0.72).add(0.92)), foam)
-  const mesh = new T.Mesh(geo, water)
+  const mesh = Object.assign(new T.Mesh(geo, water), { surfWindow: surfWindow(geo) })
   scene.add(mesh)
   // Compare skinned cloth to the same wave phase as the surface. Keep the foam on the wet edge.
   const clothUV = pt.add(positionWorld.y.mul(vec2(0.42, 1.3)))
@@ -218,10 +297,11 @@ export function channel(
       if (inland > 80) mesh.geometry = far
       else if (inland < 68) mesh.geometry = geo
     },
-    setTime(t: number, troops: { x: number; z: number }[], lead: { x: number; z: number }) {
+    setTime(t: number, troops: Wader[], lead: { x: number; z: number }) {
       sea.setTime(t)
+      steps.update(t, troops)
       crossing.value.set(lead.x, lead.z)
-      wakes.forEach((wake, i) => wake.value.set(troops[i].x, troops[i].z))
+      wakes.forEach((wake, i) => wake.value.set(troops[i].x, troops[i].down ? -1000 : troops[i].z))
     },
     heightAt(x: number, z: number, t: number) {
       const h = sea.heightAt(x, z, t)

@@ -325,23 +325,40 @@ export function inlandHeight(x, z, height) {
   return height + (westPost.floor+bank-height)*blend(1-siteDistance/5)
 }
 
+// Grass samples use at most two metres of clearance. Index those footprints by row.
+const footprints = [...homes, ...solids]
+const laneRows = new Map()
+for (const site of footprints) {
+  const [, z, , d] = site
+  for (let row = Math.floor((z-d-2)/8); row <= Math.floor((z+d+2)/8); row++) {
+    if (!laneRows.has(row)) laneRows.set(row, [])
+    laneRows.get(row).push(site)
+  }
+}
 export function isLane(x, z, margin = 1) {
   if (Math.abs(x-yardOrigin.x+1) < 10.6 && Math.abs(z-yardOrigin.z) < 6.7) return true
   if (Math.abs(x-westPost.x+1) < 9.5 && Math.abs(z-westPost.z) < 7.4) return true
-  if (homes.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin)) return true
-  if (solids.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin)) return true
+  const sites = margin > 2 ? footprints : laneRows.get(Math.floor(z / 8))
+  if (sites) for (const site of sites) {
+    if (Math.abs(x - site[0]) < site[2] + margin && Math.abs(z - site[1]) < site[3] + margin) return true
+  }
   return isRoad(x, z, margin)
 }
+// Reject distant road segments before projecting each grass sample onto the centreline.
+const segments = roads.flatMap(road => road.slice(1).map(([x, z], i) => {
+  const [a, b] = road[i], u = x - a, v = z - b
+  return { a, b, u, v, lengthSq: u*u + v*v, left: Math.min(a, x), right: Math.max(a, x),
+    near: Math.min(b, z), far: Math.max(b, z) }
+}))
 export function isRoad(x, z, margin = 0) {
-  if (villages.some(([a, b]) => (x - a) ** 2 + (z - b) ** 2 < (9.72 + margin) ** 2)) return true
-  for (const road of roads) {
-    for (let i = 1; i < road.length; i++) {
-      const [a, b] = road[i - 1],
-        u = road[i][0] - a,
-        v = road[i][1] - b
-      const t = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v)))
-      if ((x - a - t * u) ** 2 + (z - b - t * v) ** 2 < (2.32 + margin) ** 2) return true
-    }
+  for (const site of villages)
+    if ((x - site[0]) ** 2 + (z - site[1]) ** 2 < (9.72 + margin) ** 2) return true
+  const radius = Math.abs(2.32 + margin)
+  for (const s of segments) {
+    if (x < s.left - radius || x > s.right + radius || z < s.near - radius || z > s.far + radius) continue
+    const dx = x - s.a, dz = z - s.b
+    const t = Math.min(1, Math.max(0, (dx * s.u + dz * s.v) / s.lengthSq))
+    if ((dx - t * s.u) ** 2 + (dz - t * s.v) ** 2 < radius ** 2) return true
   }
   return false
 }

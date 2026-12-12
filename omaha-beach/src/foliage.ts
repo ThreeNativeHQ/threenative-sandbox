@@ -309,7 +309,9 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
         density,
         seed: 1944 + i,
         bounds: { minX: -226, maxX: 226, minZ: tree ? -211 : bluff ? -101 : -310, maxZ: tree ? -111 : -65 },
-        chunkSize: tree ? 106 : grass ? 16 : 36,
+        chunkSize: tree ? 106 : grass ? 12 : 36,
+        // Only the slope test needs this grid. Each accepted plant samples its exact base below.
+        heightSampleSpacing: tree ? 4 : grass ? 0.75 : 1.5,
         drawDistance: tree ? 226 : grass ? 41 : 143,
         lodDistances: [8, 19],
         thinStart: 9,
@@ -363,10 +365,18 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
       })
       field.name = name
       scene.add(field)
+      // Give each species a tile for the covered shader pass. The ring evicts it on departure.
+      field.update(new T.Vector3(0, 0, tree ? -150 : -88))
       return field
     }),
   )
+  // Each scatter field always builds at least one tile. Stagger the three dense grass layers.
+  const meadow = fields.slice(0, 3)
+  const shrubs = fields.slice(3)
+  let next = 0
   return (camera: T.Camera) => {
-    for (const field of fields) field.update(camera.position)
+    meadow[next].update(camera.position)
+    next = (next + 1) % meadow.length
+    for (const field of shrubs) field.update(camera.position)
   }
 }

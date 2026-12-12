@@ -102,7 +102,7 @@ class Landing extends Scene<State, undefined> {
       coast(ctx),
       soundscape(bus),
     ])
-    void loadFlora(ctx.scene, ground, ctx.assets)
+    await loadFlora(ctx.scene, ground, ctx.assets)
       .then((update) => ctx.beforeRender(() => update(ctx.camera)))
       .catch(console.error)
     this.incoming = incomingAudio(bus)
@@ -122,7 +122,11 @@ class Landing extends Scene<State, undefined> {
       this.aiding = this.reading = this.lean = this.surveyPitch = this.surveyYaw = 0
       this.pitch = -0.04
     }
-    landings.disabled = false
+    // Shader compilation continues after load(). Do not start the mission under the cover.
+    void ctx.startup.whenReady().then(() => {
+      landings.disabled = button.disabled = false
+      button.textContent = 'Begin landing  ›'
+    })
     landings.onchange = (event) => {
       const flank = Number((event.target as HTMLInputElement).value)
       reset(new Run(flank))
@@ -132,8 +136,6 @@ class Landing extends Scene<State, undefined> {
       get('p').textContent = briefing
       button.textContent = 'Begin landing  ›'
     }
-    button.disabled = false
-    button.textContent = 'Begin landing  ›'
     button.onclick = () => {
       void bus.unlock().catch(console.warn)
       if (this.run.status !== 'Running') reset(this.run.retry())
@@ -440,6 +442,7 @@ const game = defineGame<State>({
   scenes: { landing: Landing },
   start: 'landing',
   autoBatch: false,
+  warmUp: { includeHidden: true },
   step: 1 / 60,
   renderer: { projection: false, alphaAntialiasing: true },
   input: {

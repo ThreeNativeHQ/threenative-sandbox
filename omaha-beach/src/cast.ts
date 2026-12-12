@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { prepareUniform } from './trauma.js'
 import type { Battle } from './battle.js'
 
 const strides = new WeakMap<T.AnimationClip, T.AnimationClip>()
@@ -105,16 +106,27 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   const walking = walk && mixer.clipAction(walk)
   // Crossfading joint rotations bends the legs more than interpolating the baked hip heights.
   const boots: { shin: T.Bone; sole: T.Vector3[]; heights: Float32Array }[] = []
-  const knees: { mesh: T.SkinnedMesh; indices: number[] }[] = []
+  const knees: { mesh: T.SkinnedMesh; indices: number[]; rigid: Map<T.Bone, T.Vector3[]> }[] = []
   figure.traverse((mesh) => {
     if (!(mesh instanceof T.SkinnedMesh) || !mesh.name.startsWith('DrawCall_0')) return
     const { bones, boneInverses } = mesh.skeleton
-    const { position, skinIndex } = mesh.geometry.attributes
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes
     // The three uniforms have different padding around the bent knee.
     const indices = []
-    for (let i = 0; i < position.count; i++)
-      if (Math.abs(position.getY(i) - 1.86) < .45) indices.push(i)
-    knees.push({ mesh, indices })
+    const rigid = new Map<T.Bone, T.Vector3[]>()
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(position.getY(i) - 1.86) >= .45) continue
+      if (skinWeight.getX(i) !== 1) {
+        indices.push(i)
+        continue
+      }
+      // As for the boots, store rigid contacts in bone space once per rig.
+      const index = skinIndex.getX(i), bone = bones[index]
+      if (!rigid.has(bone)) rigid.set(bone, [])
+      rigid.get(bone)!.push(new T.Vector3().fromBufferAttribute(position, i)
+        .applyMatrix4(mesh.bindMatrix).applyMatrix4(boneInverses[index]))
+    }
+    knees.push({ mesh, indices, rigid })
     for (const shin of bones.filter((bone) => bone.name.startsWith('Shin'))) {
       const index = bones.indexOf(shin)
       const sole = []
@@ -132,6 +144,7 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   // Field rig faces +Z. Keep both hands and Carry together about the shoulder line.
   const chest = figure.getObjectByName('Chest')
   const neck = chest instanceof T.Bone ? addNeck(figure, chest) : undefined
+  for (const { mesh } of knees) prepareUniform(mesh)
   const joints = ['Hips','Chest','Arm1','Arm-1','Carry','Thigh1','Thigh-1','Shin1','Shin-1'].map(name => {
     const bone = figure.getObjectByName(name)
     return { bone, q: new T.Quaternion(), p: new T.Vector3() }
@@ -257,7 +270,14 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
       }
       if (soldier.prone > 0) {
         figure.updateMatrixWorld(true)
-        for (const { mesh, indices } of knees) {
+        for (const { mesh, indices, rigid } of knees) {
+          for (const [bone, contacts] of rigid) {
+            local.multiplyMatrices(orientation, mesh.bindMatrixInverse).multiply(bone.matrixWorld)
+            for (const contact of contacts) {
+              point.copy(contact).applyMatrix4(local)
+              floor = Math.min(floor, slope ? point.dot(slope) : point.y)
+            }
+          }
           for (const index of indices) {
             mesh.getVertexPosition(index, point).applyMatrix4(orientation)
             floor = Math.min(floor, slope ? point.dot(slope) : point.y)

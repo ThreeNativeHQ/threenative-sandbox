@@ -332,6 +332,9 @@ try {
       await hold('ArrowLeft',44)
       await hold('w',65)
       await shot('shingle')
+      // The approach can finish short after wading or being nudged by another runner.
+      const [x,z] = await page.evaluate(() => window.landing.run.route[1])
+      await walkTo(x,z,i)
     } else {
       await hold('ArrowLeft', 10)
       await hold('w', 405)
