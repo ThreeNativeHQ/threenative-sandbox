@@ -95,19 +95,24 @@ test('nearby incoming player impact provokes one bounded dive', () => {
   assert.equal(t.prone, 0)
 })
 
-test('defenders leave their original patrol for a protected seawall firing position', () => {
-  const r = new Run()
-  r.ground = (_, z) => Math.max(0, -z - 62) * 0.35
-  const defenders = r.battle.troops.slice(27, 33)
-  for (let tick = 0; tick < 450; tick++) {
-    r.advance(1 / 30, 0, 0)
-    if (
-      defenders.some((t) => t.cover && t.action === 'Crouch' && Math.hypot(t.x - t.cover.x, t.z - t.cover.z) < 0.25)
-    )
-      return
-  }
-  assert.fail('no defender reached and used cover')
-})
+for (const barrage of [false, true]) {
+  test('defenders reach seawall cover ' + (barrage ? 'under bombardment' : 'without artillery'), () => {
+    const r = new Run()
+    r.ground = (_, z) => Math.max(0, -z - 62) * 0.35
+    const defenders = r.battle.troops.slice(27, 33)
+    if (!barrage) {
+      r.battle.barrage = false
+      r.battle.next = Infinity
+      for (const tank of r.battle.tanks) tank.next = Infinity
+    }
+    // A shell can interrupt a dash. Allow three patrol cycles under bombardment.
+    for (let tick = 0; tick < 30 * (barrage ? 39 : 15); tick++) {
+      r.advance(1 / 30, 0, 0)
+      if (defenders.some(t => t.cover && t.action === 'Crouch' && Math.hypot(t.x-t.cover.x, t.z-t.cover.z) < .25)) return
+    }
+    assert.fail('no defender reached and used cover')
+  })
+}
 
 test('direct fire cannot bypass acquisition or fire on a stale sighting', () => {
   const { r, b, t } = range()
@@ -149,10 +154,10 @@ test('the front group clears the boats at a rush and stays low between bounds', 
     const before = lead[0].z
     r.advance(1/60, 0, 0)
     fastest = Math.max(fastest, (before - lead[0].z)*60)
-    if (i === 299) assert.ok(lead.every(t => t.z < 7), JSON.stringify(lead.map(t => t.z)))
+    if (i === 419) assert.ok(lead.every(t => t.z < 7), JSON.stringify(lead.map(t => t.z)))
     for (const t of b.troops.slice(0,27)) states.add(t.action)
   }
-  assert.ok(fastest > 4)
+  assert.ok(fastest > 3 && fastest < 3.6, "sand speed " + fastest)
   assert.ok(!states.has('Walk') && !states.has('Idle'))
   for (const action of ['Run','Crouch','Aim','Rifle','Burst']) assert.ok(states.has(action), action)
 })
@@ -164,4 +169,39 @@ test('near misses send the landing group diagonally up the beach', () => {
   for (let i = 0; i < 60; i++) b.advance(1/60,r)
   assert.equal(t.mode,'evade')
   assert.ok(t.x < x-1 && t.z < z-1)
+})
+
+
+test('loaded beach runs accelerate, slow in water and keep an even cadence', () => {
+  for (const z of [15, -9]) {
+    const { b, r } = range()
+    const t = new Run().battle.troops[0]
+    Object.assign(t, { z, offset: 0 })
+    b.troops = [t]
+    let last = 0
+    for (let i = 0; i < 60; i++) {
+      b.advance(1/60, r)
+      const speed = t.planned * 60
+      assert.ok(speed - last <= .15, 'instant acceleration ' + (speed-last))
+      last = speed
+    }
+    assert.ok(z > 0 ? last > 2 && last < 2.8 : last > 3 && last < 3.6)
+    assert.ok(120*last/t.stride < 195)
+  }
+})
+
+test('a shoulder nudge at cover does not toggle the pose every tick', () => {
+  const { b,r } = range()
+  const t = new Run().battle.troops[0]
+  b.troops = [t]
+  t.cover = {x:0,z:-15}
+  t.z = -15
+  for (const x of [.17,.19,.17,.22,.16,.26]) {
+    t.x = x
+    b.advance(1/60,r)
+    assert.equal(t.action, 'Crouch')
+  }
+  t.x = .6
+  b.advance(1/60,r)
+  assert.equal(t.action, 'Run')
 })

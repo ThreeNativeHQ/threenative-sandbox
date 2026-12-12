@@ -215,6 +215,14 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: file
     clearance.push(Math.min(...feet.map(f => f.y)))
   }
   assert.ok(Math.min(...clearance) < .001 && Math.max(...clearance) > .04)
+  // A contact can interrupt the previous crossfade before it finishes.
+  const previousPose = chest.quaternion.clone()
+  for (const action of ['Crouch','Run','Crouch','Run','Crouch']) {
+    pose({ action, phase: 23*Math.PI/12, elapsed: 0, rushing: true }, 1/60, new Vector3(0,1,0))
+    const jump = previousPose.angleTo(chest.quaternion)
+    assert.ok(jump < .12, 'interrupted blend snapped by ' + jump)
+    previousPose.copy(chest.quaternion)
+  }
   const bank = new Vector3(0, 1, .6)
   pose({ action: 'Crouch', phase: 0, elapsed: .3, prone: 1 }, 1 / 60, bank)
   scene.updateMatrixWorld(true)

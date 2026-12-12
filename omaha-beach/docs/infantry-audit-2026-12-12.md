@@ -15,7 +15,8 @@ is CC BY 4.0. The calls were `engine_search_references` and `engine_reference_de
 ## Local decisions
 
 Beach allies sprint through the surf and advance in staggered 7.2–8.5 s cycles.
-On open sand they reach 4.3–5.0 m/s before terrain and turn adjustments.
+They accelerate at up to 6 m/s² and brake on the approach to cover. Cruise speed
+rises from 2.38–2.72 m/s in the surf to 3.15–3.49 m/s on dry sand before turns and drag.
 At the line they crouch between short moves. Other patrols retain their 13 s cycle.
 
 A 140° field of view,
@@ -47,5 +48,5 @@ Travel stays in Battle. There is no independent neck joint. No new model or pack
 For the landing sprint, `src/cast.ts` uses thigh and calf angles sampled from
 Quaternius UAL1 Standard `Sprint_Loop` (CC0). It averages the two legs half a
 cycle apart and applies the rotations relative to the uniform's bind pose.
-The 2.45 m stride follows travel after collision resolution. The chest leans
+The 2.22 m stride follows travel after collision resolution. The chest leans
 forward while both arms and Carry turn together around the shoulders.

@@ -122,19 +122,39 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
       } else bone.quaternion.slerp(pitch.setFromAxisAngle(axis,2.45 - 2.2*Math.max(0,2*weight-1)),Math.min(1,weight*3))
     }
   }
+  // Interrupted fades start from the weights actually on screen. Restarting
+  // a fading clip at zero can flash the bind pose on a one-tick collision.
+  const playing = new Set<T.AnimationAction>()
+  let blendLeft = 0
   let current: T.AnimationAction | undefined
   let guide = 0, torso = 0
   return (soldier: Battle['troops'][number], dt: number, slope?: T.Vector3, depth = 0) => {
     const clip = soldier.rushing && soldier.action === 'Run' && dash
       ? dash.getClip() : byName.get(soldier.action) ?? clips[0]
     if (current?.getClip() !== clip) {
-      const previous = current
-      current = mixer.clipAction(clip).reset().play()
-      current.paused = true
-      if (previous) {
-        if (soldier.elapsed < 0.16) current.crossFadeFrom(previous, 0.16, false)
-        else previous.stop()
+      blendLeft = current && soldier.elapsed < .16 ? .16 : 0
+      current = mixer.clipAction(clip)
+      if (!playing.has(current)) {
+        current.reset().setEffectiveWeight(0).play()
+        current.paused = true
+        playing.add(current)
       }
+    }
+    if (playing.size > 1 || current.weight < 1) {
+      const retain = blendLeft > dt ? 1 - dt / blendLeft : 0
+      blendLeft = Math.max(0, blendLeft - dt)
+      let rest = 0
+      for (const action of playing) {
+        if (action === current) continue
+        const weight = action.weight * retain
+        action.setEffectiveWeight(weight)
+        rest += weight
+        if (!weight) {
+          action.stop()
+          playing.delete(action)
+        }
+      }
+      current.setEffectiveWeight(1 - rest)
     }
     // Recover the simulation pose immediately after frustum culling.
     current.time = soldier.action === 'Walk' || soldier.action === 'Run'

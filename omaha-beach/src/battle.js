@@ -47,6 +47,7 @@ function soldier(_, i) {
     sx: 0,
     sz: 0,
     stride: 0,
+    runSpeed: 0,
     planned: 0,
     /** @type {number[] | undefined} Launch velocity of the fall, m/s. */
     hit: undefined,
@@ -434,7 +435,10 @@ export class Battle {
       if (t.cover) {
         dx = t.cover.x-t.x
         dz = t.cover.z-t.z
-        action = Math.hypot(dx,dz) > .18 ? 'Run' : 'Crouch'
+        // Leave a margin for shoulder separation while settled at cover.
+        const distance = Math.hypot(dx,dz)
+        t.cover.settled = distance <= (t.cover.settled ? .4 : .18)
+        action = t.cover.settled ? 'Crouch' : 'Run'
       }
       // Stay down between bounds if there is nothing to engage.
       if (t.rushing && aiming && !t.target && !t.memory) action = t.mode === 'advance' ? 'Run' : 'Crouch'
@@ -454,9 +458,19 @@ export class Battle {
       const delta = heading - t.yaw
       const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
       t.yaw += Math.max(-7 * dt, Math.min(7 * dt, turn))
-      if (!moving) continue
-      const pace = t.rushing ? (t.z > 3 ? 3.55 : 4.3) + .055*t.offset
-        : t.mode === 'evade' ? 3.6 : action === 'Run' ? 2.45 : 1.25
+      if (!moving) {
+        t.runSpeed = 0
+        continue
+      }
+      let pace = t.mode === 'evade' ? 3.6 : action === 'Run' ? 2.45 : 1.25
+      if (t.rushing) {
+        // Wading slows the run. Build speed gradually across the wet sand.
+        const shore = Math.max(0, Math.min(1, (7 - t.z) / 8))
+        const cruise = 2.38 + .77 * shore + .026 * t.offset
+        const braking = t.cover ? Math.sqrt(12 * Math.max(0, Math.hypot(dx,dz) - .15)) : cruise
+        t.runSpeed = Math.min(cruise, braking, t.runSpeed + 6 * dt)
+        pace = t.runSpeed
+      }
       const speed = pace * drag(t.x, t.z)
       const distance = dt * speed * Math.max(0.3, Math.cos(turn))
       t.sx = t.x
@@ -464,7 +478,7 @@ export class Battle {
       t.x -= Math.sin(t.yaw) * distance
       t.z -= Math.cos(t.yaw) * distance
       // Two steps per cycle, matched to the planted boots' travel in each clip.
-      t.stride = action === 'Walk' ? 1.1 : t.rushing ? 2.45 : 1.9
+      t.stride = action === 'Walk' ? 1.1 : t.rushing ? 2.22 : 1.9
       t.planned = distance
       t.phase += distance * 2 * Math.PI / t.stride
     }
