@@ -106,5 +106,6 @@ export function coastVisibility(strips, details, sun, grid) {
       mesh.visible = end > start
       g.setDrawRange(start * columns * 6, (end - start) * columns * 6)
     }
+    return frustum
   }
 }

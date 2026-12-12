@@ -561,3 +561,17 @@ Three embedded 4096² textures accounted for 7.31 MB of a 7.90 MB first-person a
 Worker db11242c served the same bytes as the bake. The live keyboard, map, pause and resume test transferred 48.40 MB instead of 54.49 MB with no duplicate requests. The five-second stationary beach sample measured 44.7 callbacks/s and p95 of 33.4 ms. The gallery decoded 284 screenshots and 24 effect frames.
 
 The initial CPU profile missed the 30 m sprint threshold. Six interleaved timed runs on the shared host measured 35.1 and 53.0 FPS with the original textures, with a third run failing the distance check at 16.9 m. The smaller maps measured 27.2, 15.9 and 41.6 FPS. This shows lower transfer volume only. A frame rate improvement is unproven.
+
+## Beach visibility and fleet wakes
+
+The sand camera submitted all 24 fallen figures in two draws, including the flanks outside the view. The new landing test failed for both character models. Splitting the models into 56 m cells fixed the test but added seven draws to the public overview. The retained approach packs visible figures into the existing draws only when their visibility changes. Tests verify the two public draws, bounds, restoration of every transform and no repeat uploads at rest.
+
+At 1440×810 the change saved 35,872 triangles at the surf, 116,584 on the sand, 197,296 at the bluff and 179,360 on each flank. The post and overview kept their original counts. None of the seven views added a draw. The visual review found no missing bodies or marks.
+
+The judge flagged the sawtooth foam in the overview. The previous wakes used 1,792 separate white triangles at a fixed height. The water now samples a 1280×576 single-channel wake mask, warps it with the existing ripples and fades it aft. This removes another draw. The wake test failed before the change and now covers continuity, rotation and falloff. All 25 related checks and the public build passed. The judge accepted the revised foam.
+
+The Store-art WebGPU sprint covered 41.66 m at 57.9 FPS, with a 24.9 ms p95 frame interval and one interval over 33.4 ms. The preceding visibility-only sprint reached 57.7 FPS. Timing varied with other work on this host. These tests establish a geometry reduction and leave sustained 60 FPS open.
+
+Live Worker b38367c6 served byte-identical JavaScript. The browser passed movement, overview, pause, resume and deferred asset checks. A five-second stationary sample on the shared NVIDIA virtual display averaged 59.8 animation callbacks per second with a 16.7 ms p95. This does not establish sustained 60 FPS.
+
+The local gallery decoded 292 stills and 24 effect frames. The new overview clip contains 60 frames over three seconds. The sampled hull edges stayed connected.

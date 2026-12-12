@@ -533,7 +533,7 @@ test('all landing sectors have a fine wave grid and foam around hulls and obstac
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => server.close())
-  const { channel, surfDistances } = await server.ssrLoadModule('/src/sea.ts')
+  const { channel, surfDistances, shipWakes } = await server.ssrLoadModule('/src/sea.ts')
   const { craft } = await import('../src/run.js')
   const { geometry } = channel(new T.Scene(), new T.Texture(), new T.Texture(), () => 0).mesh
   assert.ok(geometry.index.count <= 416 * 228 * 6)
@@ -542,6 +542,24 @@ test('all landing sectors have a fine wave grid and foam around hulls and obstac
     if (p.getX(i) > -185 && p.getX(i-1) < 185)
       assert.ok(p.getX(i) - p.getX(i-1) < 0.71, 'coarse waves near x=' + p.getX(i))
   }
+  const wakes = shipWakes()
+  const hull = new T.Group()
+  hull.position.set(0, 0, 80)
+  wakes.stamp(hull, 6, 3, 10)
+  hull.position.set(60, 0, 80)
+  hull.rotation.y = Math.PI / 2
+  wakes.stamp(hull, 6, 3, 10)
+  const { data: foam, width: w, height: h } = wakes.map.image
+  const value = (x,z) => foam[Math.floor(z*h/288)*w + Math.floor((x/640+.5)*w)]
+  for (let v=-3; v<14; v+=.5) {
+    const edge = 1.5 + Math.max(v-6,0)*.32
+    assert.ok(value(edge,80+v)>0 && value(-edge,80+v)>0, 'broken wake at '+v)
+    assert.ok(value(60+v,80-edge)>0, 'rotated wake at '+v)
+  }
+  assert.ok(value(1.5,80)>value(2.5,80) && value(2.5,80)>0, 'foam should taper')
+  assert.equal(value(5,80),0)
+  assert.equal(value(0,70),0)
+  assert.equal(value(4.7,98),0)
   const legs = [[-126,1],[-124,1],[-125,2]]
   const { data, width, height } = surfDistances(legs).image
   const sample = (x,z,c) => data[2*(Math.floor(z*height/48 + height/8)*width + Math.floor((x/416+.5)*width)) + c]

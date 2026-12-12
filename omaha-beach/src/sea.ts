@@ -46,6 +46,35 @@ export function surfDistances(waterline: [number, number][]) {
   return map
 }
 
+// Bake the fixed offshore fleet once. The water shader carries the foam across wave crests.
+const fleetWidth = 640, fleetDepth = 288
+export function shipWakes() {
+  const scale = 2, width = fleetWidth * scale, height = fleetDepth * scale
+  const data = new Uint8Array(width * height)
+  const map = new T.DataTexture(data, width, height, T.RedFormat)
+  map.magFilter = map.minFilter = T.LinearFilter
+  map.needsUpdate = true
+  function stamp(hull: T.Object3D, halfLength: number, beam: number, trail: number) {
+    const { x, z } = hull.position
+    const c = Math.cos(hull.rotation.y), s = Math.sin(hull.rotation.y)
+    const cx = (x + fleetWidth / 2) * scale, cz = z * scale
+    const radius = (halfLength + trail + beam) * scale
+    for (let j = Math.max(0, Math.floor(cz-radius)); j < height && j <= cz+radius; j++)
+      for (let i = Math.max(0, Math.floor(cx-radius)); i < width && i <= cx+radius; i++) {
+        const dx = (i + .5 - cx) / scale, dz = (j + .5 - cz) / scale
+        const v = dx*s + dz*c, behind = Math.max(0, v-halfLength)
+        const fade = T.MathUtils.smoothstep(v/halfLength, -1, -.52) *
+          (1 - T.MathUtils.smoothstep(v, halfLength*.65, halfLength+trail))
+        if (!fade) continue
+        const offset = Math.abs(dx*c - dz*s) - beam*.5 - behind*.32
+        const edge = 1 - T.MathUtils.smoothstep(Math.abs(offset), 0, beam*.47 + behind*.13)
+        const k = j*width+i
+        data[k] = Math.max(data[k], Math.round(255 * fade * edge))
+      }
+  }
+  return { map, stamp }
+}
+
 export function channel(
   scene: T.Scene,
   ripples: T.Texture,
@@ -162,7 +191,10 @@ export function channel(
     const fade = trail.y.smoothstep(-0.5, 0.08).mul(along.smoothstep(0.24, 2).oneMinus())
     contact = contact.add(edge.smoothstep(0.01, 0.37).oneMinus().mul(fade).mul(1.55))
   }
-  const foam = contact.add(rim.mul(0.74)).add(froth.mul(0.44)).mul(bubbles.mul(0.97).add(0.07)).clamp(0, 0.89)
+  const fleet = shipWakes()
+  const fleetUV = pt.add(chop.mul(1.2)).add(vec2(fleetWidth/2, 0)).div(vec2(fleetWidth, fleetDepth))
+  const spray = texture(fleet.map, fleetUV).r.mul(bubbles.mul(.51).add(.31))
+  const foam = contact.add(rim.mul(0.74)).add(froth.mul(0.44)).mul(bubbles.mul(0.97).add(0.07)).add(spray).clamp(0, 0.89)
   const body = mix(color(0x29424a), color(0x486563), shore)
   const ray = reflect(eye.normalize().negate(), n)
   const reflection = texture(sky, equirectUV(vec3(ray.x, ray.y.abs(), ray.z))).rgb.mul(0.89)
@@ -179,6 +211,7 @@ export function channel(
     .mul(fleck.smoothstep(0.26, 0.64)).mul(vec3(0.58, 0.68, 0.72))
   return {
     lip,
+    wake: fleet.stamp,
     mesh,
     setDistance(inland: number) {
       if (inland > 80) mesh.geometry = far

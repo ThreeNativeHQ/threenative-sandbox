@@ -15,3 +15,5 @@ The sand stretches nonuniformly along X. A uniform Heightfield cannot reproduce 
 The manifest offers GTAO for scene-wide contact shadows. The window problem also needs an apparent gap between fabric and reflected sky. `src/inland.ts` keeps that projection and the shading under farmhouse trim local to the village materials, avoiding an extra screen pass. `tools/mission.mjs` checks that the shading leaves the depth and shadow buffers alone.
 
 The capability search for terrain occlusion returned no static ridge test. The stretched beach grid and its bluff bounds belong to this level. `src/beach.js` checks continuous rows of that grid before drawing static batches. `tests/stone.mjs` covers gaps in the crest and elevated views.
+
+`InstancedModel` cells split the two fallen poses into nine overview draws at 56 m. The 24 fixed aid and casualty placements in `src/fallen.ts` now reuse the beach frustum and pack visible figures into the same two public draws. The update depends on each pose having one instance per part per site. `tests/ragdoll.mjs` checks both models, placement restoration and unchanged buffers on the next frame.

@@ -413,26 +413,6 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     0.039,
     7,
   )
-  // One static patchwork at mean sea level. Passing crests hide and reveal the flecks.
-  const foam: number[] = []
-  function wake(hull: T.Object3D, halfLength: number, beam: number, trail: number) {
-    const { x, z } = hull.position
-    const c = cos(hull.rotation.y), s = sin(hull.rotation.y)
-    function point(u: number, v: number) {
-      foam.push(x + c * u + s * v, 0.09, z + c * v - s * u)
-    }
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 32; i++) {
-        const phase = x + i * 27.3 + side
-        const v = (2 * halfLength + trail) * (i + 0.4 * sin(phase)) / 32 - halfLength
-        const u = side * (beam * (0.54 + 0.15 * cos(phase * 3)) + max(0, v - halfLength) * 0.32)
-        const length = halfLength * (0.11 + 0.06 * sin(phase * 5))
-        point(u, v - length)
-        point(u - beam * 0.21, v + length)
-        point(u + beam * 0.21, v + length * 0.45)
-      }
-    }
-  }
   function boat(x: number, z: number, angle: number) {
     const b = new T.Group()
     const hull = (z < 34 ? transport : landing).scene.clone()
@@ -454,7 +434,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     b.add(hull)
     b.position.set(x, 0, z)
     b.rotation.y = angle
-    if (z >= 34) wake(b, 5.6, 3.2, 9)
+    if (z >= 34) sea.wake(b, 5.6, 3.2, 9)
     if (Math.abs(x) < 22 && z < 34) {
       scene.add(b)
       boats.push(b)
@@ -469,14 +449,9 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     ship.scale.setScalar(0.42 + 0.13 * sin(i * 1.2))
     // The keel rises from local y=0 to y=5 along the 106 m hull.
     ship.position.set(i * 50 + sin(i) * 26, -6 * ship.scale.y, 125 + rand() * 85)
-    wake(ship, 53 * ship.scale.z, 18 * ship.scale.x, 0)
+    sea.wake(ship, 53 * ship.scale.z, 18 * ship.scale.x, 0)
     batches.add(ship)
   }
-  const foamGeometry = new T.BufferGeometry()
-  foamGeometry.setAttribute('position', new T.Float32BufferAttribute(foam, 3))
-  scene.add(new T.Mesh(foamGeometry, new T.MeshBasicMaterial({
-    color: 0xf0f5f5, transparent: true, opacity: 0.52, depthWrite: false,
-  })))
   await works
   batches.updateMatrixWorld(true)
   const groups = new Map<string, T.Mesh[]>()
@@ -503,7 +478,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       receiveShadow: true,
     }))
   }
-  staticMeshes.push(...fallen(scene, ground, ranger))
+  const casualties = fallen(scene, ground, ranger)
+  staticMeshes.push(...casualties.meshes)
   const rocks = await scans
   hinterland.add(...roadDetails)
   const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...roadDetails, ...staticMeshes], sun, terrainGrids[2])
@@ -515,7 +491,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       cullVillage(camera)
     }
     sea.setDistance(Math.max(camera.position.y, -camera.position.z))
-    cull(camera)
+    casualties.update(cull(camera))
   })
   const animateEffects = await effects(scene, ground, wreck.scene, camera, armor.scene)
   const fabric = surface(wall, 0x747158),

@@ -72,7 +72,7 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
         }
       }
     }
-    return { model: new InstancedModel({ source, cellSize: false, autoLod: false }), contact }
+    return { model: new InstancedModel({ source, cellSize: false, autoLod: false }), contact, sites: [] as T.Sphere[] }
   })
   const stains = []
   const up = new T.Vector3(0, 1, 0)
@@ -87,8 +87,10 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
       .setFromUnitVectors(up, normal)
       .multiply(new T.Quaternion().setFromAxisAngle(up, yaw))
     const euler = new T.Euler().setFromQuaternion(rotation)
-    const { model, contact } = figures[i % 2]
+    const pose = figures[i % 2]
+    const { model, contact } = pose
     const scale = 0.96 + 0.04 * Math.cos(i)
+    pose.sites.push(new T.Sphere(new T.Vector3(x, ground(x, z), z), 1.5))
     model.place({
       position: [x, ground(x, z), z],
       rotation: [euler.x, euler.y, euler.z],
@@ -118,7 +120,13 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
     stains.push(patch)
   }
   // The terrain-conforming patches already shade these stationary figures.
-  const bodies = figures.flatMap(({ model }) => model.build({ parent: scene, receiveShadow: true, castShadow: false }))
+  // Keep both poses in their original draws. Only repack when a site enters or leaves view.
+  const poses = figures.map(({ model, sites }) => {
+    const parts = model.build({ parent: scene, receiveShadow: true, castShadow: false })
+    const originals = parts.map(mesh => mesh.instanceMatrix.array.slice())
+    const visible = sites.map(() => true)
+    return { parts, originals, visible, sites }
+  })
   const geometry = mergeGeometries(stains)
   const decal = new T.Mesh(
     geometry,
@@ -132,5 +140,26 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
     }),
   )
   scene.add(decal)
-  return [...bodies, decal]
+  return {
+    meshes: [...poses.flatMap(pose => pose.parts), decal],
+    update(frustum: T.Frustum) {
+      for (const { parts, originals, visible, sites } of poses) {
+        let changed = false
+        for (let i = 0; i < sites.length; i++) {
+          const show = frustum.intersectsSphere(sites[i])
+          if (show !== visible[i]) changed = true
+          visible[i] = show
+        }
+        if (!changed) continue
+        parts.forEach((mesh, part) => {
+          const source = originals[part]
+          mesh.count = 0
+          for (let i = 0; i < sites.length; i++) {
+            if (visible[i]) mesh.instanceMatrix.array.set(source.subarray(i * 16, i * 16 + 16), mesh.count++ * 16)
+          }
+          mesh.instanceMatrix.needsUpdate = true
+        })
+      }
+    },
+  }
 }

@@ -31,16 +31,29 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
       if (path !== 'public/local/defender.glb') {
         const { fallen } = await server.ssrLoadModule('/src/fallen.ts')
         const beach = new Group()
-        const batches = fallen(beach, ground, { scene })
+        const { meshes: batches, update } = fallen(beach, ground, { scene })
         assert.equal(batches?.length, beach.children.length)
         const eye = new PerspectiveCamera(68, 16 / 9, .05, 500)
         const cull = coastVisibility([], batches, new DirectionalLight())
+        const groups = batches.filter(mesh => mesh.isInstancedMesh)
+        const count = () => groups.reduce((n,mesh) => n + (mesh.visible ? mesh.count : 0), 0)
+        const all = groups.reduce((n,mesh) => n + mesh.count, 0)
+        const initial = groups.map(mesh => mesh.instanceMatrix.array.slice())
+        if (path === 'public/field.glb') assert.equal(groups.length, 2)
         eye.position.set(0, 22, -86)
-        cull(eye)
+        update(cull(eye))
         assert.ok(batches.every(mesh => !mesh.visible), 'beach submitted behind the radio post')
         eye.position.set(0, 1.7, 24)
-        cull(eye)
-        assert.ok(batches.every(mesh => mesh.visible), 'beach missing at landing')
+        update(cull(eye))
+        assert.ok(count() > 0 && count() < all, 'landing should skip off-screen flank figures')
+        eye.position.set(0, 180, 100)
+        eye.lookAt(0, 4, -30)
+        update(cull(eye))
+        assert.equal(count(), all, 'overview should restore both flanks')
+        groups.forEach((mesh,i) => assert.deepEqual(mesh.instanceMatrix.array, initial[i]))
+        const versions = groups.map(mesh => mesh.instanceMatrix.version)
+        update(cull(eye))
+        assert.deepEqual(groups.map(mesh => mesh.instanceMatrix.version), versions)
         const lowest = [Infinity, Infinity, Infinity, Infinity]
         for (const mesh of beach.children) {
           if (!mesh.isInstancedMesh) continue
@@ -52,6 +65,7 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
               assert.ok(ids.every(i => p.getX(i) * p.getX(ids[0]) >= 0), 'triangle bridges lower legs')
           }
           for (let j = 0; j < p.count; j++) {
+            assert.ok(Math.hypot(p.getX(j), p.getY(j), p.getZ(j)) <= 1.5, "fallen figure exceeds its visibility radius")
             const limb = p.getZ(j) < -0.7 ? 0 : Math.abs(p.getX(j)) > 0.48 ? 2 : -1
             if (limb < 0) continue
             const index = limb + Number(p.getX(j) > 0)
