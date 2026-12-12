@@ -3,7 +3,7 @@ import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { inland, farmMap, gravelBanks, mudRidges } from './inland.js'
 import { bunkers, inlandHeight } from './inland-layout.js'
-import { InstancedModel, type ICtx } from '@threenative/core'
+import { InstancedModel, lodChainOf, type ICtx } from '@threenative/core'
 import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
@@ -17,7 +17,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { effects } from './effects.js'
 import * as T from 'three'
 import { channel } from './sea.js'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { blocks, route, craft, seatHeight } from './run.js'
 
 const { sin, cos, max, min } = Math
@@ -74,7 +74,7 @@ function elevation(x: number, z: number) {
   const terrace = clamp((15 - Math.abs(x)) / 8) * clamp((-z - 77) / 14) * clamp((z + 119) / 12)
   return inlandHeight(x,z,height + (17 - height) * terrace * terrace * (3 - 2 * terrace))
 }
-export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' | 'beforeRender'>) {
+export async function coast(ctx: Pick<ICtx, 'assets' | 'scene' | 'camera' | 'interpolate' | 'beforeRender'>) {
   const { scene, camera } = ctx
   const gltf = new GLTFLoader(),
     loader = new T.TextureLoader()
@@ -82,7 +82,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
   const ranger = import.meta.env.HAS_RANGERS ? await gltf.loadAsync('/ranger.glb') : null
   const [hedge, arms, prop, wreck, bunker, escort, radio, landing, armor, transport] = await Promise.all(
     ['hedge', 'arms', 'prop', 'wreck', 'bunker', 'escort', 'radio', 'landing', 'armor', 'transport'].map(
-      (n) => gltf.loadAsync('/' + n + '.glb'),
+      (n) => n === 'transport' ? ctx.assets.model<GLTF>('/transport.glb') : gltf.loadAsync('/' + n + '.glb'),
     ),
   )
   const [sky, ripples, sand, grass, rust, wall, stone, shingle, cliffStone] = await Promise.all([
@@ -426,11 +426,6 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     const b = new T.Group()
     const hull = (z < 34 ? transport : landing).scene.clone()
     hull.position.z = -1.29
-    if (z < 34) {
-      const ramp = hull.getObjectByName('door')!
-      ramp.rotation.x = -1.76
-      hull.getObjectByName('cable')!.visible = false
-    }
     hull.traverse((o) => {
       if (o instanceof T.Mesh) {
         // The water shader does not sample the shadow map.
@@ -488,7 +483,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     // Split costly rows along the beach. Leave small props in one draw.
     const model = new InstancedModel({
       source: new T.Mesh(geometry, material),
-      cellSize: indices * list.length >= 150000 ? 64 : indices * list.length > 72000 ? 128 : false,
+      cellSize: lodChainOf(geometry) ? 128 : indices * list.length >= 150000 ? 64 : indices * list.length > 72000 ? 128 : false,
     })
     for (const mesh of list) model.add(mesh.matrixWorld)
     staticMeshes.push(...model.build({

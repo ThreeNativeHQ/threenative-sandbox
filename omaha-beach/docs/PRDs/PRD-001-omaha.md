@@ -429,3 +429,9 @@ The first visual review lost the Colleville road at the bluff. A grade test caug
 85 tests passed and the typed production build completed with warnings. The eight landing starts passed heading checks and the HUD overlap scan at 1440×810 and 960×540 during iteration. The browser-paced WebGPU overview sample on NVIDIA Turing at 1440×810 averaged 22.8 FPS, with p95 frame time of 49.5 ms and GPU p95 of 12.8 ms. The 60 FPS target remains open.
 
 The final Easy Green keyboard replay passed delivery, timeout, restart and pause. In the ground-level captures the next stretch of road is clear from the crest. The rise hides the junction until the next bend. The local gallery loaded 206 stills, five videos, ten blast frames and fourteen spray frames.
+
+## Landing craft geometry and frame pacing
+
+The original asset failed the four-material batch test. The revised shore craft has four primitives, an open ramp and baked ThreeNative detail levels. Close inspection in Chrome measured 17,792 hull triangles near the boat, 8,720 after retreating and the same intact markings. The overview budget now rejects the original 4,052,933 triangles. The frozen scene used 3,695,309 triangles and 592 draws, down from 613 draws. The opening surf and hill frames matched pixel for pixel. The independent review passed the joined hull in the still frames.
+
+Two interleaved Chrome DevTools runs per version on the RTX 2080 at 1440×810 measured 22.24 and 22.89 FPS before, 23.22 and 22.64 after in the moving overview. GPU p95 was 12.63 and 11.42 ms before, 10.52 and 11.20 ms after. Presented p95 remained 47.8–50.2 ms after. Surf averaged 24.1 FPS after versus 24.3 before. This is a geometry saving without a reliable frame-rate gain. 86 tests, build and Easy Green replay passed including timeout, restart and pause. The gallery loaded 210 stills, six clips and both effect sequences.

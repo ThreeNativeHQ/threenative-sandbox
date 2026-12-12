@@ -558,3 +558,18 @@ test('rocky headlands taper into open water beyond the landing beaches', async t
     }
   }
 })
+
+test('the landing craft keeps a detailed open hull with a lighter fleet view', async () => {
+  const bytes = await readFile('public/transport.glb')
+  const doc = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+  const parts = doc.meshes.flatMap(m => m.primitives)
+  assert.equal(parts.length, 4, 'one batch per material')
+  for (const name of ['LCVP', 'cable']) {
+    const part = parts.find(p => doc.materials[p.material].name === name)
+    const full = doc.accessors[part.indices].count / 3
+    const chain = part.extensions.TN_discrete_lod
+    assert.ok(full >= (name === 'LCVP' ? 17000 : 8000))
+    assert.equal(chain.lod0Triangles, full)
+    assert.ok(chain.counts[0] < full * .65, 'first level should save at least 35%')
+  }
+})

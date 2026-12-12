@@ -62,6 +62,13 @@ Run these steps in the game folder before starting Vite. Restart Vite after addi
 
 The first-person arm ships prebuilt. Rebuilding requires Blender, `@gltf-transform/core` v4, `@gltf-transform/functions` v4 and `sharp`. Run `blender -b --python-exit-code 1 -P tools/hand.py` followed by `node tools/hand.mjs`. The posed palm and cuff share the animation socket through idle, walk and zoom. Individual fingers keep their pose.
 
+The shore craft ships with the ramp open. The bake joins parts by material, removes the stowed cable and uses ThreeNative’s discrete levels of detail for the hull and remaining cable. To rebuild from the unjoined source, use the sibling engine checkout with its dependencies installed (tested at `6dfdbc6cb0`).
+
+```sh
+git show 8393f07:omaha-beach/public/transport.glb > /tmp/omaha-transport-source.glb
+../../threenative-engine/node_modules/.bin/tsx tools/transport.mts /tmp/omaha-transport-source.glb
+```
+
 ## Profiling
 
 With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs check` for headed WebGPU keyboard tests and screenshots in `~/Downloads/Omaha`. Run `tools/capture-lock.sh node tools/mission.mjs west --west` to exercise the Vierville branch. Add `--dog` or `--fox` to either run to start on that flank. Each flag selects the corresponding sector through the briefing screen.

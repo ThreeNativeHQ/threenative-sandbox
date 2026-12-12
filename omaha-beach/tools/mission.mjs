@@ -134,6 +134,8 @@ try {
   await shot('stride')
   await hold('m', 1)
   await shot('map')
+  const mapTriangles = await page.evaluate(() => window.gameCtx.renderer.raw.info.render.triangles)
+  assert.ok(mapTriangles > 0 && mapTriangles < 3_850_000, 'frozen overview geometry budget exceeded ' + mapTriangles)
   await hold('', 1)
   assert.equal(await page.textContent('#atlas [aria-current]'), sectorName)
   const heading = await page.evaluate(() => {
