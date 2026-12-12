@@ -45,6 +45,8 @@ const SHELL = { kill: 2.1, reach: 6 }, WRECK = { kill: 5, reach: 10 }
 const THROW = 7.5, LIFT = 5
 // The central post (i 0) is the Allied radio objective. Only German casemates fire.
 const casemates = bunkers.filter((b) => b.i !== 0)
+// Turret traverse in rad/s, and the muzzle's reach ahead of the hull centre in metres.
+const TRAVERSE = 0.42, MUZZLE = 3.3
 
 export class Battle {
   time = 0
@@ -68,9 +70,13 @@ export class Battle {
       enemy: i === 2,
       yaw: i === 0 ? Math.PI / 2 : i === 1 ? Math.PI : i === 2 ? -Math.PI / 2 : x,
       hp: i < 3 ? 3 : 0,
+      /** World yaw of the turret and gun, on the hull's yaw convention. */
+      turret: 0,
       destroyedAt: -100,
       next: 3 + i * 2.5,
+      firedAt: -100,
     }))
+    for (const t of this.tanks) t.turret = t.yaw
   }
 
   /** True when a vehicle hull other than `except` lies on the line from the blast to the point. */
@@ -172,7 +178,9 @@ export class Battle {
       const near = casemates.slice().sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))
       const { x, z, angle } = near[n % 3]
       const mx = x + 4 * Math.sin(angle), mz = z + 4 * Math.cos(angle)
-      this.events.push({ kind: 'bunker', x: mx, z: mz, time })
+      const report = { kind: 'bunker', x: mx, z: mz, time }
+      this.events.push(report)
+      this.fresh.push(report)
       const target = n % 2 === 1 && this.tanks.find((t) => t.hp && !t.enemy)
       const close = allies.filter((t) => Math.abs(t.x - player.x) < 60)
       const pool = close.length ? close : allies
@@ -198,13 +206,20 @@ export class Battle {
       if (t === this.tanks[0]) t.x = Math.min(crossingEnd, t.x + 1.02 * dt)
       else if (t.enemy) t.x = Math.min(-8, t.x + 0.8 * dt)
       else t.z = Math.max(t.x < 0 ? -21 : -46, t.z - 0.8 * dt)
-      if (time < t.next) continue
-      this.events.push({ kind: 'tank', x: t.x, z: t.z, time })
       const target = this.tanks.find((other) => other.enemy !== t.enemy && other.hp)
       const rivals = t.enemy ? allies : this.troops.slice(27, 33).filter((r) => !r.down)
       const rival = rivals[this.volleys % Math.max(1, rivals.length)]
       const ax = target ? target.x : rival ? rival.x : t.x, az = target ? target.z : rival ? rival.z : t.z - 30
-      this.fire(t.x, t.z, ax, az, 0.15 + Math.hypot(ax - t.x, az - t.z) / 400, rival, target)
+      // Hand traverse at about 24 degrees per second. The gun fires only on the line.
+      const error = Math.atan2(Math.sin(Math.atan2(ax - t.x, az - t.z) - t.turret), Math.cos(Math.atan2(ax - t.x, az - t.z) - t.turret))
+      t.turret += Math.max(-TRAVERSE * dt, Math.min(TRAVERSE * dt, error))
+      if (time < t.next || Math.abs(error) > 0.03) continue
+      const mx = t.x + MUZZLE * Math.sin(t.turret), mz = t.z + MUZZLE * Math.cos(t.turret)
+      const report = { kind: 'tank', x: mx, z: mz, yaw: t.turret, index: this.tanks.indexOf(t), time }
+      this.events.push(report)
+      this.fresh.push(report)
+      t.firedAt = time
+      this.fire(mx, mz, ax, az, 0.15 + Math.hypot(ax - mx, az - mz) / 400, rival, target)
       t.next = time + 9 + t.hp
     }
 

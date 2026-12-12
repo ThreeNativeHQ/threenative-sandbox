@@ -14,10 +14,10 @@ Source: `docs/mechanics-audit-2026-12-12.md`. Each fix has a red-green test in `
 - [x] 1.7 Pointer-lock loss pauses, resume click does not fire, briefing click does not lock. Shadow refresh on sector switch.
 
 ## Tier 2 — weapons and ragdolls
-- [ ] 2.1 Eject brass after the viewmodel pose update (coast side only).
-- [ ] 2.2 Shots hit craft, rocks, fortifications, oriented tank hulls, per-solid heights. Surface-aware impacts.
-- [ ] 2.3 Camera recoil, stance/move spread, shot ends sprint, reload and dry-fire sounds, partial clip eject.
-- [ ] 2.4 Casings sink in water, teleport velocity clamp, clear on retry.
+- [x] 2.1 Eject brass after the viewmodel pose update (coast side only).
+- [x] 2.2 Shots hit craft, rocks, fortifications, oriented tank hulls, per-solid heights. Surface-aware impacts.
+- [x] 2.3 Camera recoil, stance/move spread, shot ends sprint, reload and dry-fire sounds, partial clip eject.
+- [x] 2.4 Casings sink in water, teleport velocity clamp, clear on retry.
 - [ ] 2.5 Ragdoll impulse input, obstacle collision, water drag, velocity sleep, dropped rifle, culling and shadows.
 
 ## Tier 3 — movement, AI, HUD, audio
@@ -26,3 +26,10 @@ Source: `docs/mechanics-audit-2026-12-12.md`. Each fix has a red-green test in `
 - [ ] 3.3 AI gunfire with flashes, sound and hits, thrown grenades, turret aim and cannon sound.
 - [ ] 3.4 Outer sectors get their own squad and shelling.
 - [ ] 3.5 HUD and audio: copied toast, note without Q, table distance, aid pose, radio fallback, kit cue, resume volume, shock bearing, map arrow lock, beach restart.
+
+## Tanks (owner report, 2026-12-12)
+- [x] Turret traverses at 0.42 rad/s onto its target and fires only on the line. The barrel recoils, the hull rocks, and the flash sits at the real muzzle. `tools/tank-split.py` split `wreck.glb` and `armor.glb` into Hull > Turret > Gun.
+
+## Notes
+- The muzzle flash and smoke in `src/viewmodel.ts` still read last frame's rifle matrix. That file belongs to the viewmodel lane.
+- The frozen-surf cap in `tools/mission.mjs` (3.0 M triangles) fails at 3.01 M after commits 852c8b6 and 36b029b (beach debris, wire mass).

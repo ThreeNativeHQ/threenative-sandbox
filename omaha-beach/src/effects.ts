@@ -130,8 +130,24 @@ export async function effects(
       }
     })
     scene.add(body)
-    return { body, paint }
+    // Hull > Turret > Gun from tools/tank-split.py. The turret turns about the world vertical as seen from
+    // its parent at rest, and the gun recoils along its longest axis toward the breech.
+    const turret = body.getObjectByName('Turret')!, gun = body.getObjectByName('Gun') as T.Mesh
+    body.updateMatrixWorld(true)
+    const axis = new T.Vector3(0, 1, 0).applyQuaternion(turret.parent!.getWorldQuaternion(new T.Quaternion()).invert()).normalize()
+    gun.geometry.computeBoundingBox()
+    const { min, max } = gun.geometry.boundingBox!, extent = max.clone().sub(min)
+    const along = extent.x >= extent.y && extent.x >= extent.z ? 'x' : extent.y >= extent.z ? 'y' : 'z'
+    const reach = Math.abs(max[along]) > Math.abs(min[along]) ? max[along] : min[along]
+    const bore = new T.Vector3().setComponent(['x', 'y', 'z'].indexOf(along), Math.sign(reach))
+    return {
+      body, paint, turret, gun, axis, bore,
+      rest: turret.quaternion.clone(), seat: gun.position.clone(),
+      tip: bore.clone().multiplyScalar(Math.abs(reach)), recoil: 0.18 * Math.abs(reach),
+      muzzle: new T.Vector3(),
+    }
   })
+  const traverse = new T.Quaternion()
   const up = new T.Vector3(0, 1, 0),
     normal = new T.Vector3(),
     corner = new T.Vector3()
@@ -165,7 +181,7 @@ export async function effects(
   // Keep the rooftop flames in the existing atlas draw, below the ridge fires in scale.
   const fires = ridge.concat(roofFires.map(([x, y, z], i) => [x, y, z, i ? 0.63 : 0.81]))
   return (
-    t: number, impact: (x: number, z: number) => void, battle: Battle,
+    t: number, impact: (x: number, z: number, kind: string) => void, battle: Battle,
     drop: (x: number, y: number, z: number, width: number, height: number) => void,
     villageVisible: boolean,
     drawView?: (fog: typeof smoke, flash: typeof blast) => void,
@@ -202,6 +218,13 @@ export async function effects(
       pose.updateMatrix()
       contacts.setMatrixAt(contacts.count++, pose.matrix)
       body.rotateX(0.094 * char)
+      const tank = battle.tanks[i], model = models[i], since = battle.time - tank.firedAt
+      model.turret.quaternion.copy(model.rest).multiply(traverse.setFromAxisAngle(model.axis, tank.turret - yaw))
+      // The barrel runs back 18 % of its length and returns over half a second; the hull rocks back.
+      const kick = since >= 0 && since < 0.6 ? Math.exp(-9 * since) : 0
+      model.gun.position.copy(model.seat).addScaledVector(model.bore, -model.recoil * kick * Math.min(1, since * 40))
+      // Rock the nose up, about the horizontal axis across the line of fire.
+      body.rotateOnAxis(right.set(Math.sin(tank.turret - yaw), 0, Math.cos(tank.turret - yaw)), 0.025 * kick)
       // Fit both track ends to the triangulated shore, including the wreck's roll.
       let seat = y
       for (const dx of i === 2 ? [-1.8, 1.8] : [-1.5, 2.4]) {
@@ -211,6 +234,8 @@ export async function effects(
         }
       }
       body.position.set(x, seat - 0.09 - char * 0.07, z)
+      body.updateMatrixWorld(true)
+      models[i].gun.localToWorld(models[i].muzzle.copy(models[i].tip))
       if (hp > 1) continue
       const base = Math.max(0, y) + 1.42
       if (!hp) {
@@ -410,7 +435,7 @@ export async function effects(
     burst(-38, 63, (t + 2.3) % 10.4, false)
     burst(134, 44, (t + 6.1) % 13.7, false)
     // Each blast is heard once. A retry brings a new battle with its own list.
-    for (const e of battle.fresh.splice(0)) impact(e.x, e.z)
+    for (const e of battle.fresh.splice(0)) impact(e.x, e.z, e.kind)
     // Shells in flight: a hot point on a ballistic arc with a short fading trail.
     for (const s of battle.shells) {
       const span = s.land - s.fired
@@ -432,11 +457,28 @@ export async function effects(
     for (const e of battle.events) {
       const age = battle.time - e.time
       if (e.kind === 'dust') {
-        if (age < .4) smoke.add(e.x, (e.y ?? 0) + age*.7, e.z, .2+age, .24+age, 4+age*34, .86, .7-age*1.75)
+        const y = e.y ?? 0, surface = (e as { surface?: string }).surface
+        if (surface === 'water') {
+          // A thin white column of spray that falls back.
+          if (age < .7) for (let j = 0; j < 3; j++)
+            smoke.add(e.x + .12 * Math.sin(j * 2.1), y + age * (1.6 - age) * (1.4 + j * .4), e.z + .12 * Math.cos(j * 2.1),
+              .14 + age * .5, .3 + age * 1.1, (age * 20 + j * 7) % 64, 1.96, .8 * (1 - age / .7))
+        } else if (surface === 'metal') {
+          // Sparks off steel, then a faint grey puff.
+          if (age < .12) blast.add(e.x, y, e.z, .35, .35, 1, 2, 1 - age / .12)
+          if (age < .35) smoke.add(e.x, y + age * .5, e.z, .12 + age * .8, .14 + age * .8, 4 + age * 34, .6, .45 - age * 1.2)
+        } else if (surface === 'flesh') {
+          if (age < .3) smoke.add(e.x, y + age * .3, e.z, .16 + age * .6, .18 + age * .6, 4 + age * 34, -.34, .55 - age * 1.8)
+        } else if (age < .4) smoke.add(e.x, y + age*.7, e.z, .2+age, .24+age, 4+age*34, surface === 'stone' ? .7 : .86, .7-age*1.75)
       } else if (e.kind === 'tank' || e.kind === 'bunker') {
-        const y = ground(e.x, e.z) + (e.kind === 'tank' ? 2.7 : e.x === 0 ? 1.4 : 3)
-        if (age < 0.24) blast.add(e.x, y, e.z, 4, 3, 5 + age * 19, 1.35, 1 - age / 0.24)
-        smoke.add(e.x + age, y + age, e.z, 2 + age, 1.6 + age, age * 17, 0.94, 0.64 - age * 0.4)
+        // A tank's flash sits on its barrel tip; casemates fire from the embrasure.
+        const gun = e.kind === 'tank' ? models[(e as { index?: number }).index ?? -1]?.muzzle : undefined
+        const x = gun ? gun.x : e.x, z = gun ? gun.z : e.z
+        const y = gun ? gun.y : ground(e.x, e.z) + (e.x === 0 ? 1.4 : 3)
+        const yaw = (e as { yaw?: number }).yaw ?? 0, fx = gun ? Math.sin(yaw) : 0, fz = gun ? Math.cos(yaw) : 0
+        if (age < 0.24) blast.add(x + fx * 0.6, y, z + fz * 0.6, gun ? 2.6 : 4, gun ? 2 : 3, 5 + age * 19, 1.35, 1 - age / 0.24)
+        // Muzzle smoke is thrown forward along the bore, then drifts.
+        smoke.add(x + fx * (1 + 3 * Math.sqrt(age)) + age, y + age, z + fz * (1 + 3 * Math.sqrt(age)), 2 + age, 1.6 + age, age * 17, 0.94, 0.64 - age * 0.4)
       } else {
         if (e.kind === 'vehicle') {
           // Metal contact stays above the wash even when the crossing lies in the surf.

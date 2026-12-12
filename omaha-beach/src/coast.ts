@@ -847,6 +847,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     carried = new T.Vector3()
   const spent = casings(scene, ground)
   const shadowEye = new T.Vector3()
+  let lastBattle: Battle | undefined
   return (
     t: number,
     dt: number,
@@ -860,9 +861,10 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     battle: Battle,
     step: number,
     itinerary: typeof route,
-    impact: (x: number, z: number) => void,
+    impact: (x: number, z: number, kind: string) => void,
     emptied = false,
     tink: (landed: number) => void = () => {},
+    clipOut = false,
   ) => {
     // The bluff occludes villages and their gravel roads at beach level.
     country.update(camera.position)
@@ -891,12 +893,22 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     mist.count = 0
     medic.visible = !!country.inland && camera.position.distanceToSquared(medic.position) < 70 ** 2
     if (medic.visible) medicMixer.update(dt)
+    // A retry brings a new battle: the last attempt's brass goes with it.
+    if (battle !== lastBattle) {
+      spent.clear()
+      lastBattle = battle
+    }
     if (dt) carried.subVectors(camera.position, lastEye).divideScalar(dt)
     lastEye.copy(camera.position)
-    if (first && shotAge === 0) spent.eject(rifle.localToWorld(port.set(0.012, 0.062, 0.13)), camera, carried, emptied)
+    const drawView = view(dt, first, moving, sprinting, wading, focus, lean, shotAge)
+    // Eject from this frame's rifle pose, after the viewmodel has moved it.
+    if (first && (shotAge === 0 || clipOut)) {
+      rifle.updateWorldMatrix(true, false)
+      // A reload with rounds left throws the clip alone.
+      spent.eject(rifle.localToWorld(port.set(0.012, 0.062, 0.13)), camera, carried, emptied || clipOut, shotAge === 0)
+    }
     const landed = spent.update(dt)
     if (landed) tink(landed)
-    const drawView = view(dt, first, moving, sprinting, wading, focus, lean, shotAge)
     animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland, drawView)
     sea.setTime(t, battle.troops, battle.tanks[0])
     for (const b of boats) {

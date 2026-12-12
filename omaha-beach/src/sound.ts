@@ -23,18 +23,23 @@ export async function soundscape(bus:AudioBus) {
   }
   let sequence=0, outdoor=1
   // Metal strikes are synthesised: a few inharmonic partials with fast decays.
-  function ring(seconds:number, partials:[number,number,number][]) {
+  // at: start times of repeated strikes in one buffer, such as a clip seating and the bolt closing.
+  function ring(seconds:number, partials:[number,number,number][], at=[0]) {
     const rate=44100, buffer=new AudioBuffer({length:Math.floor(seconds*rate),sampleRate:rate,numberOfChannels:1}), data=buffer.getChannelData(0)
     for (let i=0;i<data.length;i++) {
-      const t=i/rate
-      for (const [hz,gain,decay] of partials) data[i]+=gain*Math.sin(2*Math.PI*hz*t)*Math.exp(-t*decay)
-      data[i]*=Math.min(1,t*4000)
+      for (const start of at) {
+        const t=i/rate-start
+        if (t<0) continue
+        let v=0
+        for (const [hz,gain,decay] of partials) v+=gain*Math.sin(2*Math.PI*hz*t)*Math.exp(-t*decay)
+        data[i]+=v*Math.min(1,t*4000)
+      }
     }
     return buffer
   }
   // The en-bloc clip's ring, and brass on the ground.
   // Built on first use: AudioBuffer exists only in the browser.
-  let clipPing:AudioBuffer|undefined, brassTink:AudioBuffer|undefined, lastTink=0
+  let clipPing:AudioBuffer|undefined, brassTink:AudioBuffer|undefined, ricochet:AudioBuffer|undefined, loading:AudioBuffer|undefined, dryClick:AudioBuffer|undefined, lastTink=0
   return {
     start(){
       for(const x of [-144,-72,0,72,144]) bed(waves,new Vector3(x,0,10),.28,24,x*.42)
@@ -72,6 +77,20 @@ export async function soundscape(bus:AudioBus) {
     ping(){
       bus.play(clipPing??=ring(.9,[[2540,.5,7],[3820,.3,11],[6110,.14,18],[1270,.1,9]]),{volume:.42,detune:40*Math.sin(++sequence*7)})
     },
+    // Where a bullet struck: a ricochet ring off steel, a slap of water. Earth and timber stay quiet at range.
+    hit(surface:string,x:number,y:number,z:number){
+      const point=new Vector3(x,y,z)
+      if(surface==='metal') bus.playAt(ricochet??=ring(.35,[[1900,.4,9],[2870,.25,14],[4400,.12,22]]),point,{volume:.5*outdoor,refDistance:6,detune:600*Math.sin(++sequence*23)})
+      else if(surface==='water') bus.playAt(water[sequence%2],point,{volume:.4*outdoor,refDistance:5,detune:500+Math.sin(++sequence*11)*120})
+    },
+    // Clip pressed home at 0.55 s, bolt slams forward at 1.05 s of the 1.25 s reload.
+    reload(){
+      bus.play(loading??=ring(1.25,[[1300,.32,38],[2650,.2,52],[540,.18,30]],[.12,.55,1.05]),{volume:.36,detune:30*Math.sin(++sequence*5)})
+    },
+    // The firing pin on an empty chamber.
+    dry(){
+      bus.play(dryClick??=ring(.09,[[3300,.28,95],[950,.2,70]]),{volume:.3,detune:60*Math.sin(++sequence*9)})
+    },
     tink(count:number){
       const now=performance.now()
       if (now-lastTink<45) return
@@ -82,8 +101,10 @@ export async function soundscape(bus:AudioBus) {
       bus.play(impact,{volume:.6,detune:1250 + 65*Math.sin(++sequence*13)})
       bus.play(wood[0],{volume:.34,detune:740})
     },
-    boom(x:number,y:number,z:number){
-      bus.playAt(impact,new Vector3(x,y,z),{volume:.64*outdoor,refDistance:14,detune:-85+Math.sin(++sequence*43)*144})
+    // Gun reports crack sharper than the shell bursts they send downrange.
+    boom(x:number,y:number,z:number,kind='impact'){
+      const gun=kind==='tank'||kind==='bunker'
+      bus.playAt(impact,new Vector3(x,y,z),{volume:(gun?.5:.64)*outdoor,refDistance:gun?18:14,detune:(gun?380:-85)+Math.sin(++sequence*43)*144})
     }
   }
 }

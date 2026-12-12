@@ -1,5 +1,5 @@
 // One footprint per boulder, measured after the scan is rotated and buried.
-const rocks = []
+export const rocks = []
 export function clearRocks() {
   rocks.length = 0
 }

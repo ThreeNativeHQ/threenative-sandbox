@@ -1,6 +1,7 @@
-import { Box3, Vector3 } from 'three'
-import { avoidRocks } from './rocks.js'
-import { exitDistance, aidPost, supplyTurn, bunkers, ledgerRoom, familyNotes, solids as buildings } from './inland-layout.js'
+import { Box3, Ray, Vector3 } from 'three'
+import { avoidRocks, rocks } from './rocks.js'
+import { exitDistance, aidPost, supplyTurn, bunkers, ledgerRoom, familyNotes, solids as buildings, seawall, graves, churchyard, rooms, market } from './inland-layout.js'
+import { carts, wells, benches, walls as yardWalls } from './village-sites.js'
 import { Battle, crossingEnd } from './battle.js'
 const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
 const doorZ = houseZ + halfDepth
@@ -105,6 +106,13 @@ function avoid(unit, tanks) {
     unit.z += a*c - b*s
   }
 }
+// Shot heights of low solids, so bullets pass over benches, walls, graves and tables.
+const heights = new Map([
+  ...carts.map((s) => [s, 1.2]), ...wells.map((s) => [s, 0.9]), ...benches.map((s) => [s, 0.48]),
+  ...yardWalls.map((s) => [s, 0.78]), ...graves.map((s) => [s, 0.6]), ...churchyard.map((s) => [s, 0.78]),
+  ...rooms.flatMap((r) => [[r.table, 0.84], [r.hearth, 1.1], [r.cupboard, 1.9]]), [market, 1.1],
+  ...buildings.filter(([x, z]) => (x === 0 && z === -92) || (x === 5 && z === -232.1)).map((s) => [s, 0.84]),
+])
 const checkpointTime = step => step === 4 ? 75 : step === 10 ? 45 : 70
 
 export const aidSites = [[-1,-3], [6,-17], [3,-43], [-100,-12], [-45,-37], [100,-12], [45,-34], [-150,-17], [150,-17],
@@ -130,48 +138,81 @@ export class Run {
   loaded = 8
   reserve = 80
   refillTime = 0
+  /** Set when a partial en-bloc clip is thrown out by a reload, until the renderer takes it. */
+  clipOut = false
+  /** Seconds before a sprint resumes after a shot. */
+  recover = 0
   refill() {
-    if (!this.refillTime && this.reserve && this.loaded < 8) this.refillTime = 1.25
+    if (this.refillTime || !this.reserve || this.loaded >= 8) return
+    // The Garand reloads only by a full clip: a partial one is thrown, its loose rounds kept.
+    if (this.loaded) {
+      this.reserve += this.loaded
+      this.loaded = 0
+      this.clipOut = true
+    }
+    this.refillTime = 1.25
   }
   spendRound() {
     if (!this.loaded || this.refillTime) return false
+    this.recover = 0.35
     if (!--this.loaded) this.refill()
     return true
   }
   stance = 'stand'
+  /**
+   * Hitscan along the ray. Returns where it struck and the surface, or nothing past 400 m.
+   * Boxes are oriented in their own axes: side across, along the hull.
+   */
   shoot(ray, ground) {
-    const box = new Box3(), p = new Vector3()
-    let distance = 150, hit
-    function check(x,z,w,d,h,unit = undefined) {
-      if (Math.abs(x-ray.origin.x)>distance+w || Math.abs(z-ray.origin.z)>distance+d) return
-      const y = ground(x,z)
-      box.min.set(x-w,y,z-d)
-      box.max.set(x+w,y+h,z+d)
-      if (!ray.intersectBox(box,p)) return
-      const depth = ray.origin.distanceTo(p)
+    const box = new Box3(), p = new Vector3(), local = new Ray()
+    let distance = 400, hit, surface = 'earth'
+    function check(x, z, w, d0, d1, y, h, kind, yaw = 0, unit = undefined) {
+      const reach = distance + w + Math.max(-d0, d1)
+      if (Math.abs(x - ray.origin.x) > reach || Math.abs(z - ray.origin.z) > reach) return
+      const s = Math.sin(yaw), c = Math.cos(yaw)
+      const ox = ray.origin.x - x, oz = ray.origin.z - z, dx = ray.direction.x, dz = ray.direction.z
+      local.origin.set(ox * c - oz * s, ray.origin.y, ox * s + oz * c)
+      local.direction.set(dx * c - dz * s, ray.direction.y, dx * s + dz * c)
+      box.min.set(-w, y, d0)
+      box.max.set(w, y + h, d1)
+      if (!local.intersectBox(box, p)) return
+      const depth = local.origin.distanceTo(p)
       if (depth < distance) {
         distance = depth
         hit = unit
+        surface = kind
       }
     }
     for (const t of this.battle.troops)
-      if (!t.down) check(t.x,t.z,.36,.36,t.action==='Crouch'?1.15:1.78,t)
-    for (const t of this.battle.tanks) check(t.x,t.z,2,2,2.45)
-    for (const [x,z,w,d] of buildings) check(x,z,w,d,5)
-    for (const b of bunkers) if (b.i) check(b.x,b.z,5,5,3.5)
-    for (const [x,z] of blocks) check(x,z,.55,.55,1.25)
-    for (let depth=.25;depth<distance;depth+=.25) {
-      ray.at(depth,p)
-      if (p.y <= Math.max(0,ground(p.x,p.z))) {
+      if (!t.down) check(t.x, t.z, .36, -.36, .36, ground(t.x, t.z), t.action === 'Crouch' ? 1.15 : 1.78, 'flesh', 0, t)
+    // Hulls 6.6 by 2.7 m, turned with the vehicle as avoid() turns them.
+    for (const t of this.battle.tanks) check(t.x, t.z, 1.35, -3.3, 3.3, ground(t.x, t.z), 2.45, 'metal', t.yaw)
+    // Landing craft float at the sea surface; the hull spans -5.94 to 6.83 m along the keel.
+    for (const [x, z, yaw] of craft) check(x, z, 1.75, -5.94, 6.83, -0.5, 2.4, 'metal', yaw)
+    for (const s of buildings) check(s[0], s[1], s[2], -s[3], s[3], ground(s[0], s[1]), heights.get(s) ?? 5, 'stone')
+    for (const b of bunkers) if (b.i) check(b.x, b.z, 5, -5, 5, ground(b.x, b.z), 3.5, 'stone')
+    for (const [x, z] of blocks) check(x, z, .55, -.55, .55, ground(x, z), 1.25, 'metal')
+    for (const [x, z] of seawall) check(x, z, .25, -1.55, 1.55, ground(x, z), 1.6, 'wood', Math.PI / 2)
+    for (const rock of rocks) {
+      const r = (rock.radius - 0.46) * 0.8
+      check(rock.x, rock.z, r, -r, r, ground(rock.x, rock.z), 1.8, 'stone')
+    }
+    for (let depth = .25; depth < distance; depth += .25) {
+      ray.at(depth, p)
+      const floor = ground(p.x, p.z)
+      if (p.y <= Math.max(0, floor)) {
         distance = depth
         hit = undefined
+        surface = floor < 0 ? 'water' : 'earth'
         break
       }
     }
-    if (distance===150) return
+    if (distance === 400) return
     if (hit?.enemy) this.battle.fell(hit, [ray.direction.x * 2.4, 0.5, ray.direction.z * 2.4])
-    ray.at(distance,p)
-    this.battle.events.push({kind:'dust',x:p.x,y:p.y,z:p.z,time:this.battle.time})
+    ray.at(distance, p)
+    const event = { kind: 'dust', surface, x: p.x, y: p.y, z: p.z, time: this.battle.time }
+    this.battle.events.push(event)
+    return event
   }
   gait = 0
   bob = 0
@@ -302,6 +343,7 @@ export class Run {
   advance(dt, dx, dz, sprint = false, aidHeld = false) {
     if (this.status !== 'Running') return
     this.knock = Math.max(0, this.knock - dt)
+    this.recover = Math.max(0, this.recover - dt)
     this.kick.age += dt
     if (this.refillTime && (this.refillTime = Math.max(0,this.refillTime-dt)) === 0) {
       const count = Math.min(8-this.loaded,this.reserve)
@@ -316,8 +358,8 @@ export class Run {
       this.status = 'Time expired'
       return
     }
-    const fast = this.stance === "stand" && sprint && this.energy > 0 && !!(dx || dz)
-    this.energy = Math.max(0, Math.min(1, this.energy + dt * (fast ? -0.18 : sprint && this.stance === "stand" ? 0 : 0.09)))
+    const fast = this.stance === "stand" && sprint && this.energy > 0 && !this.recover && !!(dx || dz)
+    this.energy = Math.max(0, Math.min(1, this.energy + dt * (fast ? -0.18 : 0.09)))
     // Cap the whole velocity change so a diagonal gets the same 100 ms start as a straight run.
     const speed = (fast ? 7 : this.stance === 'prone' ? 1.05 : this.stance === 'crouch' ? 2.1 : 3.8) * (this.z > 6 ? 0.68 : 1)
     const scale = speed / Math.max(1, Math.hypot(dx, dz))
@@ -414,4 +456,21 @@ export function blastKick(dirX, dirZ, yaw, power, age) {
 /** Look pitch plus the bluff tilt along the heading's grade, kept short of vertical. */
 export function cameraPitch(pitch, climb, grade) {
   return Math.max(-1.48, Math.min(1.48, pitch + 0.45 * climb * Math.max(-1, Math.min(1, grade))))
+}
+
+const POSTURE = { stand: 1, crouch: 0.8, prone: 0.55 }
+/** View kick for one Garand shot, in radians: up, with a small random side drift. rand is 0 to 1. */
+export function recoilKick(stance, focus, moving, rand) {
+  const scale = (POSTURE[stance] ?? 1) * (1 - 0.3 * focus) * (moving ? 1.3 : 1)
+  return { pitch: 0.035 * scale, yaw: (rand - 0.5) * 0.024 * scale }
+}
+/** Counter-Strike punch decay: the kick shrinks by 10 degrees plus half its size per second. */
+export function settleRecoil(punch, dt) {
+  const size = Math.abs(punch), next = Math.max(0, size - (0.1745 + 0.5 * size) * dt)
+  return Math.sign(punch) * next
+}
+/** Bullet cone half-angle in radians from posture, focus and ground speed. */
+export function spreadCone(stance, focus, speed, sprinting) {
+  const posture = stance === 'prone' ? 0.5 : stance === 'crouch' ? 0.7 : 1
+  return (0.0015 + 0.0025 * speed + (sprinting ? 0.02 : 0)) * posture * (1 - 0.6 * focus)
 }

@@ -51,6 +51,10 @@ export const bunkers = Array.from({ length: 9 }, (_, index) => {
   const i = index - 4
   return { i, x: i === 4 ? 176 : i * 42 + Math.sin(i * 23) * 9, z: -98 - 5 * Math.sin(i * 42), angle: Math.sin(i * 8) * 0.56 }
 })
+// Timber sea wall sections along the shingle: [x, z, index], broken at the four exits.
+export const seawall = [-1, 1].flatMap((side) =>
+  Array.from({ length: side > 0 ? 40 : 43 }, (_, i) => [side * (5.15 + i * 3.1), -63 + Math.sin(i * 0.5) * 0.66, i])
+    .filter(([x, z]) => exitDistance(x, z) >= 5.5))
 // Belts of concertina on pickets across the bluff face: one at mid height, one under the casemates.
 // The first row is the tangled mass along the bluff toe, just behind the timber wall.
 export const wireBelts = [[-66.6, 3.1], [-74, 0], [-91, 1.7]]

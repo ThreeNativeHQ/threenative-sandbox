@@ -4,6 +4,15 @@ import { createServer } from 'vite'
 
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { test } from 'node:test'
+// The split tank models: Hull > Turret > Gun, as tools/tank-split.py exports them.
+function tankStub() {
+  const gun = new T.Mesh(new T.BoxGeometry(2, 0.2, 0.2).translate(1, 0, 0), new T.MeshStandardMaterial())
+  gun.name = 'Gun'
+  const turret = new T.Group()
+  turret.name = 'Turret'
+  turret.add(gun)
+  return new T.Group().add(new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial()), turret)
+}
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { beachHeight, coastVisibility } from '../src/beach.js'
@@ -433,7 +442,7 @@ test('roof flames and smoke follow streamed village visibility', async t => {
   const battle = new Battle(wrecks)
   const scene = new T.Scene(), ground = () => 22
   planVillage(ground)
-  const tank = new T.Group().add(new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial()))
+  const tank = tankStub()
   const render = await effects(scene, ground, tank, new T.PerspectiveCamera(), tank.clone())
   const frame = visible => {
     render(3, () => {}, battle, () => {}, visible)
@@ -456,7 +465,7 @@ test('offshore spray fans out when seen from either shore or sea', async (t) => 
   const { effects } = await server.ssrLoadModule('/src/effects.ts')
   const { wrecks } = await import('../src/run.js')
   const scene = new T.Scene(), camera = new T.PerspectiveCamera()
-  const tank = new T.Group().add(new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial()))
+  const tank = tankStub()
   const render = await effects(scene, () => 0, tank, camera, tank.clone())
   const smoke = scene.children.find(o => o.isInstancedMesh && o.renderOrder === 1)
   const tanks = wrecks.map(() => ({ x: 0, z: 0, yaw: 0, hp: 1 }))

@@ -44,8 +44,10 @@ export function casings(scene: T.Scene, ground: (x: number, z: number) => number
     up.set(0, 1, 0).transformDirection(camera.matrixWorld)
     ahead.set(0, 0, -1).transformDirection(camera.matrixWorld)
     piece.p.copy(port)
+    // A camera jump (map, retry, checkpoint) is not the runner's velocity: carry at most a sprint.
+    const carry = carried.length() > 9 ? 0 : 1
     // The clip leaves almost straight up and higher; brass goes right and a little forward.
-    piece.v.copy(carried)
+    piece.v.copy(carried).multiplyScalar(carry)
       .addScaledVector(right, kind ? 0.5 + 0.2 * jitter() : 2.1 + 0.4 * jitter())
       .addScaledVector(up, kind ? 3.6 + 0.3 * jitter() : 2.5 + 0.4 * jitter())
       .addScaledVector(ahead, kind ? 0.2 : 0.45 + 0.3 * jitter())
@@ -55,8 +57,16 @@ export function casings(scene: T.Scene, ground: (x: number, z: number) => number
     piece.live = true
   }
   return {
-    eject(port: T.Vector3, camera: T.Camera, carried: T.Vector3, emptied: boolean) {
-      throwPiece(0, port, camera, carried)
+    pieces,
+    /** Hide every piece, for a retry. */
+    clear() {
+      for (const list of pieces) for (const piece of list) {
+        piece.live = false
+        piece.p.set(0, -99, 0)
+      }
+    },
+    eject(port: T.Vector3, camera: T.Camera, carried: T.Vector3, emptied: boolean, brass = true) {
+      if (brass) throwPiece(0, port, camera, carried)
       if (emptied) throwPiece(1, port, camera, carried)
     },
     // Returns how many pieces struck the ground this step, for the tinkle.
@@ -68,8 +78,18 @@ export function casings(scene: T.Scene, ground: (x: number, z: number) => number
           if (piece.live) {
             piece.v.y -= 9.8 * dt
             piece.p.addScaledVector(piece.v, dt)
-            const floor = Math.max(0, ground(piece.p.x, piece.p.z)) + (kind ? 0.008 : 0.006)
-            if (piece.p.y <= floor && piece.v.y < 0) {
+            const bed = ground(piece.p.x, piece.p.z)
+            if (bed < 0 && piece.p.y <= 0) {
+              // Into the surf: no ring, it drifts down to the sand bed and lies there.
+              piece.v.multiplyScalar(Math.exp(-6 * dt))
+              piece.v.y = Math.max(piece.v.y, -0.35)
+              if (piece.p.y <= bed + 0.006) {
+                piece.p.y = bed + 0.006
+                piece.live = false
+              }
+            }
+            const floor = Math.max(0, bed) + (kind ? 0.008 : 0.006)
+            if (bed >= 0 && piece.p.y <= floor && piece.v.y < 0) {
               piece.p.y = floor
               landed++
               if (++piece.bounces > 2 || piece.v.y > -0.6) {

@@ -3,7 +3,7 @@ import { loadFlora } from './foliage.js'
 import './style.css'
 import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
 import * as T from 'three'
-import { Run, route, sectors, center, blastKick, cameraPitch } from './run.js'
+import { Run, route, sectors, center, blastKick, cameraPitch, recoilKick, settleRecoil, spreadCone } from './run.js'
 import { aidPost, ledger, beachExits, roads, villages } from './inland-layout.js'
 import { coast, ground } from './coast.js'
 
@@ -74,6 +74,9 @@ class Landing extends Scene<State, undefined> {
   /** Fire waits for the button that resumed play to come up. */
   armed = false
   map = false
+  /** Recoil punch on the view, radians. It settles back; a third of each kick stays in the aim. */
+  punchPitch = 0
+  punchYaw = 0
   mapAspect = 0
   sound!:Awaited<ReturnType<typeof soundscape>>
   aiding = 0
@@ -211,7 +214,9 @@ class Landing extends Scene<State, undefined> {
       this.lean = T.MathUtils.damp(this.lean, survey && r.step === 4 ? 1 : 0, 8, dt)
       this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
       this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?targetPitch-this.pitch:0,9,dt)
-      r.advance(dt, dx * c - dz * s, dx * s + dz * c, keys.has('ShiftLeft'), keys.has('KeyE')&&!this.map)
+      // Sprint runs forward only, and not while focused.
+      const sprint = input.pressed('sprint') && dz < 0 && this.focus < 0.5
+      r.advance(dt, dx * c - dz * s, dx * s + dz * c, sprint, keys.has('KeyE')&&!this.map)
       moving = r.gait > gait
       this.sound.move(gait, r, previous, r.message !== message)
       if(r.step!==previous && r.step===r.checkpoint)this.checkpointUntil=this.clock+3
@@ -267,9 +272,11 @@ class Landing extends Scene<State, undefined> {
       const ahead = Math.sin(this.yaw), back = -Math.cos(this.yaw)
       const grade = (ground(r.x + ahead, r.z + back) - ground(r.x - ahead, r.z - back)) / 2 / 0.7
       const kick = blastKick(r.kick.x, r.kick.z, this.yaw, r.kick.power, r.kick.age)
+      this.punchPitch = settleRecoil(this.punchPitch, dt)
+      this.punchYaw = settleRecoil(this.punchYaw, dt)
       camera.rotation.set(
-        cameraPitch(this.pitch + this.surveyPitch + kick.pitch, climb, grade),
-        -this.yaw - this.surveyYaw - kick.yaw,
+        cameraPitch(this.pitch + this.surveyPitch + kick.pitch + this.punchPitch, climb, grade),
+        -this.yaw - this.surveyYaw - kick.yaw - this.punchYaw,
         kick.roll + 0.017 * r.shock * Math.sin(this.clock * 46) + 0.14 * r.bob * Math.sin(Math.PI * r.gait) * (1 - this.focus),
         'YXZ',
       )
@@ -283,12 +290,32 @@ class Landing extends Scene<State, undefined> {
     }
     camera.updateMatrixWorld()
     const ready = this.playing && !this.map && !keys.has('KeyE')
+    const reloading = r.refillTime
     if (ready && input.justPressed('refill')) r.refill()
-    if (ready && this.armed && this.shotAge >= .15 && input.justPressed('fire') && r.spendRound()) {
+    const trigger = ready && this.armed && this.shotAge >= .15 && input.justPressed('fire')
+    if (trigger && r.spendRound()) {
       this.shotAge = 0
       this.sound.shot()
       if (!r.loaded) this.sound.ping()
-      r.shoot(new T.Ray(camera.position, camera.getWorldDirection(new T.Vector3())), ground)
+      // The bullet leaves inside a cone set by posture, focus and speed, along the kicked view.
+      const cone = spreadCone(r.stance, this.focus, Math.hypot(r.vx, r.vz), Math.hypot(r.vx, r.vz) > 4)
+      const angle = Math.random() * 2 * Math.PI, off = cone * Math.sqrt(Math.random())
+      const aim = camera.getWorldDirection(new T.Vector3())
+        .addScaledVector(new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), off * Math.cos(angle))
+        .addScaledVector(new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), off * Math.sin(angle))
+        .normalize()
+      const struck = r.shoot(new T.Ray(camera.position, aim), ground)
+      if (struck) this.sound.hit(struck.surface, struck.x, struck.y, struck.z)
+      const k = recoilKick(r.stance, this.focus, moving, Math.random())
+      this.punchPitch += k.pitch
+      this.punchYaw += k.yaw
+      this.pitch = T.MathUtils.clamp(this.pitch + k.pitch / 3, -1.2, 1.2)
+    } else if (trigger) this.sound.dry()
+    if (!reloading && r.refillTime) this.sound.reload()
+    const clipOut = r.clipOut
+    if (clipOut) {
+      this.sound.ping()
+      r.clipOut = false
     }
     r.wounded.forEach(({ x, z, saved }, i) => {
       const cross = this.medics[i],
@@ -375,7 +402,7 @@ class Landing extends Scene<State, undefined> {
       active ? dt : 0,
       !this.map && r.status !== 'Delivered' && !pose,
       moving,
-      r.stance === 'stand' && keys.has('ShiftLeft') && r.energy > 0 && this.shotAge > .25,
+      r.stance === 'stand' && input.pressed('sprint') && r.energy > 0 && !r.recover,
       r.z > 4,
       this.focus,
       Math.max(this.lean, this.reading, this.aiding, Math.min(1,r.refillTime*5,(1.25-r.refillTime)*5)*.48),
@@ -383,9 +410,10 @@ class Landing extends Scene<State, undefined> {
       r.battle,
       r.step,
       r.route,
-      (x, z) => this.sound.boom(x, Math.max(0, ground(x, z)) + 1, z),
+      (x, z, kind) => this.sound.boom(x, Math.max(0, ground(x, z)) + 1, z, kind),
       this.shotAge === 0 && r.loaded === 0,
       (landed) => this.sound.tink(landed),
+      clipOut,
     )
   }
 }
@@ -405,6 +433,7 @@ const game = defineGame<State>({
     // Only the briefing button locks the pointer: a click behind the menu must not trap it.
     aim: { pointerRelative: true, captureOnClick: false },
     refill: { keys: ['KeyR'] },
+    sprint: { keys: ['ShiftLeft', 'ShiftRight'] },
     fire: { mouseButtons: [0], keys: ['Space'] },
     crouch: { keys: ['KeyC'] },
     duck: { keys: ['ControlLeft','ControlRight'] },

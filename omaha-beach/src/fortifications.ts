@@ -1,4 +1,4 @@
-import { bunkerBerm, exitDistance, trenches, trenchSpacing, wireBelts, wireContour } from './inland-layout.js'
+import { bunkerBerm, exitDistance, seawall, trenches, trenchSpacing, wireBelts, wireContour } from './inland-layout.js'
 import { inRock } from './rocks.js'
 import * as T from 'three'
 import { lodChainOf, type ICtx } from '@threenative/core'
@@ -111,11 +111,8 @@ export async function fortifications(
       if (i === 1) crate(x, ground(x, z + 0.75) - 0.09, z + 0.75, 0.08, 0.63)
     }
   }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < (side > 0 ? 40 : 43); i++) {
-      const x = side * (5.15 + i * 3.1),
-        z = -63 + Math.sin(i * 0.5) * 0.66
-      if (exitDistance(x, z) < 5.5) continue
+  for (const [x, z, i] of seawall) {
+      const side = Math.sign(x)
       wood(x, ground(x, z) - 1.33, z, (side * Math.PI) / 2)
       if (i % 4 === 2 && exitDistance(x, z) > 7) {
         const y = ground(x, z - 0.65) - 0.08
@@ -126,7 +123,8 @@ export async function fortifications(
         for (const place of [wire, fence]) place(x, ground(x, z + 2.9) - 0.04, z + 2.9, 0.1 * i)
         drum(x + 1.1, ground(x + 1.1, z + 2) - 0.055, z + 2, 1.3 * i)
       }
-    }
+  }
+  for (const side of [-1, 1]) {
     bags(side * 3.25, 16.91, -93, 0, 0.89)
     wood(side * 4.12, 15.97, -91.3, side > 0 ? 0 : Math.PI)
     crate(side * 3.1, 16.97, -90.7, 0.2 * side)
