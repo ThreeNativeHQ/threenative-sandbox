@@ -1121,8 +1121,8 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
   function curve(points: Point[], closed = false) {
     return new Tg.CatmullRomCurve3(points.map(V), closed, "centripetal", 0.5);
   }
-  function tube(points: Point[] | T.Curve<T.Vector3>, r: number, mat: T.Material, segments = 48, radial = 10, closed = false) {
-    const c = typeof (points as T.Curve<T.Vector3>).getPoint === "function" ? (points as T.Curve<T.Vector3>) : curve(points as Point[], closed);
+  function tube(points: Point[] | T.CatmullRomCurve3, r: number, mat: T.Material, segments = 48, radial = 10, closed = false) {
+    const c = typeof (points as T.CatmullRomCurve3).getPoint === "function" ? (points as T.CatmullRomCurve3) : curve(points as Point[], closed);
     return add(new Tg.TubeGeometry(c, segments, r, radial, closed), mat);
   }
   function rod(a: number[], b: number[], r: number, mat: T.Material, n = 12) {
@@ -1133,8 +1133,8 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
     o.quaternion.setFromUnitVectors(new Tg.Vector3(0, 1, 0), delta.normalize());
     return o;
   }
-  function beam(points: Point[] | T.Curve<T.Vector3>, w: number, d: number, mat: T.Material, segments = 80) {
-    const c = typeof (points as T.Curve<T.Vector3>).getPoint === "function" ? (points as T.Curve<T.Vector3>) : curve(points as Point[]);
+  function beam(points: Point[] | T.CatmullRomCurve3, w: number, d: number, mat: T.Material, segments = 80) {
+    const c = typeof (points as T.CatmullRomCurve3).getPoint === "function" ? (points as T.CatmullRomCurve3) : curve(points as Point[]);
     const b = Math.min(w, d) * 0.16;
     const profile = [[-w / 2 + b, d / 2], [w / 2 - b, d / 2], [w / 2, d / 2 - b], [w / 2, -d / 2 + b], [w / 2 - b, -d / 2], [-w / 2 + b, -d / 2], [-w / 2, -d / 2 + b], [-w / 2, d / 2 - b]];
     const pos: number[] = [];
@@ -1230,8 +1230,8 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
   function bolt(p: Point, normal: number[] = [0, 0, 1], size = 0.007, angle = 0) {
     bolts.push({ p: V(p), n: V(normal).normalize(), size, angle });
   }
-  function boltLine(points: Point[] | T.Curve<T.Vector3>, count: number, offset = 0.033, size = 0.007) {
-    const c = typeof (points as T.Curve<T.Vector3>).getPoint === "function" ? (points as T.Curve<T.Vector3>) : curve(points as Point[]);
+  function boltLine(points: Point[] | T.CatmullRomCurve3, count: number, offset = 0.033, size = 0.007) {
+    const c = typeof (points as T.CatmullRomCurve3).getPoint === "function" ? (points as T.CatmullRomCurve3) : curve(points as Point[]);
     for (let i = 0; i < count; i += 1) {
       const p = c.getPointAt((i + 0.4) / (count - 0.2));
       p.z += offset;
