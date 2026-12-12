@@ -19,3 +19,5 @@ The capability search for terrain occlusion returned no static ridge test. The s
 `InstancedModel` cells split the two fallen poses into nine overview draws at 56 m. The 24 fixed aid and casualty placements in `src/fallen.ts` now reuse the beach frustum and pack visible figures into the same two public draws. The update depends on each pose having one instance per part per site. `tests/ragdoll.mjs` checks both models, placement restoration and unchanged buffers on the next frame.
 
 The installed capability search and detail calls returned AnimationPlayer and NavigationAgent3D. The former would duplicate the existing phase-driven mixer in `src/cast.ts`. The latter needs Rapier, Recast and a baked region. The 6 m direct cover checks in `src/infantry.js` use the mission's existing solids and terrain instead.
+
+The installed capability manifest has no deformable nonuniform beach or boot impression support. `src/sand.js` edits the same stretched triangles sampled by `src/beach.js` and checks falling sand against them on the CPU. The GPU particle emitter cannot read that CPU surface. Shape, sand colour and stride timing belong to this game.

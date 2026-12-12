@@ -5,6 +5,7 @@ import { streamInland } from './stream.js'
 import { planVillage, inland, farmMap, gravelBanks, mudRidges } from './inland.js'
 import { aidPost, bunkerBerm, bunkers, exitDistance, inlandHeight, trenchDepth } from './inland-layout.js'
 import { InstancedModel, lodChainOf, type ICtx } from '@threenative/core'
+import { beachSand } from './sand.js'
 import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
@@ -45,7 +46,7 @@ function burnt(x: number, z: number) {
   // Churned spoil forms a broken lip along the crater edges.
   const churn = sin(x*2.84+sin(z*1.85))*cos(z*1.68+x*.91)
   return depth - clamp((-z-2)/6)*clamp((z+58)/6) *
-    (.13*churn + .15*max(0,sin(x*.88+z*1.25)+churn-.69))
+    (.078*churn + .09*max(0,sin(x*.88+z*1.25)+churn-.69))
 }
 const terrainGrids: T.PlaneGeometry[] = []
 export function ground(x:number,z:number) {
@@ -203,7 +204,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     [-66, -62],
     [-820, -66],
   ]) {
-    const g = new T.PlaneGeometry(2, 2, 460, hi - lo > 200 ? 155 : hi - lo)
+    const beach = hi === 45
+    const g = new T.PlaneGeometry(2, 2, 460, beach ? 2 * (hi-lo) : hi - lo > 200 ? 155 : hi - lo)
     terrainGrids.push(g)
     const p = g.attributes.position,
       colors = []
@@ -219,12 +221,14 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
         1 +
         0.11 * sin(0.21 * x + sin(z * 0.54)) * cos(0.59 * z) +
         0.09 * cos(0.77 * x + z * 0.72) * sin(z * 0.45)
+      // Preserve the scenery seed when filling in the extra half-metre beach rows.
+      const noise = beach && Math.floor(i / (g.parameters.widthSegments + 1)) % 2 ? .5 : rand()
       const shade =
         mottling *
         damage *
         field *
         (0.61 + 0.39 * clamp((-z - 4 + sin(x * 0.65 + z * 0.5) * 1.5) / 7)) *
-        (0.93 + 0.07 * sin(x * 0.15 + z * 0.57) * cos(z * 0.18) + rand() * 0.04)
+        (0.93 + 0.07 * sin(x * 0.15 + z * 0.57) * cos(z * 0.18) + noise * 0.04)
       colors.push(shade, shade, shade)
     }
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -235,6 +239,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     strips.push(terrain)
     scene.add(terrain)
   }
+  const sandBed = beachSand(scene, terrainGrids[0], ground)
   const scans = scatterCoast(scene, ground, rand, cliffStone, grass, soil)
   const fireTime = uniform(0)
   const village = planVillage(ground)
@@ -896,6 +901,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     // A retry brings a new battle: the last attempt's brass goes with it.
     if (battle !== lastBattle) {
       spent.clear()
+      sandBed.reset()
       lastBattle = battle
     }
     if (dt) carried.subVectors(camera.position, lastEye).divideScalar(dt)
@@ -909,6 +915,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     }
     const landed = spent.update(dt)
     if (landed) tink(landed)
+    sandBed.update(battle.time, battle.fresh)
     animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland, drawView)
     sea.setTime(t, battle.troops, battle.tanks[0])
     for (const b of boats) {
@@ -940,6 +947,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     shades.count = 0
     for (const [i, { b, run, fine }] of squad.entries()) {
       const unit = battle.troops[i]
+      sandBed.step(unit)
       const actor = squad[i]
       const { x, z: p, yaw } = unit
       if (unit.down) {
