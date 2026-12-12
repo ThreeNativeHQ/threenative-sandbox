@@ -52,13 +52,14 @@ export const bunkers = Array.from({ length: 9 }, (_, index) => {
   return { i, x: i === 4 ? 176 : i * 42 + Math.sin(i * 23) * 9, z: -98 - 5 * Math.sin(i * 42), angle: Math.sin(i * 8) * 0.56 }
 })
 // Belts of concertina on pickets across the bluff face: one at mid height, one under the casemates.
-export const wireBelts = [[-74, 0], [-91, 1.7]]
+// The first row is the tangled mass along the bluff toe, just behind the timber wall.
+export const wireBelts = [[-66.6, 3.1], [-74, 0], [-91, 1.7]]
 export function wireContour(row, phase, x) {
   return row + 1.4 * Math.sin(x * 0.045 + phase) + 0.5 * Math.sin(x * 0.17 + phase)
 }
 // Distance across the slope to the nearest belt; cleared ground keeps the wire in view.
 export function wireDistance(x, z) {
-  if (z > -70 || z < -95 || Math.abs(x) > 194) return Infinity
+  if (z > -64 || z < -95 || Math.abs(x) > 194) return Infinity
   return Math.min(...wireBelts.map(([row, phase]) => Math.abs(z - wireContour(row, phase, x))))
 }
 // Earth banked against each casemate's flanks and back, as dug in on the bluff. The gun side stays open.

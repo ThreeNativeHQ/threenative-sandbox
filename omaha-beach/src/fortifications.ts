@@ -142,15 +142,24 @@ export async function fortifications(
   ]) {
     for (const place of [wire, fence]) place(x, ground(x, z) - 0.08, z, a)
   }
-  // Belts of concertina on pickets follow the contours: one across the middle of the face, one under the casemates.
+  // Belts of concertina on pickets follow the contours: a mass along the toe, one across the face, one under the casemates.
   // They break at the draws, the central climb, the berms and the boulders.
   await rocksPlaced
   for (const [row, phase] of wireBelts) {
-    const contour = (x: number) => wireContour(row, phase, x)
-    for (let x = -192; x <= 192; x += 3.05) {
-      const z = contour(x)
+    // The toe belt is two staggered rows deep, with loose coils tumbled over them.
+    const toe = row > -70
+    const contour = (x: number, back = 0) => wireContour(row, phase, x) - back
+    for (let k = 0, x = -192; x <= 192; k++, x = -192 + k * (toe ? 1.525 : 3.05)) {
+      const back = toe && k % 2 ? 1.3 : 0
+      const z = contour(x, back)
       if (Math.abs(x) < 8 || exitDistance(x, z) < 7 || bunkerBerm(x, z) > 0.2 || inRock(x, z, 1.4)) continue
-      const heading = -Math.atan((contour(x + 1.5) - contour(x - 1.5)) / 3)
+      if (toe && k % 3 === 1) {
+        const coil = wire(x + 0.4, ground(x, z) + 0.35, z + 0.5, 0.3 * Math.sin(k * 7.1))
+        coil.rotation.x = 0.45 * Math.sin(k * 3.3)
+        coil.rotation.z = 0.3 * Math.sin(k * 5.7)
+        coil.scale.set(0.8, 1.2, 1.1)
+      }
+      const heading = -Math.atan((contour(x + 1.5, back) - contour(x - 1.5, back)) / 3)
       const left = ground(x - 1.55 * Math.cos(heading), z + 1.55 * Math.sin(heading)),
         right = ground(x + 1.55 * Math.cos(heading), z - 1.55 * Math.sin(heading))
       for (const place of [wire, fence]) {
