@@ -39,7 +39,7 @@ function stoneBatch(source: T.BufferGeometry, cliff = false) {
     if (remap[slot] < 0) {
       remap[slot] = positions.length / 3
       const x = points[3 * i],
-        y = points[3 * i + 1] + (layer === 1 ? -0.6 : heights[i]),
+        y = points[3 * i + 1] + (layer === 1 ? (cliff ? -1.5 : -0.6) : heights[i]),
         z = points[3 * i + 2]
       positions.push(x, y, layer === 1 && cliff ? z - 1.2 - 0.34 * Math.cos(3 * x) : z)
     }

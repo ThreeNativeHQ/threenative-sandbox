@@ -52,6 +52,13 @@ export function ground(x:number,z:number) {
   const grid=terrainGrids[z>=-62?0:z>=-66?1:2]
   return grid && z>=-820 && z<=45 && Math.abs(x)<=865 ? beachHeight(grid,x,z) : elevation(x,z)
 }
+// Mean toe-to-crest profile of three IGN RGE ALTI transects across the Omaha bluffs (lon -0.893, -0.876, -0.868),
+// normalised in height and width: the face climbs straight off the shingle and rolls over a long shoulder.
+const bluffProfile = [0, 0.13, 0.25, 0.42, 0.58, 0.77, 0.86, 0.9, 0.94, 0.97, 1]
+function bluffCurve(t: number) {
+  const i = Math.min(9, Math.floor(t * 10)), f = t * 10 - i
+  return bluffProfile[i] + (bluffProfile[i + 1] - bluffProfile[i]) * f * f * (3 - 2 * f)
+}
 // Fill the downhill side of each shell before meshing, so its footing and the walking surface agree.
 const foundations = bunkers.filter(b => b.i !== 0).map(({ x, z }) => ({ x, z, floor: hillside(x, z) - .55 }))
 function elevation(x: number, z: number) {
@@ -69,9 +76,7 @@ function hillside(x: number, z: number) {
   const height =
     -z * 0.041 -
     burnt(x, z) +
-    slope *
-      slope *
-      (3 - 2 * slope) *
+    bluffCurve(slope) *
       (14 + 3 * sin(0.084 * x + 0.035 * z) + 1.2 * cos(0.32 * x + 0.057 * z)) +
     (0.24 * sin(x * 0.38 + z * 0.21) + 0.15 * sin(x * 0.88) * sin(z * 0.75)) * clamp((-z + 4) / 24)
   // The bluff turns out to sea beyond the two outer landings. Keep the fleet channel clear.
