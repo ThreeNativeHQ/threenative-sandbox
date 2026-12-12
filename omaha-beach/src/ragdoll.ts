@@ -13,21 +13,25 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, li
   const step = 1 / 60
   const initial = hips.position.clone()
   const origin = hips.getWorldPosition(new Vector3())
-  const back = new Vector3(0, 0, -1).applyQuaternion(hips.getWorldQuaternion(new Quaternion()))
+  // Tilt into the incoming motion. A fixed backward kick reversed forward falls.
+  const lean = new Vector3(dx, 0, dz)
+  if (lean.lengthSq() < 0.01) lean.set(0, 0, -1).applyQuaternion(hips.getWorldQuaternion(new Quaternion()))
+  lean.normalize()
   const particle = (p: Vector3, radius: number, kick: number) => {
-    const speed = new Vector3(dx, lift, dz).addScaledVector(back, kick)
+    const speed = new Vector3(dx, lift, dz).addScaledVector(lean, kick)
     return { p, last: p.clone().addScaledVector(speed, -step), radius }
   }
-  const pelvis = particle(origin.clone(), root.getObjectByName('DrawCall_0_Defender') ? 0.225 : 0.31, 1.1)
-  const head = particle(root.getObjectByName('Chest')!.localToWorld(new Vector3(0, 2.48, 0)), 0.235, 4.4)
+  const pelvis = particle(origin.clone(), root.getObjectByName('DrawCall_0_Defender') ? 0.225 : 0.31, 0.1)
+  const head = particle(root.getObjectByName('Chest')!.localToWorld(new Vector3(0, 2.48, 0)), 0.235, 2.1)
   const points = [pelvis, head]
   // Limit the bend at each knee and hip by preventing the two outer ends
   // of the joint from collapsing together.
-  const links: [Vector3, Vector3, number, boolean][] = []
+  const links: [Vector3, Vector3, number, boolean, Vector3?][] = []
   const bones: { bone: Bone; to: Vector3; axis: Vector3; rest: Quaternion; rotation: Quaternion }[] = []
-  function segment(name: string, from: Vector3, to: Vector3) {
+  function segment(name: string, from: Vector3, to: Vector3, socket = false) {
     const bone = root.getObjectByName(name) as Bone
-    const axis = to.clone().sub(bone.getWorldPosition(new Vector3())).normalize()
+    const pivot = bone.getWorldPosition(new Vector3())
+    const axis = to.clone().sub(pivot).normalize()
     bones.push({
       bone,
       to,
@@ -35,33 +39,37 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, li
       rest: bone.quaternion.clone(),
       rotation: bone.getWorldQuaternion(new Quaternion()),
     })
-    links.push([from, to, from.distanceTo(to), false])
+    links.push([from, to, pivot.distanceTo(to), false, socket ? pivot.sub(from) : undefined])
   }
   segment('Hips', pelvis.p, head.p)
   const elbows = []
+  const legs: [Vector3, number][] = []
   for (const side of [-1, 1]) {
     const shin = root.getObjectByName('Shin' + side)!
     const arm = root.getObjectByName('Arm' + side)!
-    const knee = particle(shin.getWorldPosition(new Vector3()), 0.125, 0.25)
+    const knee = particle(shin.getWorldPosition(new Vector3()), 0.125, -0.3)
     const foot = particle(shin.localToWorld(new Vector3(0, 1.5, 0)), 0.158, -0.45)
     const fore = root.getObjectByName('Fore' + side)
     const wrist = root.getObjectByName('Hand' + side)
     const hand = particle(wrist ? wrist.getWorldPosition(new Vector3()) :
-      arm.localToWorld(new Vector3(0, 2.14, 0)), wrist ? 0.155 : 0.09, 3.8 + 0.35 * side)
+      arm.localToWorld(new Vector3(0, 2.14, 0)), wrist ? 0.155 : 0.09, 0.45 + 0.25 * side)
     points.push(knee, foot, hand)
-    segment('Thigh' + side, pelvis.p, knee.p)
+    segment('Thigh' + side, pelvis.p, knee.p, true)
     segment('Shin' + side, knee.p, foot.p)
+    // Let the grip open gradually along each shoulder's outward direction.
+    hand.last.addScaledVector(arm.getWorldPosition(new Vector3()).sub(head.p).normalize(), -step * 0.85)
     if (fore && wrist) {
-      const elbow = particle(fore.getWorldPosition(new Vector3()), 0.125, 3)
+      const elbow = particle(fore.getWorldPosition(new Vector3()), 0.125, 0.8)
       elbows.push(elbow)
-      segment('Arm' + side, head.p, elbow.p)
+      segment('Arm' + side, head.p, elbow.p, true)
       segment('Fore' + side, elbow.p, hand.p)
       links.push([pelvis.p, elbow.p, 0.36, true])
-    } else segment('Arm' + side, head.p, hand.p)
-    links.push([head.p, knee.p, 0.89, true], [pelvis.p, foot.p, 0.53, true])
-    links.push([pelvis.p, hand.p, pelvis.p.distanceTo(hand.p), true])
+    } else segment('Arm' + side, head.p, hand.p, true)
+    links.push([head.p, knee.p, 0.89, true])
+    legs.push([foot.p, Math.min(0.6, pelvis.p.distanceTo(foot.p))])
+    links.push([pelvis.p, hand.p, 0.29, true])
   }
-  links.push([points[2].p, points[5].p, 0.23, true], [points[4].p, points[7].p, 0.42, true])
+  links.push([points[2].p, points[5].p, 0.23, true], [points[4].p, points[7].p, 0.16, true])
 
   points.push(...elbows)
   // The skinned rifle hides. A plain copy of its mesh leaves the hands, falls and lies flat where it lands.
@@ -107,9 +115,18 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, li
       p.add(delta)
       p.y -= (wet ? 0.35 : 1) * 9.81 * step * step
     }
+    // Ease bent running legs open without injecting a first-frame impulse.
+    for (const [foot, start] of legs) {
+      delta.subVectors(foot, pelvis.p)
+      const d = delta.length(), reach = Math.min(0.6, start + elapsed * 0.45)
+      if (d > 0 && d < reach) foot.addScaledVector(delta, (reach - d) / d)
+    }
     for (let pass = 0; pass < 5; pass++) {
-      for (const [a, b, length, min] of links) {
+      q.setFromUnitVectors(bones[0].axis, delta.subVectors(head.p, pelvis.p).normalize())
+      for (const [a, b, length, min, offset] of links) {
         delta.subVectors(b, a)
+        // Rotate hip and shoulder offsets with the trunk so limbs pull at their sockets.
+        if (offset) delta.sub(side.copy(offset).applyQuaternion(q))
         const d = delta.length()
         if (d < 1e-6 || (min && d >= length)) continue
         delta.multiplyScalar(0.5 * (1 - length / d))

@@ -164,7 +164,7 @@ test('falls stop at cover, drag in the surf, drop the rifle on the ground and ex
   data.fill(32, 20, end)
   data.write(JSON.stringify(json), 20)
   const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.length)
-  async function soldier(ground) {
+  async function soldier(ground, phase = 0.4) {
     const { scene, animations } = await new GLTFLoader().parseAsync(buffer.slice(0), '')
     const world = new Group()
     const root = new Group().add(scene)
@@ -172,12 +172,25 @@ test('falls stop at cover, drag in the surf, drop the rifle on the ground and ex
     scene.scale.setScalar(0.252)
     scene.rotation.y = Math.PI
     root.position.set(0, ground(0, 0), 0)
-    createCast(scene, animations)({ action: 'Run', phase: 0.4, elapsed: 0.43 }, 1 / 60)
+    createCast(scene, animations)({ action: 'Run', phase, elapsed: 0.43 }, 1 / 60)
     return { world, root, hips: scene.getObjectByName('Hips') }
   }
+  const runner = await soldier(() => 0)
+  const hand = runner.root.getObjectByName('Hand1')
+  const start = hand.getWorldPosition(new Vector3())
+  const collapse = createRagdoll(runner.root, () => 0, 0, -1.2, 0.3)
+  collapse(1 / 60)
+  const jump = hand.getWorldPosition(new Vector3()).distanceTo(start)
+  assert.ok(jump < 0.075, 'wrist snapped on release by ' + jump)
+  for (let i = 1; i < 30; i++) collapse(1 / 60)
+  assert.ok(collapse.center.z < 0, 'fall reversed direction')
   const settle = (fall) => { for (let i = 0; i < 600 && !fall(1 / 60); i++); }
   // A wall 0.8 m to the side of a blast throw.
   const land = () => 0
+  const tucked = await soldier(land, 0.8)
+  const backward = createRagdoll(tucked.root, land, 0, 1.2, 0.3)
+  settle(backward)
+  assert.ok(backward.center.y < 0.35, 'folded legs held hips off the ground')
   const walled = await soldier(land)
   const fall = createRagdoll(walled.root, land, 6, 0, 2, (p) => { if (p.x > 0.8) p.x = 0.8 })
   settle(fall)
