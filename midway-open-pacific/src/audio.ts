@@ -343,24 +343,29 @@ export class Soundscape {
   ): Promise<Buffers> {
     const items = Object.entries(files);
     const failed: string[] = [];
-    const apply = (slice: Array<[string, string]>, results: PromiseSettledResult<readonly [string, AudioBuffer]>[]): void => {
-      results.forEach((result, index) => {
-        if (result.status === "fulfilled") buffers.set(result.value[0], result.value[1]);
-        else failed.push(`${slice[index][0]}: ${String(result.reason).slice(0, 90)}`);
-      });
+    // One load never rejects: a failure comes back as its report line, an empty string means loaded.
+    const loadOne = async (key: string, path: string): Promise<string> => {
+      try {
+        buffers.set(key, await assets.audio(path));
+        return "";
+      } catch (error) {
+        return `${key}: ${String(error).slice(0, 90)}`;
+      }
+    };
+    // Every load of a slice starts together; the reports are then read in request order.
+    const loadSlice = async (from: number, to: number): Promise<void> => {
+      const pending: Promise<string>[] = [];
+      for (let i = from; i < to; i += 1) pending.push(loadOne(items[i][0], items[i][1]));
+      for (const load of pending) {
+        const report = await load;
+        if (report !== "") failed.push(report);
+      }
     };
     if (batchSize === undefined) {
-      const results = await Promise.allSettled(
-        items.map(async ([key, path]) => [key, await assets.audio(path)] as const),
-      );
-      apply(items, results);
+      await loadSlice(0, items.length);
     } else {
       for (let i = 0; i < items.length; i += batchSize) {
-        const slice = items.slice(i, i + batchSize);
-        const results = await Promise.allSettled(
-          slice.map(async ([key, path]) => [key, await assets.audio(path)] as const),
-        );
-        apply(slice, results);
+        await loadSlice(i, Math.min(i + batchSize, items.length));
         if (i + batchSize < items.length) {
           await new Promise<void>((resolve) => setTimeout(resolve, 16));
         }
@@ -459,8 +464,25 @@ export class Soundscape {
 
   /** Safe to call on every gesture: the buses unlock themselves, this is only a nudge. */
   start(): void {
-    void this.bus.unlock().catch(() => undefined);
-    void this.#speechBus?.unlock?.().catch(() => undefined);
+    // Both nudges start inside the gesture; neither waits for the other.
+    void this.#unlockBus();
+    void this.#unlockSpeech();
+  }
+
+  async #unlockBus(): Promise<void> {
+    try {
+      await this.bus.unlock();
+    } catch {
+      // A refused unlock is retried on the next gesture.
+    }
+  }
+
+  async #unlockSpeech(): Promise<void> {
+    try {
+      if (this.#speechBus !== undefined) await this.#speechBus.unlock?.();
+    } catch {
+      // Same: the speech bus unlocks itself on its own gesture too.
+    }
   }
 
   /** Starts the continuous layers once; a missing buffer simply leaves that layer out. */

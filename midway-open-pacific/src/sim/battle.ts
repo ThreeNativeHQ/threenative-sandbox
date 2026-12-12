@@ -8,6 +8,7 @@ import {
   classCapacity,
   damageSummary,
   initDamage,
+  newDamageState,
   stepDamage,
   stepWheels,
   DAMAGE_ZONES,
@@ -151,6 +152,7 @@ import {
   airDensity,
   attitudeAxes,
   gearClearance,
+  newFlightState,
   setAttitude,
   SEA_WIND,
 } from "./flight.js";
@@ -239,6 +241,181 @@ import type {
   ITorpedoSource,
   IVoiceFlags,
 } from "./entities.js";
+
+/** Whether the named voice call's edge flag is set. A key outside the table is a programming error. */
+function voiceFlag(flags: IVoiceFlags, key: string): boolean {
+  switch (key) {
+    case "p01":
+      return flags.p01 === true;
+    case "p02":
+      return flags.p02 === true;
+    case "p03":
+      return flags.p03 === true;
+    case "p04":
+      return flags.p04 === true;
+    case "p05":
+      return flags.p05 === true;
+    case "r01":
+      return flags.r01 === true;
+    case "r02":
+      return flags.r02 === true;
+    case "r03":
+      return flags.r03 === true;
+    case "r05":
+      return flags.r05 === true;
+    case "r06":
+      return flags.r06 === true;
+    case "r07":
+      return flags.r07 === true;
+    case "r08":
+      return flags.r08 === true;
+    case "r09":
+      return flags.r09 === true;
+    case "r10":
+      return flags.r10 === true;
+    case "r11":
+      return flags.r11 === true;
+    case "r13":
+      return flags.r13 === true;
+    case "r14":
+      return flags.r14 === true;
+    case "r16":
+      return flags.r16 === true;
+    case "r20":
+      return flags.r20 === true;
+    case "r23":
+      return flags.r23 === true;
+    case "r24":
+      return flags.r24 === true;
+    case "r26":
+      return flags.r26 === true;
+    case "r27":
+      return flags.r27 === true;
+    case "r28":
+      return flags.r28 === true;
+    case "r29":
+      return flags.r29 === true;
+    case "r31":
+      return flags.r31 === true;
+    case "r32":
+      return flags.r32 === true;
+    case "r33":
+      return flags.r33 === true;
+    case "r34":
+      return flags.r34 === true;
+    case "r35":
+      return flags.r35 === true;
+    case "r36":
+      return flags.r36 === true;
+    case "r37":
+      return flags.r37 === true;
+    default:
+      throw new Error(`unknown voice flag: ${key}`);
+  }
+}
+
+function setVoiceFlag(flags: IVoiceFlags, key: string, value: boolean): void {
+  switch (key) {
+    case "p01":
+      flags.p01 = value;
+      return;
+    case "p02":
+      flags.p02 = value;
+      return;
+    case "p03":
+      flags.p03 = value;
+      return;
+    case "p04":
+      flags.p04 = value;
+      return;
+    case "p05":
+      flags.p05 = value;
+      return;
+    case "r01":
+      flags.r01 = value;
+      return;
+    case "r02":
+      flags.r02 = value;
+      return;
+    case "r03":
+      flags.r03 = value;
+      return;
+    case "r05":
+      flags.r05 = value;
+      return;
+    case "r06":
+      flags.r06 = value;
+      return;
+    case "r07":
+      flags.r07 = value;
+      return;
+    case "r08":
+      flags.r08 = value;
+      return;
+    case "r09":
+      flags.r09 = value;
+      return;
+    case "r10":
+      flags.r10 = value;
+      return;
+    case "r11":
+      flags.r11 = value;
+      return;
+    case "r13":
+      flags.r13 = value;
+      return;
+    case "r14":
+      flags.r14 = value;
+      return;
+    case "r16":
+      flags.r16 = value;
+      return;
+    case "r20":
+      flags.r20 = value;
+      return;
+    case "r23":
+      flags.r23 = value;
+      return;
+    case "r24":
+      flags.r24 = value;
+      return;
+    case "r26":
+      flags.r26 = value;
+      return;
+    case "r27":
+      flags.r27 = value;
+      return;
+    case "r28":
+      flags.r28 = value;
+      return;
+    case "r29":
+      flags.r29 = value;
+      return;
+    case "r31":
+      flags.r31 = value;
+      return;
+    case "r32":
+      flags.r32 = value;
+      return;
+    case "r33":
+      flags.r33 = value;
+      return;
+    case "r34":
+      flags.r34 = value;
+      return;
+    case "r35":
+      flags.r35 = value;
+      return;
+    case "r36":
+      flags.r36 = value;
+      return;
+    case "r37":
+      flags.r37 = value;
+      return;
+    default:
+      throw new Error(`unknown voice flag: ${key}`);
+  }
+}
 
 /** Shared gameplay threshold: a carrier with a flight deck below this cannot launch aircraft. */
 export const LAUNCH_DECK = 0.35;
@@ -601,15 +778,34 @@ const REAR_GUN_PITCH_RATE = 1.0;
  * airframe. A carrier search leg is flown by the dive bomber the ship carries — the cruiser
  * floatplanes are a separate, unbuilt airframe and are deliberately not faked here.
  */
-export const ROLE_AIRFRAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = Object.freeze({
-  fighter: { us: "wildcat", jp: "zero" },
-  bomber: { us: "sbd", jp: "val" },
-  torpedo: { us: "tbd", jp: "kate" },
+export interface IRoleAirframe {
+  role: string;
+  team: string;
+  airframe: string;
+}
+
+export const ROLE_AIRFRAMES: readonly IRoleAirframe[] = [
+  { role: "fighter", team: "us", airframe: "wildcat" },
+  { role: "fighter", team: "jp", airframe: "zero" },
+  { role: "bomber", team: "us", airframe: "sbd" },
+  { role: "bomber", team: "jp", airframe: "val" },
+  { role: "torpedo", team: "us", airframe: "tbd" },
+  { role: "torpedo", team: "jp", airframe: "kate" },
   // A Kate carrying bombs for a shore target, flown level, is the same airframe as the torpedo
   // Kate but a different store: the role, not the airframe, picks the family.
-  level: { jp: "kate" },
-  recon: { us: "sbd", jp: "val" },
-});
+  { role: "level", team: "jp", airframe: "kate" },
+  { role: "recon", team: "us", airframe: "sbd" },
+  { role: "recon", team: "jp", airframe: "val" },
+];
+
+/** The roles of `ROLE_AIRFRAMES`, in table order. */
+export const AIRFRAME_ROLES: readonly string[] = ["fighter", "bomber", "torpedo", "level", "recon"];
+
+/** The airframe a team flies in a role; undefined where the team has none (the US has no level bomber). */
+export function roleAirframe(role: string, team: string): string | undefined {
+  for (const entry of ROLE_AIRFRAMES) if (entry.role === role && entry.team === team) return entry.airframe;
+  return undefined;
+}
 
 /**
  * The ordnance family an airframe re-arms with. `carrier-ops.ts` keeps the same table privately for
@@ -632,15 +828,24 @@ function classOf(ship: IShip): Classification {
 }
 
 /** What a contact is called before anybody has identified it. Never a ship's name. */
-const CLASS_LABELS: Readonly<Record<string, string>> = Object.freeze({
-  unknown: "UNIDENTIFIED CONTACT",
-  aircraft: "AIRCRAFT",
-  small: "SMALL VESSEL",
-  escort: "ESCORT VESSEL",
-  cruiser: "HEAVY WARSHIP",
-  carrier: "LARGE FLAT-DECK SHIP",
-  submarine: "SUBMARINE",
-});
+function classLabel(classification: Classification): string {
+  switch (classification) {
+    case "unknown":
+      return "UNIDENTIFIED CONTACT";
+    case "aircraft":
+      return "AIRCRAFT";
+    case "small":
+      return "SMALL VESSEL";
+    case "escort":
+      return "ESCORT VESSEL";
+    case "cruiser":
+      return "HEAVY WARSHIP";
+    case "carrier":
+      return "LARGE FLAT-DECK SHIP";
+    case "submarine":
+      return "SUBMARINE";
+  }
+}
 
 /**
  * One air group, with the finite stores that arm it. Numbers are deliberately a playable roster, not
@@ -648,34 +853,75 @@ const CLASS_LABELS: Readonly<Record<string, string>> = Object.freeze({
  * different choices, and they total more than `ACTIVE_CAP` so the cap is a real constraint.
  */
 interface IAirGroup {
-  airframes: Record<string, number>;
-  stores: Record<string, number>;
+  name: string;
+  fighter: string;
+  bomber: string;
+  torpedo: string;
+  fighters: number;
+  bombers: number;
+  torpedoes: number;
+  ammo: number;
+  bombs: number;
+  torpedoStores: number;
   fuel: number;
 }
 
-const AIR_GROUPS: Readonly<Record<string, IAirGroup>> = Object.freeze({
-  "USS Enterprise": { airframes: { wildcat: 9, sbd: 11, tbd: 6 }, stores: { ammo: 30, bomb: 24, torpedo: 10 }, fuel: 120 },
-  "USS Hornet": { airframes: { wildcat: 8, sbd: 10, tbd: 6 }, stores: { ammo: 26, bomb: 22, torpedo: 10 }, fuel: 110 },
-  "USS Yorktown": { airframes: { wildcat: 7, sbd: 9, tbd: 5 }, stores: { ammo: 22, bomb: 18, torpedo: 8 }, fuel: 95 },
-  Akagi: { airframes: { zero: 6, val: 6, kate: 7 }, stores: { ammo: 20, bomb: 16, torpedo: 12 }, fuel: 100 },
-  Kaga: { airframes: { zero: 7, val: 7, kate: 9 }, stores: { ammo: 24, bomb: 18, torpedo: 14 }, fuel: 110 },
-  Soryu: { airframes: { zero: 6, val: 6, kate: 6 }, stores: { ammo: 18, bomb: 14, torpedo: 10 }, fuel: 90 },
-  Hiryu: { airframes: { zero: 6, val: 6, kate: 6 }, stores: { ammo: 18, bomb: 14, torpedo: 10 }, fuel: 90 },
-});
+const US_GROUP = ["wildcat", "sbd", "tbd"];
+const JP_GROUP = ["zero", "val", "kate"];
+
+function airGroup(name: string, frames: string[], n: number[], stores: number[], fuel: number): IAirGroup {
+  return {
+    name,
+    fighter: frames[0],
+    bomber: frames[1],
+    torpedo: frames[2],
+    fighters: n[0],
+    bombers: n[1],
+    torpedoes: n[2],
+    ammo: stores[0],
+    bombs: stores[1],
+    torpedoStores: stores[2],
+    fuel,
+  };
+}
+
+const AIR_GROUPS: readonly IAirGroup[] = [
+  airGroup("USS Enterprise", US_GROUP, [9, 11, 6], [30, 24, 10], 120), // CV-6
+  airGroup("USS Hornet", US_GROUP, [8, 10, 6], [26, 22, 10], 110), // CV-8
+  airGroup("USS Yorktown", US_GROUP, [7, 9, 5], [22, 18, 8], 95), // CV-5
+  airGroup("Akagi", JP_GROUP, [6, 6, 7], [20, 16, 12], 100), // Carrier Division 1
+  airGroup("Kaga", JP_GROUP, [7, 7, 9], [24, 18, 14], 110), // Carrier Division 1
+  airGroup("Soryu", JP_GROUP, [6, 6, 6], [18, 14, 10], 90), // Carrier Division 2
+  airGroup("Hiryu", JP_GROUP, [6, 6, 6], [18, 14, 10], 90), // Carrier Division 2
+];
+
+function groupAirframes(group: IAirGroup): Record<string, number> {
+  const frames: Record<string, number> = {};
+  frames[group.fighter] = group.fighters;
+  frames[group.bomber] = group.bombers;
+  frames[group.torpedo] = group.torpedoes;
+  return frames;
+}
 
 /** The air group a carrier sails with. A carrier with no entry is a programming error, not a default. */
 function airGroupFor(name: string): CarrierAir {
-  const group = AIR_GROUPS[name];
-  if (!group) throw new Error(`no air group for carrier: ${name}`);
-  return {
-    airframes: { ...group.airframes },
-    // Every aircraft aboard starts armed and available; the stores are what repeat sorties spend.
-    ready: { ...group.airframes },
-    damaged: {},
-    servicing: {},
-    stores: { ...group.stores },
-    fuel: group.fuel,
-  };
+  for (const group of AIR_GROUPS) {
+    if (group.name !== name) continue;
+    const stores: Record<string, number> = {};
+    stores.ammo = group.ammo;
+    stores.bomb = group.bombs;
+    stores.torpedo = group.torpedoStores;
+    return {
+      airframes: groupAirframes(group),
+      // Every aircraft aboard starts armed and available; the stores are what repeat sorties spend.
+      ready: groupAirframes(group),
+      damaged: {},
+      servicing: {},
+      stores,
+      fuel: group.fuel,
+    };
+  }
+  throw new Error(`no air group for carrier: ${name}`);
 }
 
 function countOf(rec: Record<string, number>): number {
@@ -852,15 +1098,27 @@ export class Battle {
     this.setupFleet();
     const home = this.ships[0];
     this.player = {
+      ...newFlightState(),
       id: "player",
       kind: "bomber",
       team: "us",
       home: home.id,
+      maxHp: 0,
+      age: 0,
+      think: 0,
+      target: null,
+      attackCooldown: 0,
+      wing: false,
+      phase: 0,
+      tactic: "",
+      airframe: "",
+      loadout: "",
+      damage: newDamageState(),
       x: home.x,
       y: 23,
       z: home.z + 95,
       heading: home.heading,
-      pitch: 0,
+      pitch: 0.22,
       roll: 0,
       speed: 0,
       throttle: 0.18,
@@ -869,6 +1127,9 @@ export class Battle {
       ammo: 1400,
       rearAmmo: rearRoundsFor("sbd"),
       rearTimer: 0,
+      rearLoaded: 0,
+      rearReloadUntil: 0,
+      rearBlocked: false,
       bombs: 3,
       torpedo: 0,
       gear: true,
@@ -878,6 +1139,11 @@ export class Battle {
       brakes: false,
       mode: "deck",
       deckOffset: -55,
+      deckLateral: 0,
+      deckSpeed: 0,
+      chocks: true,
+      flaps: 0.33,
+      assist: true,
       vx: 0,
       vy: 0,
       vz: 0,
@@ -886,7 +1152,11 @@ export class Battle {
       nav: "search",
       serviceTime: 0,
       takeoffGrace: 0,
+      crashAge: 0,
+      crashSettle: 0,
       heat: 0,
+      landingAssist: null,
+      launchAssist: 0,
       payloadMass: 0,
       payloadDrag: 0,
       // The rear-gun station. `gunner` is the player's seat; the two aim fields are its bounded
@@ -896,16 +1166,7 @@ export class Battle {
       gunnerYaw: 0,
       gunnerPitch: 0,
       gunnerPrevAutopilot: false,
-    } as IPlayer;
-    Object.assign(this.player, {
-      flaps: 0.33,
-      assist: true,
-      deckOffset: -55,
-      deckLateral: 0,
-      deckSpeed: 0,
-      chocks: true,
-      pitch: 0.22,
-    });
+    };
     applyLoadout(this.player, "bomb");
     initRearState(this.player);
     initDamage(this.player);
@@ -1287,10 +1548,10 @@ export class Battle {
     const liveTorp = eid ? this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "torpedo" && a.hp > 0 && a.tactic === "torpedo-run" && (a.torpedo ?? 0) > 0 && a.target === eid) : false;
     const flags = this.voiceFlags;
     const edge = (key: string, condition: boolean, id: string, valid: () => boolean) => {
-      if (condition && !flags[key]) {
-        flags[key] = true;
+      if (condition && !voiceFlag(flags, key)) {
+        setVoiceFlag(flags, key, true);
         this.voice(id, { valid });
-      } else if (!condition) flags[key] = false;
+      } else if (!condition) setVoiceFlag(flags, key, false);
     };
     edge("r06", liveZero, "R06", () => this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "fighter" && a.airframe === "zero" && a.hp > 0 && a.mode === "flight" && near(a)));
     edge("r07", liveDive, "R07", () => (eid ? this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "bomber" && a.hp > 0 && a.tactic === "dive" && a.target === eid) : false));
@@ -1331,7 +1592,7 @@ export class Battle {
                 ? "R26"
                 : null;
       if (call) {
-        flags[call.toLowerCase()] = true;
+        setVoiceFlag(flags, call.toLowerCase(), true);
         flags.wingDamageNext = this.time + 11;
         this.voice(call, { valid: () => this.player.mode === "flight" && this.wingmanNear() });
       }
@@ -1390,7 +1651,7 @@ export class Battle {
         const leak = Math.max(p.damage?.leftWing?.leak ?? 0, p.damage?.rightWing?.leak ?? 0, p.damage?.fuselage?.leak ?? 0);
         if (leak > 0.3) {
           flags.r37 = true;
-          this.voice("R37", { valid: () => this.player.mode === "flight" && this.wingmanNear() && this.player.damage && Math.max(this.player.damage.leftWing.leak, this.player.damage.rightWing.leak, this.player.damage.fuselage.leak) > 0.2 });
+          this.voice("R37", { valid: () => this.player.mode === "flight" && this.wingmanNear() && Math.max(this.player.damage.leftWing.leak, this.player.damage.rightWing.leak, this.player.damage.fuselage.leak) > 0.2 });
         }
       }
     }
@@ -1735,7 +1996,7 @@ export class Battle {
   launch(s: IShip, role = "fighter"): IAircraft | null {
     if (!s || s.sunk || !s.air || !s.deckState) return null;
     this.refreshDeck(s);
-    const airframe = ROLE_AIRFRAMES[role]?.[s.team];
+    const airframe = roleAirframe(role, s.team);
     if (!airframe) return null;
     const store = storeFamilyOf(airframe, role);
     const check = canLaunch(s.air, s.deckState, airframe, store, this.time, this.activeAircraft, ACTIVE_CAP);
@@ -1754,6 +2015,7 @@ export class Battle {
     s.launchCount += 1;
     const f = forward(s.heading);
     const a: IAircraft = {
+      ...newFlightState(),
       id: this.id("air"),
       team: s.team,
       kind,
@@ -1782,14 +2044,16 @@ export class Battle {
       vx: 0,
       vy: 0,
       vz: 0,
-    } as IAircraft;
+      airframe,
+      autopilot: false,
+      tactic: "",
+    };
     initDamage(a);
     a.section = Math.floor((s.launchCount - 1) / 4);
     s.waveTimes ??= {};
     s.waveTimes[a.section] ??= this.time;
     a.musterUntil = s.waveTimes[a.section] + 85;
     a.fuelCapacity = a.fuel;
-    a.airframe = airframe;
     // The rear mount's own capacity from the gun table; zero for a single-seater. A rear gun on an
     // airframe with no battery entry yet (the Val) keeps the old 240 rather than losing it silently.
     a.rearAmmo = kind === "fighter" ? 0 : rearRoundsFor(airframe) || 240;
@@ -1802,6 +2066,7 @@ export class Battle {
   launchRecon(): void {
     const s = this.island;
     this.aircraft.push({
+      ...newFlightState(),
       id: this.id("air"),
       team: "us",
       kind: "recon",
@@ -1831,7 +2096,9 @@ export class Battle {
       vx: 0,
       vy: 0,
       vz: 0,
-    } as IAircraft);
+      autopilot: false,
+      tactic: "",
+    });
   }
 
   /**
@@ -1919,8 +2186,8 @@ export class Battle {
     if (s.deckState!.suspended) return;
     if (!s.mission || this.time >= s.mission.until) {
       const ready: Record<string, number> = {};
-      for (const role in ROLE_AIRFRAMES) {
-        const airframe = ROLE_AIRFRAMES[role][s.team];
+      for (const role of AIRFRAME_ROLES) {
+        const airframe = roleAirframe(role, s.team);
         if (!airframe) {
           ready[role] = 0;
           continue;
@@ -2189,7 +2456,7 @@ export class Battle {
         classification,
         confidence,
       }),
-      name: identified ? target.name : CLASS_LABELS[classification],
+      name: identified ? target.name : classLabel(classification),
       kind: classification,
       time: this.time,
       identified,
@@ -2221,7 +2488,7 @@ export class Battle {
       }
       const store = this.teamIntel[r.team];
       const prev = store.get(r.id);
-      const won = prev ? (mergeContact(prev, r) as IReport) : r;
+      const won = prev ? mergeContact(prev, r) : r;
       const kept = this.keepIdentity(prev, won);
       store.set(r.id, kept);
       if (r.team === "us") {
@@ -3540,7 +3807,7 @@ export class Battle {
         classification: "submarine",
         confidence: 0.8,
       }),
-      name: CLASS_LABELS.submarine,
+      name: classLabel("submarine"),
       kind: "submarine",
       time: this.time,
       identified: false,
@@ -3986,7 +4253,11 @@ export class Battle {
     // Re-arming on deck starts another sortie, so the calls that belong to one sortie re-arm with it:
     // the deck announcement before this launch, the sighting calls for the aircraft this trip meets,
     // and the run-in on the target. The contact report (R04/R05) stands — the fleet was told once.
-    for (const k of ["r01", "r02", "r03", "r16", "p02"]) this.voiceFlags[k] = false;
+    this.voiceFlags.r01 = false;
+    this.voiceFlags.r02 = false;
+    this.voiceFlags.r03 = false;
+    this.voiceFlags.r16 = false;
+    this.voiceFlags.p02 = false;
     Object.assign(p, {
       home: h.id,
       // A fresh airframe carries none of the flight state of the one it replaces. Control-surface
@@ -4053,7 +4324,7 @@ export class Battle {
     // The player rearms out of the same finite stores as every other aircraft on the ship. With the
     // racks empty the aircraft still flies; it just has nothing to drop.
     const family = storeFamilyOf(p.airframe);
-    const supplies = [];
+    const supplies: string[] = [];
     if (h.air) {
       const fuel = Math.min(Math.max(0, 100 - p.fuel), Math.max(0, h.air.fuel) * 100 / FUEL_PER_LAUNCH);
       p.fuel += fuel;
@@ -4746,7 +5017,12 @@ export class Battle {
       // ./torpedo-run.ts advances the run: straight at the variant's speed, armed at its arming
       // distance, stopped at its range. Depth is the weapon's own; keep it in step with `y` before
       // the hit test so a run set deeper than a hull draws passes under it.
-      Object.assign(t, stepRun(t, dt));
+      const stepped = stepRun(t, dt);
+      t.x = stepped.x;
+      t.y = stepped.y;
+      t.z = stepped.z;
+      t.distanceRun = stepped.distanceRun;
+      t.armedAt = stepped.armedAt;
       t.runDepth = -t.y;
       t.age += dt;
       t.ttl -= dt;

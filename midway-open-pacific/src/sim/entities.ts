@@ -406,10 +406,41 @@ export interface IGameEvent extends IEventData {
 
 /**
  * Edge and cooldown state for voiced alerts. Most keys are one boolean per call ("r01"), set
- * through `edge()` by name; the named fields are the few that hold something else.
+ * through `setVoiceFlag` by name; the numeric and string fields are the few that hold something else.
  */
 export interface IVoiceFlags {
-  [call: string]: boolean | number | string | undefined;
+  p01?: boolean;
+  p02?: boolean;
+  p03?: boolean;
+  p04?: boolean;
+  p05?: boolean;
+  r01?: boolean;
+  r02?: boolean;
+  r03?: boolean;
+  r05?: boolean;
+  r06?: boolean;
+  r07?: boolean;
+  r08?: boolean;
+  r09?: boolean;
+  r10?: boolean;
+  r11?: boolean;
+  r13?: boolean;
+  r14?: boolean;
+  r16?: boolean;
+  r20?: boolean;
+  r23?: boolean;
+  r24?: boolean;
+  r26?: boolean;
+  r27?: boolean;
+  r28?: boolean;
+  r29?: boolean;
+  r31?: boolean;
+  r32?: boolean;
+  r33?: boolean;
+  r34?: boolean;
+  r35?: boolean;
+  r36?: boolean;
+  r37?: boolean;
   lastAttack?: number;
   wingDamageNext?: number;
   r19next?: number;

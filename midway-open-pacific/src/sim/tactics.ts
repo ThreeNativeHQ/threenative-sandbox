@@ -33,7 +33,7 @@ import {
 } from "./armament.js";
 import { AircraftFlight, DECK_HEIGHT, initFlightState, SEA_WIND, steerToward, type ISteerLimits } from "./flight.js";
 import { DRIFT_RATE, isStale, STALE_SECONDS } from "./intel.js";
-import type { IAircraft, IBelieved, IIsland, IIslandAim, IShip, IStrikeTarget } from "./entities.js";
+import type { IAircraft, IBelieved, IIsland, IIslandAim, IShip } from "./entities.js";
 import type { Facility } from "./facilities.js";
 import type { Battle, IReport } from "./battle.js";
 
@@ -90,7 +90,27 @@ function believedTarget(b: Battle, c: IReport): IBelieved {
   const reach = c.speed * age;
   const hull = CLASS_HULL[c.classification] ?? CLASS_HULL.unknown;
   const t = BELIEVED;
-  Object.assign(t, c);
+  t.id = c.id;
+  t.team = c.team;
+  t.observerId = c.observerId;
+  t.targetId = c.targetId;
+  t.observedAt = c.observedAt;
+  t.deliveredAt = c.deliveredAt;
+  t.heading = c.heading;
+  t.speed = c.speed;
+  t.errorRadius = c.errorRadius;
+  t.classification = c.classification;
+  t.confidence = c.confidence;
+  t.lost = c.lost;
+  t.name = c.name;
+  t.kind = c.kind;
+  t.time = c.time;
+  t.identified = c.identified;
+  t.source = c.source;
+  t.reported = c.reported;
+  t.observerKind = c.observerKind;
+  t.deckOut = c.deckOut;
+  t.sunk = c.sunk;
   t.x = c.x + Math.sin(c.heading) * reach;
   t.z = c.z - Math.cos(c.heading) * reach;
   t.y = 0;
@@ -442,16 +462,57 @@ function fighterRank(b: Battle, a: IAircraft, e: IAircraft, home: IShip | undefi
  * They exist because every one of these was a fresh literal per aircraft per step.
  */
 const SHIPS_BY_ID = new Map<string, IShip>();
-const BELIEVED = {} as IBelieved;
+const BELIEVED: IBelieved = {
+  id: "",
+  team: "us",
+  observerId: "",
+  targetId: "",
+  observedAt: 0,
+  deliveredAt: 0,
+  x: 0,
+  z: 0,
+  heading: 0,
+  speed: 0,
+  errorRadius: 0,
+  classification: "unknown",
+  confidence: 0,
+  lost: false,
+  name: "",
+  kind: "",
+  time: 0,
+  identified: false,
+  source: "",
+  reported: false,
+  y: 0,
+  uncertainty: 0,
+  age: 0,
+  deckLength: 0,
+  deckWidth: 0,
+  hullLength: 0,
+  hullBeam: 0,
+};
 /** Scratch for the island aim point, refilled per attacker like `BELIEVED`. */
-const ISLAND_AIM = { id: "midway", kind: "base", team: "us", heading: 0, speed: 0, y: 0,
-                          deckLength: 0, deckWidth: 0, uncertainty: 0, age: 0 } as IIslandAim;
+const ISLAND_AIM: IIslandAim = {
+  id: "midway",
+  kind: "base",
+  team: "us",
+  x: 0,
+  y: 0,
+  z: 0,
+  heading: 0,
+  speed: 0,
+  deckLength: 0,
+  deckWidth: 0,
+  uncertainty: 0,
+  age: 0,
+};
 const FIRE_POINT = { x: 0, y: 0, z: 0 };
 const GUN_AIM = { x: 0, y: 0, z: 0 };
 const ASTERN = { x: 0, z: 0 };
 const BOMB_POINT = { x: 0, y: 0, z: 0 };
 const BOMB_VEL = { x: 0, y: 0, z: 0 };
-const BOMB_LEAD = {} as IStrikeTarget;
+/** The lead point a bomb is aimed at: the position and the deck rectangle of the believed target. */
+const BOMB_LEAD = { x: 0, z: 0, heading: 0, deckLength: 0, deckWidth: 0 };
 /** The deck frame and launch stick for one `stepDeck` call; consumed synchronously, never retained. */
 const DECK_FRAME = { x: 0, y: 0, z: 0, heading: 0, speed: 0, length: 0, width: 0 };
 const DECK_CONTROLS = { pitch: 0, rudder: 0 };
@@ -660,7 +721,7 @@ export const REAR_GUN_ELEVATION = -0.13;
 function rearMountFor(a: IAircraft): RearGunMount | null {
   const mount = rearGunMountFor(a.airframe);
   if (mount) return mount;
-  return a.rearAmmo! > 0 ? REAR_GUN_MOUNTS.sbd! : null;
+  return a.rearAmmo! > 0 ? REAR_GUN_MOUNTS.sbd : null;
 }
 
 /**
@@ -1177,8 +1238,9 @@ export function updateTacticalAircraft(b: Battle, dt: number): void {
           speed = clamp(leader.speed + (distance2(a, leader) - 250) * 0.055, 67, 133);
         } else {
           a.tactic = "CAP";
-          const h = home || b.search;
-          dest = aimPoint(h.x + Math.sin(b.time * 0.018 + a.phase) * 1500, h.z + Math.cos(b.time * 0.018 + a.phase) * 1500);
+          const hx = home ? home.x : b.search.x;
+          const hz = home ? home.z : b.search.z;
+          dest = aimPoint(hx + Math.sin(b.time * 0.018 + a.phase) * 1500, hz + Math.cos(b.time * 0.018 + a.phase) * 1500);
           alt = 1350 + Math.sin(a.phase) * 250;
         }
       }
@@ -1219,7 +1281,9 @@ export function updateTacticalAircraft(b: Battle, dt: number): void {
           const fall = bombImpact(BOMB_POINT, BOMB_VEL, 20);
           const thx = Math.sin(t.heading);
           const thz = -Math.cos(t.heading);
-          Object.assign(BOMB_LEAD, t);
+          BOMB_LEAD.heading = t.heading;
+          BOMB_LEAD.deckLength = t.deckLength;
+          BOMB_LEAD.deckWidth = t.deckWidth;
           BOMB_LEAD.x = t.x + thx * t.speed * fall.time;
           BOMB_LEAD.z = t.z + thz * t.speed * fall.time;
           const lead = BOMB_LEAD;

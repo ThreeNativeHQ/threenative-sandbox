@@ -170,7 +170,7 @@ export function classify(args: ClassifyArgs): { classification: Classification; 
   };
 }
 
-export function mergeContact(existing: Contact, incoming: Contact): Contact {
+export function mergeContact<T extends Contact>(existing: T, incoming: T): T {
   if (incoming.observedAt > existing.observedAt) return incoming;
   if (incoming.observedAt < existing.observedAt) return existing;
   return incoming.errorRadius <= existing.errorRadius ? incoming : existing;

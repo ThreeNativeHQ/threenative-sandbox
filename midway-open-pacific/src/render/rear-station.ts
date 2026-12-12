@@ -17,7 +17,7 @@ import * as T from "three";
 import { canvasTexture } from "./assets.js";
 import type { ICtx } from "@threenative/core";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
-import { REAR_GUN_MOUNTS, type RearGunMount } from "../sim/gun-mount.js";
+import { rearGunMountFor, type RearGunMount } from "../sim/gun-mount.js";
 import { COOKED_REAR_STATIONS, type CookedMaterial } from "./rear-station.cooked.js";
 
 const TAU = Math.PI * 2;
@@ -1764,7 +1764,7 @@ export async function loadRearStations(ctx: Pick<ICtx, "assets">, first: string)
  * or geometry work), and the procedural build otherwise.
  */
 export function createRearStation(airframe: string, gunnerEye: readonly [number, number, number]): RearStation | null {
-  const mount: RearGunMount | undefined = REAR_GUN_MOUNTS[airframe];
+  const mount = rearGunMountFor(airframe);
   if (!mount) return null;
   const cooked = cookedModels.get(airframe);
   if (cooked) {

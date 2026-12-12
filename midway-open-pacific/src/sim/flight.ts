@@ -22,14 +22,17 @@ export { airDensity, aircraftMass, attitudeAxes, gearClearance, setAttitude };
 
 /**
  * The airframe's axes, from its quaternion when it has one and from heading/pitch when it does not.
- * The cast is the narrowing `attitudeAxes` does not declare: it reads `attitude` and nothing else,
- * so anything carrying one can ask — including the HUD's snapshot of the player, which is not a
- * whole `IFlightState`.
+ * `attitudeAxes` reads `attitude` and nothing else, so anything carrying one can ask — including the
+ * HUD's snapshot of the player, which is not a whole `IFlightState`. The scratch state carries it in.
  */
+const AXES_STATE: IFlightState = newFlightState();
+
 export function axesOf(p: { attitude?: IFlightState["attitude"]; heading: number; pitch: number }): ReturnType<typeof attitudeAxes> {
-  return p.attitude
-    ? attitudeAxes(p as IFlightState)
-    : { f: forward(p.heading, p.pitch), u: { x: 0, y: 1, z: 0 }, r: { x: 1, y: 0, z: 0 } };
+  if (p.attitude) {
+    AXES_STATE.attitude = p.attitude;
+    return attitudeAxes(AXES_STATE);
+  }
+  return { f: forward(p.heading, p.pitch), u: { x: 0, y: 1, z: 0 }, r: { x: 1, y: 0, z: 0 } };
 }
 
 /** Sea-level wind the whole battle shares. */
@@ -164,7 +167,7 @@ export function airframeFor(id: string | undefined): IAircraftAirframe {
 export class AircraftFlight {
   readonly state: IAircraft;
   wind: { x: number; y: number; z: number } = { ...SEA_WIND };
-  #model: FlightModel;
+  #model: FlightModel<IAircraft>;
   #airframeId: string;
   #deckHeight: number;
 
@@ -175,8 +178,8 @@ export class AircraftFlight {
     this.#model = this.#build();
   }
 
-  #build(): FlightModel {
-    return new FlightModel({
+  #build(): FlightModel<IAircraft> {
+    return new FlightModel<IAircraft>({
       airframe: airframeFor(this.#airframeId),
       state: this.state,
       wind: this.wind,
@@ -234,67 +237,106 @@ export class AircraftFlight {
 }
 
 /**
- * Every field `IFlightState` declares as required, with a finite value. The engine backfills some of
- * these in `initFlight`, but not all: `throttle` in particular is only ever read, and an aircraft
+ * A fresh `IFlightState` with every required field set to a finite value. The engine backfills some
+ * of these in `initFlight`, but not all: `throttle` in particular is only ever read, and an aircraft
  * that reaches `step` without one turns `rpm` into NaN on the first actuator pass, which then
  * silently poisons thrust, velocity and position with no error anywhere. The literal is typed as
  * `IFlightState` so a field the engine adds later fails typecheck here instead of at runtime.
  */
-const FLIGHT_STATE_DEFAULTS: IFlightState = Object.freeze({
-  aileron: 0,
-  aoa: 0,
-  assist: true,
-  beta: 0,
-  brakePos: 0,
-  brakes: false,
-  controlAileron: 0,
-  drag: 0,
-  elevator: 0,
-  engineCut: false,
-  flapPos: 0,
-  flaps: 0,
-  flightTime: 0,
-  fuel: 100,
-  gear: false,
-  gearPos: 0,
-  gforce: 1,
-  groundSpeed: 0,
-  heading: 0,
-  hp: 100,
-  ias: 0,
-  lift: 0,
-  mass: 0,
-  payloadDrag: 0,
-  payloadMass: 0,
-  pitch: 0,
-  pitchRate: 0,
-  roll: 0,
-  rollRate: 0,
-  rpm: 0,
-  rudder: 0,
-  speed: 0,
-  stall: 0,
-  throttle: 0,
-  thrust: 0,
-  trim: 0.04,
-  vx: 0,
-  vy: 0,
-  vz: 0,
-  x: 0,
-  y: 0,
-  yawRate: 0,
-  z: 0,
-});
+export function newFlightState(): IFlightState {
+  return {
+    aileron: 0,
+    aoa: 0,
+    assist: true,
+    beta: 0,
+    brakePos: 0,
+    brakes: false,
+    controlAileron: 0,
+    drag: 0,
+    elevator: 0,
+    engineCut: false,
+    flapPos: 0,
+    flaps: 0,
+    flightTime: 0,
+    fuel: 100,
+    gear: false,
+    gearPos: 0,
+    gforce: 1,
+    groundSpeed: 0,
+    heading: 0,
+    hp: 100,
+    ias: 0,
+    lift: 0,
+    mass: 0,
+    payloadDrag: 0,
+    payloadMass: 0,
+    pitch: 0,
+    pitchRate: 0,
+    roll: 0,
+    rollRate: 0,
+    rpm: 0,
+    rudder: 0,
+    speed: 0,
+    stall: 0,
+    throttle: 0,
+    thrust: 0,
+    trim: 0.04,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    x: 0,
+    y: 0,
+    yawRate: 0,
+    z: 0,
+  };
+}
 
 /** Fill in whatever the game's own aircraft record is missing, and repair any non-finite value. */
 export function initFlightState(state: IFlightState): void {
-  // The one dynamic-key site: the defaults table names every field, so each key is a real one.
-  const a = state as unknown as Record<string, number | boolean>;
-  for (const [key, value] of Object.entries(FLIGHT_STATE_DEFAULTS)) {
-    const have = a[key];
-    const bad = typeof value === "boolean" ? typeof have !== "boolean" : !Number.isFinite(have);
-    if (bad) a[key] = value;
-  }
+  const d = newFlightState();
+  state.aileron = Number.isFinite(state.aileron) ? state.aileron : d.aileron;
+  state.aoa = Number.isFinite(state.aoa) ? state.aoa : d.aoa;
+  state.assist = typeof state.assist === "boolean" ? state.assist : d.assist;
+  state.beta = Number.isFinite(state.beta) ? state.beta : d.beta;
+  state.brakePos = Number.isFinite(state.brakePos) ? state.brakePos : d.brakePos;
+  state.brakes = typeof state.brakes === "boolean" ? state.brakes : d.brakes;
+  state.controlAileron = Number.isFinite(state.controlAileron) ? state.controlAileron : d.controlAileron;
+  state.drag = Number.isFinite(state.drag) ? state.drag : d.drag;
+  state.elevator = Number.isFinite(state.elevator) ? state.elevator : d.elevator;
+  state.engineCut = typeof state.engineCut === "boolean" ? state.engineCut : d.engineCut;
+  state.flapPos = Number.isFinite(state.flapPos) ? state.flapPos : d.flapPos;
+  state.flaps = Number.isFinite(state.flaps) ? state.flaps : d.flaps;
+  state.flightTime = Number.isFinite(state.flightTime) ? state.flightTime : d.flightTime;
+  state.fuel = Number.isFinite(state.fuel) ? state.fuel : d.fuel;
+  state.gear = typeof state.gear === "boolean" ? state.gear : d.gear;
+  state.gearPos = Number.isFinite(state.gearPos) ? state.gearPos : d.gearPos;
+  state.gforce = Number.isFinite(state.gforce) ? state.gforce : d.gforce;
+  state.groundSpeed = Number.isFinite(state.groundSpeed) ? state.groundSpeed : d.groundSpeed;
+  state.heading = Number.isFinite(state.heading) ? state.heading : d.heading;
+  state.hp = Number.isFinite(state.hp) ? state.hp : d.hp;
+  state.ias = Number.isFinite(state.ias) ? state.ias : d.ias;
+  state.lift = Number.isFinite(state.lift) ? state.lift : d.lift;
+  state.mass = Number.isFinite(state.mass) ? state.mass : d.mass;
+  state.payloadDrag = Number.isFinite(state.payloadDrag) ? state.payloadDrag : d.payloadDrag;
+  state.payloadMass = Number.isFinite(state.payloadMass) ? state.payloadMass : d.payloadMass;
+  state.pitch = Number.isFinite(state.pitch) ? state.pitch : d.pitch;
+  state.pitchRate = Number.isFinite(state.pitchRate) ? state.pitchRate : d.pitchRate;
+  state.roll = Number.isFinite(state.roll) ? state.roll : d.roll;
+  state.rollRate = Number.isFinite(state.rollRate) ? state.rollRate : d.rollRate;
+  state.rpm = Number.isFinite(state.rpm) ? state.rpm : d.rpm;
+  state.rudder = Number.isFinite(state.rudder) ? state.rudder : d.rudder;
+  state.speed = Number.isFinite(state.speed) ? state.speed : d.speed;
+  state.stall = Number.isFinite(state.stall) ? state.stall : d.stall;
+  state.throttle = Number.isFinite(state.throttle) ? state.throttle : d.throttle;
+  state.thrust = Number.isFinite(state.thrust) ? state.thrust : d.thrust;
+  state.trim = Number.isFinite(state.trim) ? state.trim : d.trim;
+  state.vx = Number.isFinite(state.vx) ? state.vx : d.vx;
+  state.vy = Number.isFinite(state.vy) ? state.vy : d.vy;
+  state.vz = Number.isFinite(state.vz) ? state.vz : d.vz;
+  state.x = Number.isFinite(state.x) ? state.x : d.x;
+  state.y = Number.isFinite(state.y) ? state.y : d.y;
+  state.yawRate = Number.isFinite(state.yawRate) ? state.yawRate : d.yawRate;
+  state.z = Number.isFinite(state.z) ? state.z : d.z;
 }
 
 /** How far a controller may command the aircraft away from straight and level. */

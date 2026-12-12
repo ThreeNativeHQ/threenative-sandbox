@@ -38,14 +38,16 @@ const MOUTHS: readonly [readonly [number, number, number], readonly [number, num
  * `[-0.003, -0.055, 0.686]`, both measured from the seated rig. `scripts/check-aircraft.mjs`
  * asserts the built pivot against this table, so the drawn gun and the fired round cannot drift.
  */
-export const REAR_GUN_MOUNTS: Readonly<Record<string, RearGunMount>> = Object.freeze({
+export const REAR_GUN_MOUNTS: Readonly<{ sbd: RearGunMount; tbd: RearGunMount }> = Object.freeze({
   sbd: { pivot: [0, 0.86, 0], mouths: MOUTHS },
   tbd: { pivot: [-0.003, 1.065, 1.236], mouths: MOUTHS },
 });
 
 /** The mount for an airframe, or null where the type has no rear gun. */
 export function rearGunMountFor(airframe: string | undefined): RearGunMount | null {
-  return (airframe && REAR_GUN_MOUNTS[airframe]) || null;
+  if (airframe === "sbd") return REAR_GUN_MOUNTS.sbd;
+  if (airframe === "tbd") return REAR_GUN_MOUNTS.tbd;
+  return null;
 }
 
 /**
@@ -98,7 +100,7 @@ export interface RearGunTailBox {
   top: number;
 }
 
-export const REAR_GUN_TAIL: Readonly<Record<string, RearGunTailBox>> = Object.freeze({
+export const REAR_GUN_TAIL: Readonly<{ sbd: RearGunTailBox; tbd: RearGunTailBox }> = Object.freeze({
   // SBD fin+rudder: x ±0.04, y 0.47–2.31, z 1.18–4.94 (GLB words, createDouglas frame).
   sbd: { z: 1.18, reach: 3.76, halfWidth: 0.04, base: 0.47, top: 2.31 },
   // TBD fin+rudder: half-thickness 0.085, y 0.10–2.66, z 3.33–5.55 (devastator.ts, -PI/2 yaw frame).
@@ -107,7 +109,9 @@ export const REAR_GUN_TAIL: Readonly<Record<string, RearGunTailBox>> = Object.fr
 
 /** The fin box for an airframe, or null where none is recorded. */
 export function rearGunTailBoxFor(airframe: string | undefined): RearGunTailBox | null {
-  return (airframe && REAR_GUN_TAIL[airframe]) || null;
+  if (airframe === "sbd") return REAR_GUN_TAIL.sbd;
+  if (airframe === "tbd") return REAR_GUN_TAIL.tbd;
+  return null;
 }
 
 /**

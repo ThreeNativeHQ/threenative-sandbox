@@ -52,13 +52,21 @@ export interface IAircraftHit {
   point: { x: number; y: number; z: number };
 }
 
+function newPart(): IDamagePart {
+  return { integrity: 1, fire: 0, leak: 0 };
+}
+
+/** A whole airframe: every zone at full integrity, with no fire and no leak. */
+export function newDamageState(): IDamageState {
+  return { engine: newPart(), leftWing: newPart(), rightWing: newPart(), tail: newPart(), fuselage: newPart() };
+}
+
 export function initDamage(a: IAircraft): IDamageState {
-  a.damage = Object.fromEntries(
-    DAMAGE_ZONES.map((k) => [k, { integrity: 1, fire: 0, leak: 0 }]),
-  ) as unknown as IDamageState;
+  const damage = newDamageState();
+  a.damage = damage;
   a.engineCut = false;
   a.lastAttacker = null;
-  return a.damage;
+  return damage;
 }
 
 export function poseAxes(a: IPose): {
@@ -336,31 +344,36 @@ const clamp01 = (n: number): number => clamp(n, 0, 1);
  * Real, cited fits per class. Cosmetic model guns are never read: a hull gets the armament its
  * class actually carried, so a decorative AA mount cannot turn a carrier into a gun platform.
  */
-const CLASS_CAPACITY: Record<string, IShipCapacity> = Object.freeze({
-  carrier: { hull: 420, propulsion: 180, aviation: 160, weapons: 90, aa: 8, mainGuns: 0 },
-  battleship: { hull: 620, propulsion: 240, aviation: 20, weapons: 220, aa: 12, mainGuns: 9 },
-  cruiser: { hull: 260, propulsion: 130, aviation: 40, weapons: 120, aa: 8, mainGuns: 10 },
-  destroyer: { hull: 110, propulsion: 80, aviation: 0, weapons: 45, aa: 4, mainGuns: 5 },
-  submarine: { hull: 70, propulsion: 55, aviation: 0, weapons: 30, aa: 1, mainGuns: 1 },
-});
+function capacityOf(hull: number, propulsion: number, aviation: number, weapons: number, aa: number, mainGuns: number): IShipCapacity {
+  return Object.freeze({ hull, propulsion, aviation, weapons, aa, mainGuns });
+}
 
+/** The fit of a class; a kind with no entry is a destroyer. Returns a fresh, frozen record. */
 export function classCapacity(kind: string): IShipCapacity {
-  const base = CLASS_CAPACITY[kind] ?? CLASS_CAPACITY.destroyer;
-  return Object.freeze({ ...base });
+  if (kind === "carrier") return capacityOf(420, 180, 160, 90, 8, 0);
+  if (kind === "battleship") return capacityOf(620, 240, 20, 220, 12, 9);
+  if (kind === "cruiser") return capacityOf(260, 130, 40, 120, 8, 10);
+  if (kind === "submarine") return capacityOf(70, 55, 0, 30, 1, 1);
+  return capacityOf(110, 80, 0, 45, 4, 5);
+}
+
+/** A ship damage record with every field set, frozen like every record this module returns. */
+function shipDamage(
+  hull: number,
+  propulsion: number,
+  fire: number,
+  aviation: number,
+  weapons: number,
+  flooding: number,
+  fireRate: number,
+  capacity: IShipCapacity,
+): ShipDamage {
+  return Object.freeze({ hull, propulsion, fire, aviation, weapons, flooding, fireRate, capacity });
 }
 
 /** A pristine ship of the given class capacity. Returns a fresh, frozen record. */
 export function initShipDamage(capacity: IShipCapacity): ShipDamage {
-  return Object.freeze({
-    hull: 0,
-    propulsion: 0,
-    fire: 0,
-    aviation: 0,
-    weapons: 0,
-    flooding: 0,
-    fireRate: 0,
-    capacity: Object.freeze({ ...capacity }),
-  });
+  return shipDamage(0, 0, 0, 0, 0, 0, 0, Object.freeze({ ...capacity }));
 }
 
 /** True only for a ship damage record; lets `stepDamage` serve the aircraft record unchanged. */
@@ -383,57 +396,78 @@ export function isShipDamage(target: IAircraft | ShipDamage): target is ShipDama
  */
 export function applyHit(damage: ShipDamage, zone: ShipDamageZone, amount: number, r01: number): ShipDamage {
   if (!damage || !Number.isFinite(amount) || amount <= 0) return damage;
-  const next: ShipDamage = { ...damage, capacity: damage.capacity };
+  const cap = damage.capacity;
+  let hull = damage.hull;
+  let propulsion = damage.propulsion;
+  let fire = damage.fire;
+  let aviation = damage.aviation;
+  let weapons = damage.weapons;
+  let flooding = damage.flooding;
+  let fireRate = damage.fireRate;
   if (zone === "fire") {
-    next.fire = clamp01(damage.fire + amount / FIRE_HIT_CAPACITY);
-    next.fireRate = Math.max(damage.fireRate, FIRE_SPREAD);
-    return Object.freeze(next);
+    fire = clamp01(damage.fire + amount / FIRE_HIT_CAPACITY);
+    fireRate = Math.max(damage.fireRate, FIRE_SPREAD);
+    return shipDamage(hull, propulsion, fire, aviation, weapons, flooding, fireRate, cap);
   }
-  const key = zone as Exclude<ShipDamageZone, "fire">;
-  next[key] = clamp01(damage[key] + amount / damage.capacity[key]);
+  if (zone === "hull") hull = clamp01(damage.hull + amount / cap.hull);
+  else if (zone === "propulsion") propulsion = clamp01(damage.propulsion + amount / cap.propulsion);
+  else if (zone === "aviation") aviation = clamp01(damage.aviation + amount / cap.aviation);
+  else weapons = clamp01(damage.weapons + amount / cap.weapons);
   // A hull hit opens the ship: flooding scales with how far the hull has already gone.
-  if (key === "hull") next.flooding = Math.max(damage.flooding, next.hull * FLOOD_RATE);
+  if (zone === "hull") flooding = Math.max(damage.flooding, hull * FLOOD_RATE);
   // A hard hit can ignite. The draw only decides the ignition, which is why it is an argument.
-  const chance = key === "aviation" ? 0.25 : 0.35;
+  const chance = zone === "aviation" ? 0.25 : 0.35;
   if (Number.isFinite(r01) && r01 < chance) {
-    next.fire = clamp01(Math.max(damage.fire, 0.1) + amount / FIRE_HIT_CAPACITY);
-    next.fireRate = Math.max(damage.fireRate, FIRE_SPREAD);
+    fire = clamp01(Math.max(damage.fire, 0.1) + amount / FIRE_HIT_CAPACITY);
+    fireRate = Math.max(damage.fireRate, FIRE_SPREAD);
   }
-  return Object.freeze(next);
+  return shipDamage(hull, propulsion, fire, aviation, weapons, flooding, fireRate, cap);
 }
 
 /** Repair one zone by an absolute amount. Only that zone (and its own flooding) is restored. */
 export function applyRepair(damage: ShipDamage, zone: ShipDamageZone, amount: number): ShipDamage {
   if (!damage || !Number.isFinite(amount) || amount <= 0) return damage;
-  const next: ShipDamage = { ...damage, capacity: damage.capacity };
+  const cap = damage.capacity;
+  let hull = damage.hull;
+  let propulsion = damage.propulsion;
+  let fire = damage.fire;
+  let aviation = damage.aviation;
+  let weapons = damage.weapons;
+  let flooding = damage.flooding;
+  let fireRate = damage.fireRate;
   if (zone === "fire") {
-    next.fire = clamp01(damage.fire - amount / FIRE_HIT_CAPACITY);
-    next.fireRate = next.fire > 0 ? damage.fireRate : 0;
-    return Object.freeze(next);
+    fire = clamp01(damage.fire - amount / FIRE_HIT_CAPACITY);
+    fireRate = fire > 0 ? damage.fireRate : 0;
+    return shipDamage(hull, propulsion, fire, aviation, weapons, flooding, fireRate, cap);
   }
-  const key = zone as Exclude<ShipDamageZone, "fire">;
-  next[key] = clamp01(damage[key] - amount / damage.capacity[key]);
-  if (key === "hull" && next.hull <= 0) next.flooding = 0;
-  return Object.freeze(next);
+  if (zone === "hull") hull = clamp01(damage.hull - amount / cap.hull);
+  else if (zone === "propulsion") propulsion = clamp01(damage.propulsion - amount / cap.propulsion);
+  else if (zone === "aviation") aviation = clamp01(damage.aviation - amount / cap.aviation);
+  else weapons = clamp01(damage.weapons - amount / cap.weapons);
+  if (zone === "hull" && hull <= 0) flooding = 0;
+  return shipDamage(hull, propulsion, fire, aviation, weapons, flooding, fireRate, cap);
 }
 
 /** Flooding and fire move over time; a fire that runs out of spread burns down to nothing. */
 function stepShipDamage(damage: ShipDamage, dt: number): ShipDamage {
   if (!(dt > 0)) return damage;
-  const next: ShipDamage = { ...damage, capacity: damage.capacity };
-  if (next.flooding > 0) {
-    next.hull = clamp01(next.hull + next.flooding * dt);
-    next.flooding = clamp01(next.flooding + next.hull * FLOOD_GROWTH * dt);
+  let hull = damage.hull;
+  let fire = damage.fire;
+  let flooding = damage.flooding;
+  let fireRate = damage.fireRate;
+  if (flooding > 0) {
+    hull = clamp01(hull + flooding * dt);
+    flooding = clamp01(flooding + hull * FLOOD_GROWTH * dt);
   }
-  if (next.fire > 0 || next.fireRate > 0) {
-    if (next.fireRate > 0) {
-      next.fire = clamp01(next.fire + next.fireRate * dt);
-      next.fireRate = Math.max(0, next.fireRate - FIRE_FADE * dt);
+  if (fire > 0 || fireRate > 0) {
+    if (fireRate > 0) {
+      fire = clamp01(fire + fireRate * dt);
+      fireRate = Math.max(0, fireRate - FIRE_FADE * dt);
     } else {
-      next.fire = clamp01(next.fire - FIRE_BURNOUT * dt);
+      fire = clamp01(fire - FIRE_BURNOUT * dt);
     }
   }
-  return Object.freeze(next);
+  return shipDamage(hull, damage.propulsion, fire, damage.aviation, damage.weapons, flooding, fireRate, damage.capacity);
 }
 
 /** Fraction of ordered speed the ship can still make. Flooding drags, propulsion decides. */

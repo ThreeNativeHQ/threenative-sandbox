@@ -1295,13 +1295,11 @@ export class WorldView {
     // here. Aircraft are not on the water's reflected layer, so these are left off it exactly as the
     // live ones are; they exist for the shadow variants of each airframe's materials.
     const reps = [
-      ...Object.entries(ROLE_AIRFRAMES).flatMap(([role, byTeam]) =>
-        Object.entries(byTeam).map(([team, airframe]) => ({
-          team,
-          kind: role === "level" ? "bomber" : role,
-          airframe,
-        })),
-      ),
+      ...ROLE_AIRFRAMES.map((entry) => ({
+        team: entry.team,
+        kind: entry.role === "level" ? "bomber" : entry.role,
+        airframe: entry.airframe,
+      })),
       { team: "us", kind: "recon", airframe: "catalina" },
     ];
     const built: T.Group[] = [];
