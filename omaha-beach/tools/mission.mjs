@@ -173,7 +173,7 @@ try {
     return {
       player: (player.bottom < title.top || player.left > title.right) && [...document.querySelectorAll("#atlas span")].slice(4).every(el => {
         const r = el.getBoundingClientRect()
-        return player.bottom < r.top || player.right < r.left || player.left > r.right
+        return player.bottom < r.top || (el.classList.contains("exit") && player.top > r.bottom) || player.right < r.left || player.left > r.right
       }),
       roofs: labels.every(el => el.getBoundingClientRect().bottom < el.offsetTop - innerHeight * 0.05),
       aid: [...document.querySelectorAll('.medic:not([hidden])')].every(el => {

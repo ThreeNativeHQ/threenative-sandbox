@@ -211,7 +211,7 @@ main:has(#atlas:not([hidden])) {
 #atlas span:nth-child(-n+3) {
   transform: translate(-50%, calc(-100% - 6.6vh));
 }
-#atlas span:nth-child(-n+3)::after {
+#atlas span:nth-child(-n+4)::after {
   content: "";
   position: absolute;
   width: 1px;
@@ -282,4 +282,20 @@ main:has(#atlas:not([hidden])) h2 { font-size: clamp(17px,1.9vw,32px) }
 #support a {
   color: inherit;
   pointer-events: auto;
+}
+#atlas svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  stroke: #ffe2a9c9;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 1px 1px #18120b);
+}
+#atlas span.exit {
+  margin-top: 7px;
+  color: #fff1cc;
+  background: #392d1ee0;
+  border: 1px solid #f5d79a;
 }

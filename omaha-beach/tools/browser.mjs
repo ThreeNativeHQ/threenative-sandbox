@@ -43,6 +43,8 @@ try {
   await hold('m',150)
   await page.waitForTimeout(2200)
   await shot('atlas')
+  assert.deepEqual(await page.locator('#atlas .exit').allTextContents(), ['D-1','D-3','E-3','F-1'])
+  assert.ok(await page.locator('#atlas path').evaluate(path => path.getTotalLength() > 500))
   if (process.argv.includes('--screens')) {
     const failures = []
     for (const [width, height] of [[1024,768],[1280,1024],[1920,810],[1280,720],[1440,810]]) {

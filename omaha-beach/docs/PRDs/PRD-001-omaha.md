@@ -589,3 +589,11 @@ The browser measured 2,475 base points across all eight outer concrete shells. T
 The Store links to https://omaha-beach.threenative.com/. Worker f0f6f7ab-981a-4c8f-8019-e670036736bd served the matching JS bundle. Live Chromium reached the briefing in 3.24 seconds. Movement, overview labels, pause, resume and deferred cottage requests passed without duplicate requests or console errors. The NVIDIA stationary beach sample averaged 60.0 FPS over five seconds with a 16.7 ms p95. This does not establish sustained performance while running inland.
 
 The local keyboard run from Easy Green via Vierville reached Delivered with 12 of 12 objectives, two aided and the family message sent. The combined capture process terminated with SIGTERM before reporting the final timeout result. A separate browser run passed timeout and restart.
+
+## Roads on the overview
+
+Press M to see the four marked beach exits and the inland road network. The overview projects the existing road coordinates onto the terrain and recalculates the static labels and lines when the aspect ratio changes. The runner and objectives update independently.
+
+The previous live build failed the four-label check with an empty list. The new Store build passed at 1024×768, 1280×1024, 1920×810, 1280×720 and 1440×810. The judge flagged the lookout touching a road at 1024×768. Moving its plaque above the junction left room for a leader. The revised browser layout passed all five sizes again. Local fixed-clock checks through the lookout objective passed with no browser errors. We reviewed the landing, signal book and lookout views.
+
+Worker a1f56b80-b681-4358-827d-51c0b3d94f06 returned the verified JS bundle. Live Chromium loaded the briefing in 3.09 seconds, passed the exit and road checks and averaged 60.0 FPS over five stationary seconds on NVIDIA. The gallery passed with 310 stills and 24 effect frames. Sustained 60 FPS in motion remains unverified.

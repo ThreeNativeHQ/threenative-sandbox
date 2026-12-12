@@ -4,7 +4,7 @@ import './style.css'
 import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
 import * as T from 'three'
 import { Run, route, sectors, center } from './run.js'
-import { aidPost, ledger } from './inland-layout.js'
+import { aidPost, ledger, beachExits, roads, villages } from './inland-layout.js'
 import { coast, ground } from './coast.js'
 
 const get = (s: string) => document.querySelector<HTMLElement>(s)!
@@ -16,6 +16,12 @@ const button = document.querySelector('button')!,
   brief = get('#brief'),
   landings = document.querySelector('fieldset')!,
   mark = get('#mark')
+const atlas = get('#atlas')
+const roadInk = atlas.querySelector('svg')!
+const approaches = beachExits.map(([x,z,slope]) =>
+  [-53,-61,-68,-75,-83,-90,z].map(depth => [x + (z-depth)*slope, depth]))
+const pins = [...villages, [42,-111], ...[-175,-125,-75,-29,29,75,125,175].map(a => [a,48]),
+  ...approaches.map(line => line[0])]
 for (const [i, sector] of sectors.entries()) {
   const label = document.createElement('label')
   const radio = document.createElement('input')
@@ -30,7 +36,13 @@ for (const [i, sector] of sectors.entries()) {
   const pin = document.createElement('span')
   pin.textContent = sector.name.toUpperCase()
   if (radio.checked) pin.setAttribute('aria-current', 'true')
-  get('#atlas').append(pin)
+  roadInk.before(pin)
+}
+for (const name of ['D-1','D-3','E-3','F-1']) {
+  const pin = document.createElement('span')
+  pin.className = 'exit'
+  pin.textContent = name
+  roadInk.before(pin)
 }
 type State = { step: number }
 class Landing extends Scene<State, undefined> {
@@ -53,6 +65,7 @@ class Landing extends Scene<State, undefined> {
   pitch = -0.04
   playing = false
   map = false
+  mapAspect = 0
   sound!:Awaited<ReturnType<typeof soundscape>>
   aiding = 0
   reading = 0
@@ -257,17 +270,25 @@ class Landing extends Scene<State, undefined> {
       const angle = Math.atan2((ahead.x - pos.x) * lens.aspect, ahead.y - pos.y)
       player.style.transform = 'translate(-50%,-50%) rotate(' + angle + 'rad)'
     }
-    const atlas=get('#atlas')
     atlas.hidden=!this.map
     if(this.map){
-      const points=[[-112,-193],[5,-230],[119,-184],[42,-111],...[-175,-125,-75,-29,29,75,125,175].map(a => [a,48])]
-      points.forEach(([a,b],i)=>{
-        const pin=atlas.children[i] as HTMLElement
-        const pos=new T.Vector3(a,ground(a,b)+5,b).project(camera)
-        pin.style.left=50+50*pos.x+'%'
-        const active = i === 3 && ((a === x && b === z) || Math.hypot(a-r.x,b-r.z) < 18)
-        pin.style.top = 'calc(' + (50 - 50 * pos.y) + '% - ' + (active ? 54 : 0) + 'px)'
-      })
+      if (this.mapAspect !== lens.aspect) {
+        this.mapAspect = lens.aspect
+        const lines = [...roads,...approaches].map(line => 'M' + line.map(([a,b]) => {
+          const p = new T.Vector3(a,ground(a,b),b).project(camera)
+          return (500+500*p.x).toFixed(1) + ',' + (500-500*p.y).toFixed(1)
+        }).join('L'))
+        roadInk.querySelector('path')!.setAttribute('d', lines.join(''))
+        pins.forEach(([a,b],i)=>{
+          const pin=atlas.children[i] as HTMLElement
+          const pos=new T.Vector3(a,ground(a,b)+5,b).project(camera)
+          pin.style.left=50+50*pos.x+'%'
+          pin.style.top=50-50*pos.y+'%'
+        })
+      }
+      const [a,b] = pins[3]
+      const active = ((a === x && b === z) || Math.hypot(a-r.x,b-r.z) < 18)
+      ;(atlas.children[3] as HTMLElement).style.marginTop = active ? '-54px' : '-36px'
     }
     const pinHeight = !this.map && r.step === 10 ? 1.17 : !this.map && r.step === 11 ? 4.25
       : !this.map && (r.detour || r.step === 8 || (r.step === 9 && x !== 5)) ? 1.45 : r.step === 3 ? 2.15 : 2.65
