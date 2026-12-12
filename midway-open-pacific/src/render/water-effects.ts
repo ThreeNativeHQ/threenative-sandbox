@@ -1,6 +1,6 @@
 /** Fluid Lab V2's authored ejecta/cavity model, ported to TSL. MIT: docs/fluid-lab-LICENSE.txt. */
 import * as T from "three";
-import { MeshBasicNodeMaterial } from "three/webgpu";
+import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix,
   mix, mx_noise_float, normalWorld, positionGeometry, positionWorld, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { RippleField } from "@threenative/core";
@@ -48,7 +48,7 @@ export class WaterEffects {
   bubblePulses = 0;
 
   constructor(readonly wave: RippleField, readonly heightAt: Height, readonly hullHeightAt: (x:number,z:number)=>number,
-    heightNode: (point:any)=>any) {
+    heightNode: (point:Node<"vec2">)=>Node<"float">) {
     this.whitewater = new Whitewater({ wave, heightAt, hullHeightAt, capacity: 12000 });
     this.group.name = "Coupled whitewater";
     const base = new T.PlaneGeometry(1,1), g = new T.InstancedBufferGeometry();
@@ -58,24 +58,24 @@ export class WaterEffects {
       g.setAttribute(name,attr);this.instanceAttrs.push(attr);
     }
     g.instanceCount=this.whitewater.capacity;
-    const p:any=attribute("pStart","vec4"),v:any=attribute("pMotion","vec4"),style:any=attribute("pStyle","vec4");
-    const age:any=this.clock.sub(p.w),kind=style.y;
+    const p=attribute("pStart","vec4"),v=attribute("pMotion","vec4"),style=attribute("pStyle","vec4");
+    const age=this.clock.sub(p.w),kind=style.y;
     const alive=step(0,age).mul(step(v.w,age).oneMinus());
     const foam=step(2.5,kind),bubble=step(1.5,kind).sub(foam),mist=step(.5,kind).sub(step(1.5,kind));
     const scale=style.x.mul(alive).mul(mix(1,age.min(2).mul(.45).add(1),mist));
-    const vel:any=cameraViewMatrix.mul(vec4(v.xyz,0)).xyz;
+    const vel=cameraViewMatrix.mul(vec4(v.xyz,0)).xyz;
     const dir=vel.xy.add(vec2(.0001,.0002)).normalize();
     const stretch=mix(vel.length().mul(.055).min(2.8).add(1),1,step(.5,kind));
-    const q:any=positionGeometry.xy.mul(scale).mul(2);
+    const q=positionGeometry.xy.mul(scale).mul(2);
     const offset=vec2(dir.y,dir.x.negate()).mul(q.x).add(dir.mul(q.y).mul(stretch));
-    const billboard:any=cameraWorldMatrix.mul(vec4(offset.x,offset.y,0,0)).xyz;
+    const billboard=cameraWorldMatrix.mul(vec4(offset.x,offset.y,0,0)).xyz;
     const angle=style.z.mul(Math.PI*2),c=angle.cos(),s=angle.sin();
     const flat=vec3(q.x.mul(c).sub(q.y.mul(s)),0,q.x.mul(s).add(q.y.mul(c)));
-    const wp:any=p.xyz.add(mix(billboard,flat,foam));
-    const world:any=varying(wp);
+    const wp=p.xyz.add(mix(billboard,flat,foam));
+    const world=varying(wp);
     const mat=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide});
     mat.vertexNode=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(wp,1)));
-    const disc:any=uv().mul(2).sub(1),rr=disc.dot(disc),edge=smoothstep(.65,1,rr).oneMinus();
+    const disc=uv().mul(2).sub(1),rr=disc.dot(disc),edge=smoothstep(.65,1,rr).oneMinus();
     const noise=texture(this.cloud,uv()).r;
     const density=texture(this.cloud,uv()).a;
     const n=vec3(disc,rr.oneMinus().max(.001).sqrt()).normalize();
@@ -92,7 +92,7 @@ export class WaterEffects {
     this.particleMesh=new T.Mesh(g,mat);this.particleMesh.frustumCulled=false;this.particleMesh.renderOrder=4;
     this.particleMesh.name="Spray, mist, bubbles and floating foam";this.group.add(this.particleMesh);
     this.sheets=Array.from({length:8},()=>{
-      const age:any=uniform(0),geometry=new T.PlaneGeometry(1,1,48,18);
+      const age=uniform(0),geometry=new T.PlaneGeometry(1,1,48,18);
       const material=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide});
       const n=mx_noise_float(positionWorld.mul(1.8).add(vec3(0,age.mul(-4),0))).mul(.5).add(.5);
       const detail=mx_noise_float(positionWorld.mul(4.14)).mul(.5).add(.5);

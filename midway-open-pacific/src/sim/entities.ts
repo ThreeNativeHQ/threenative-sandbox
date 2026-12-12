@@ -348,6 +348,8 @@ export interface IEffect {
   waterKind?: string;
   waterDepth?: number;
   waterDirection?: { x: number; z: number };
+  /** Never written by the sim: the ripple field reads it and otherwise sizes the splash from `size`. */
+  waterStrength?: number;
   age: number;
   life: number;
 }
