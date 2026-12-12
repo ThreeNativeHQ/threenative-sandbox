@@ -351,3 +351,13 @@ The western playtest finished all ten objectives and passed timeout, restart and
 The timber row crossed the climb to the lookout. Two recessed stretches now follow the western banks, with clear ground between them and the concrete foundations. The earthwork, grass exclusion and compacted dirt share a depth function. The road shader limits standing water on steep grades. The first depth check measured only 0.03 m at the first section. All eleven sections now clear the 0.75 m minimum. The close camera exposed triangular tips where corrugated metal met the floor. Flattening the lower folds removed the visible tips.
 
 The eastern mission passed delivery, timeout, restart and pause in run 222. After the last mesh adjustment, seven WebGPU viewpoints, 47 tests, the typed production build and gallery playback passed. The gallery contains 128 stills, 24 effect frames and three videos. No new frame-rate result in this pass.
+
+## Three landing sectors
+
+The briefing offers Dog Green, Easy Green and Fox Green. The two new starts sit 250 m apart, with their own first two dispatches and squad positions. Repositioning four existing casualty models kept the figure count unchanged in the local build. Each run offers three rescues and both inland relay choices. The 80-second flank deadlines allow for the longer crossings. Easy Green retains 65 seconds. In direct simulation the new routes took 16–20 seconds longer than the equivalent central run. The map footer now leaves the player triangle clear at the western edge.
+
+The flank tests originally spawned at x = 0. The first Dog Green browser run failed the new player clearance check. The corrected build passed 55 tests including all six landing and relay combinations, rescue timing and retries. The production build passed with existing bundler warnings.
+
+Headed WebGPU completed Dog Green via Vierville, Fox Green via Colleville and Easy Green via Colleville. Each passed delivery, timeout, restart and pause. The Dog Green briefing and map passed independent visual review. The gallery decoded 140 stills, 24 effect frames and three videos.
+
+Browser-paced DevTools run 230 on NVIDIA Turing at 1440 × 810 used the central run and moved the camera between the three start positions. Easy, Dog and Fox averaged 24.3, 26.7 and 26.2 FPS, with p95 render intervals of 49.1, 45.9 and 46.2 ms. These are viewpoint comparisons with the same squad simulation. Sustained 60 FPS remains open.

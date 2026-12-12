@@ -81,6 +81,8 @@ function avoid(unit, tanks) {
 }
 const checkpointTime = step => step === 4 ? 75 : 70
 
+export const aidSites = [[-1,-3], [6,-17], [3,-43], [-100,-12], [-45,-37], [100,-12], [45,-34]]
+
 export class Run {
   battle = new Battle(wrecks)
   x = 0
@@ -94,15 +96,27 @@ export class Run {
   status = 'Running'
   energy = 1
   shock = 0
-  wounded = [
-    { x: -1, z: -3, saved: false },
-    { x: 6, z: -17, saved: false },
-    { x: 3, z: -43, saved: false },
-  ]
   aid = 0
   interaction = 0
   checkpoint = 0
   route = route
+  constructor(flank = 0) {
+    this.flank = flank
+    this.x = flank * 125
+    const patients = flank < 0 ? [3,4,2] : flank > 0 ? [5,6,2] : [0,1,2]
+    this.wounded = patients.map(i => ({ x: aidSites[i][0], z: aidSites[i][1], saved: false }))
+    if (!flank) return
+    this.time = 80
+    this.route = [
+      [this.x, -3, 'Recover the field orders'],
+      [66 * flank, -25, 'Collect the signal book'],
+      ...route.slice(2),
+    ]
+    for (const ally of this.battle.troops.slice(0, 4)) {
+      ally.x += this.x
+      ally.home = ally.x
+    }
+  }
   switchRelay() {
     if (this.status === 'Running' && this.step === 5)
       this.route = this.route === route ? westRoute : route
@@ -114,7 +128,7 @@ export class Run {
     return this.route[Math.min(this.step, this.route.length - 1)]
   }
   retry(){
-    const run=new Run()
+    const run=new Run(this.flank)
     if(this.status==='Time expired' && this.checkpoint){
       run.checkpoint=run.step=this.checkpoint
       run.route = this.route
@@ -202,6 +216,7 @@ export class Run {
     // Vierville adds about 95 m of travel. Award the detour once, at pickup.
     if (this.step === 5 && this.route === westRoute) this.time += 15
     this.step++
+    if (this.step === 4) this.route = route
     if(this.step===4 || this.step===7){
       this.checkpoint=this.step
       this.energy=1

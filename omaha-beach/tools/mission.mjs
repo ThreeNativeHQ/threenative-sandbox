@@ -59,6 +59,11 @@ try {
     await page.evaluate((n) => window.clock.fixedStep(n, { render: false }), n)
     if (key) await page.keyboard.up(key)
   }
+  const flank = process.argv.includes('--dog') ? -1 : process.argv.includes('--fox') ? 1 : 0
+  if (flank) {
+    await page.locator('input[value="' + flank + '"]').check()
+    await hold('', 2)
+  }
   await shot('brief')
   assert.equal(
     await page.evaluate(() => {
@@ -126,7 +131,10 @@ try {
   const mapClear = await page.evaluate(() => {
     const labels = [...document.querySelectorAll('#atlas span')].slice(0,3)
     const marker = document.querySelector('#mark i').getBoundingClientRect()
+    const player = document.querySelector('#player').getBoundingClientRect()
+    const title = document.querySelector('h2').getBoundingClientRect()
     return {
+      player: player.bottom < title.top || player.left > title.right,
       roofs: labels.every(el => el.getBoundingClientRect().bottom < el.offsetTop - innerHeight * 0.05),
       aid: [...document.querySelectorAll('.medic:not([hidden])')].every(el => {
         const r = el.getBoundingClientRect()
@@ -134,13 +142,21 @@ try {
       }),
     }
   })
-  assert.deepEqual(mapClear, { roofs:true, aid:true })
+  assert.deepEqual(mapClear, { player:true, roofs:true, aid:true })
   await hold('m', 1)
   assert.equal(await page.isVisible('#atlas'), false)
   await hold('p', 1)
   assert.equal(await page.textContent('h1'), 'Paused')
+  assert.equal(await page.isVisible('#landings'), false)
   await page.click('button')
-  for (const [i, [turn, n]] of [
+  if (flank) {
+    for (let i = 0; i < 4; i++) {
+      const [x,z] = await page.evaluate(() => window.landing.run.waypoint)
+      await walkTo(x,z,i)
+      await hold('',6)
+      await shot(['shore','beach','hill','bluff'][i])
+    }
+  } else for (const [i, [turn, n]] of [
     [-10, 405],
     [27, 664],
     [-44, 568],
@@ -154,7 +170,7 @@ try {
       await shot('signal-map')
       await hold('', 1)
       const signal = await page.locator('#mark i').boundingBox()
-      const sector = await page.getByText('EASY GREEN').boundingBox()
+      const sector = await page.locator('#atlas').getByText('EASY GREEN').boundingBox()
       assert.ok(signal.y + signal.height < sector.y, 'sector label obscures the signal book')
       await hold('m', 1)
       assert.equal(await page.isVisible('#atlas'), false)
@@ -299,11 +315,12 @@ try {
   await shot('debris')
   await hold('', 75)
   await shot('plume')
-  await hold('', 2916)
+  await hold('', flank ? 3816 : 2916)
   assert.equal(await page.textContent('h1'), 'Time expired')
   await page.click('button')
   await hold('', 1)
   assert.equal(await page.textContent('h2'), 'Recover the field orders')
+  assert.equal(await page.evaluate(() => window.landing.run.x), flank * 125)
   assert.deepEqual(errors, [])
   console.log('PASS delivery, timeout, restart, pause')
 } finally {

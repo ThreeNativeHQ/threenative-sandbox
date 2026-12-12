@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Run, route } from '../src/run.js'
-for (const west of [false, true]) test('complete the ' + (west ? 'western' : 'eastern') + ' dispatches before the deadline', () => {
-  const r = new Run()
+for (const flank of [-1, 0, 1]) for (const west of [false, true])
+test('complete the ' + (west ? 'western' : 'eastern') + ' dispatches from landing ' + flank, () => {
+  const r = new Run(flank)
   r.advance(1, 0, 0)
   assert.equal(r.step, 0)
   for (const index of route.keys()) {
@@ -76,8 +77,8 @@ test('lookout survey and last transmission require sustained interaction',()=>{
   assert.equal(r.status,'Delivered')
 })
 
-test('each rescue needs 72 uninterrupted ticks, rewards once and resets on retry', () => {
-  const r = new Run()
+for (const flank of [-1, 0, 1]) test('each rescue needs 72 uninterrupted ticks and rewards once at landing ' + flank, () => {
+  const r = new Run(flank)
   const help = (ticks) => {
     for (let i = 0; i < ticks; i++) r.advance(1 / 60, 0, 0, false, true)
   }
@@ -277,4 +278,30 @@ test('the ledger must be read indoors and the exit marker guides the runner back
   r.z = -228
   assert.equal(r.waypoint,route[9])
   assert.equal(r.status,'Running')
+})
+
+for (const flank of [-1, 1]) test('flank landing ' + flank + ' reaches the post and preserves retries', () => {
+  const r = new Run(flank)
+  assert.equal(r.x, 125 * flank)
+  assert.equal(r.time, 80)
+  assert.equal(r.waypoint[0], r.x)
+  assert.ok(r.battle.troops.slice(0, 4).every(t => Math.abs(t.x - r.x) <= 5))
+  assert.ok(r.wounded.some(t => Math.abs(t.x - r.x) < 30))
+  r.advance(81, 0, 0)
+  const retry = r.retry()
+  assert.equal(retry.x, r.x)
+  for (let i = 0; i < 4; i++) {
+    const [x, z] = retry.waypoint
+    for (let j = 0; j < 1600 && retry.step === i; j++) {
+      const d = Math.hypot(x - retry.x, z - retry.z)
+      retry.advance(1/60, (x - retry.x)/d, (z - retry.z)/d)
+    }
+    assert.equal(retry.step, i+1)
+  }
+  assert.equal(retry.route, route)
+  retry.advance(80, 0, 0)
+  const post = retry.retry()
+  assert.equal(post.step, 4)
+  assert.equal(post.flank, flank)
+  assert.equal(post.x, 0)
 })

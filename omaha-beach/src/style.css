@@ -218,3 +218,33 @@ main:has(#atlas:not([hidden])) {
 @media (max-width: 800px) {
   #atlas span:nth-child(2n+5) { margin-top: 24px }
 }
+#landings {
+  margin: 1.5em 0;
+  padding: 0;
+  border: 0;
+  pointer-events: auto;
+  text-transform: uppercase;
+}
+#landings legend { margin-bottom: 8px; font-size: 11px; color: #ffd584 }
+#landings label {
+  display: inline-grid;
+  position: relative;
+  gap: 5px;
+  padding: 10px clamp(7px,1.1vw,18px);
+  border-bottom: 2px solid #fff5;
+  background: #0d131ac4;
+  font-size: clamp(10px,1vw,15px);
+  letter-spacing: .08em;
+}
+#landings input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer }
+#landings label:has(:checked) { background: #493921e0; border-color:#ffd584 }
+#landings label:hover, #landings label:focus-within { outline: 1px solid #fff9 }
+/* Leave the shoreline clear for the runner at either end of the beach. */
+main:has(#atlas:not([hidden])) :is(progress,footer) { display:none }
+main:has(#atlas:not([hidden])) section {
+  bottom: 2%;
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+}
+main:has(#atlas:not([hidden])) h2 { font-size: clamp(17px,1.9vw,32px) }

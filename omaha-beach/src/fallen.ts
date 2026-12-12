@@ -1,11 +1,11 @@
-import { Run } from './run.js'
+import { aidSites } from './run.js'
 import * as T from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { InstancedModel } from '@threenative/core'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const sites = [
-  ...new Run().wounded.map(({ x, z }) => [x, z]),
+  ...aidSites.slice(0, 3),
   [-4, -2],
   [3, -4],
   [-1, -7],
@@ -18,18 +18,15 @@ const sites = [
   [-8, -50],
   [-19, -43],
   [-24, -37],
-  [-23, -16],
   [21, -23],
-  [30, -34],
-  [34, -29],
-  [-30, -9],
+  ...aidSites.slice(3),
 ]
 
 export function fallen(scene: T.Scene, ground: (x: number, z: number) => number, ranger: GLTF | null) {
   if (!ranger) {
     const kit = new T.MeshStandardMaterial({ color: 0x545440 })
     const torso = new T.CapsuleGeometry(0.21, 1.13)
-    for (const [x, z] of sites.slice(0, 3)) {
+    for (const [x, z] of aidSites) {
       const body = new T.Mesh(torso, kit)
       body.rotation.x = 1.52
       body.position.set(x, ground(x, z) + 0.16, z)

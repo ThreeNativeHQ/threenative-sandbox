@@ -14,6 +14,7 @@ function labelText(selector: string, value: string) {
 }
 const button = document.querySelector('button')!,
   brief = get('#brief'),
+  landings = document.querySelector('fieldset')!,
   mark = get('#mark')
 type State = { step: number }
 class Landing extends Scene<State, undefined> {
@@ -57,6 +58,21 @@ class Landing extends Scene<State, undefined> {
     this.sound = sound
     this.tick = tick
     let started = false
+    const briefing = get('p').textContent
+    const reset = (run: Run) => {
+      this.run = run
+      this.yaw = run.step === 4 ? 1.15 : run.step === 7 ? (run.route === route ? -1.17 : 1.25) : 0
+      this.clock = this.savedUntil = this.checkpointUntil = 0
+      this.reading = this.lean = this.surveyPitch = this.surveyYaw = 0
+      this.pitch = -0.04
+    }
+    landings.disabled = false
+    landings.onchange = (event) => {
+      reset(new Run(Number((event.target as HTMLInputElement).value)))
+      get('h1').textContent = 'Breakwater'
+      get('p').textContent = briefing
+      button.textContent = 'Begin landing  ›'
+    }
     button.disabled = false
     button.textContent = 'Begin landing  ›'
     button.onclick = () => {
@@ -65,15 +81,7 @@ class Landing extends Scene<State, undefined> {
         sound.start()
         started = true
       }
-      if (this.run.status !== 'Running') {
-        this.run = this.run.retry()
-        this.checkpointUntil=0
-        this.reading=this.lean=this.surveyPitch=this.surveyYaw=0
-        this.yaw = this.run.step===4?1.15:this.run.step===7?(this.run.route===route?-1.17:1.25):0
-        this.pitch = -0.04
-        this.clock = 0
-        this.savedUntil = 0
-      }
+      if (this.run.status !== 'Running') reset(this.run.retry())
       this.playing = true
       this.map = false
       brief.hidden = true
@@ -147,6 +155,7 @@ class Landing extends Scene<State, undefined> {
       input.releaseMouse()
       brief.hidden = false
       this.bus.pause()
+      landings.hidden = r.status === 'Running' || (r.status === 'Time expired' && !!r.checkpoint)
       get('h1').textContent = r.status === 'Running' ? 'Paused' : r.status
       button.textContent = r.status === 'Running' ? 'Resume' : r.status==='Time expired'&&r.checkpoint?'Retry checkpoint':'Retry landing'
       get('p').textContent = r.step + ' of '+route.length+' objectives · ' + r.rescued + ' aided'
