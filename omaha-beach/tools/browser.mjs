@@ -48,6 +48,9 @@ try {
   assert.equal(await page.textContent('#supply sup'),'80')
   assert.equal(await page.isVisible('footer'),false)
   assert.equal(await page.isVisible('#vitals'),true)
+  const gap = await page.locator('#vitals').evaluate(el =>
+    el.querySelector('progress').getBoundingClientRect().left - el.querySelector('em').getBoundingClientRect().right)
+  assert.ok(gap >= 4, 'Stamina bar overlaps the cross')
   await shot('surf')
   await hold('m',150)
   await page.waitForTimeout(2200)

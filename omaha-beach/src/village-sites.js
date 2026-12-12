@@ -31,7 +31,13 @@ export const walls = [
   [123, -170, 0.24, 3.2],
   [136, -175, 2.75, 0.24],
 ]
-export const villageSolids = [...carts, ...wells, ...benches, ...walls]
+// Each approach has a signed checkpoint and a second sandbag wall across the road.
+export const barricades = [
+  [-107, -185.4], [-118, -184.5],
+  [0, -222.25], [10, -223.9],
+  [113, -176.4], [124.5, -175.4],
+].map(([x, z]) => [x, z, 2.52, 0.45])
+export const villageSolids = [...carts, ...wells, ...benches, ...walls, ...barricades]
 // Rubble heaps against the lee walls: [x, z, radius].
 export const rubble = [
   [-125, -203, 2.15], [20.4, -239.5, 2.32], [24.9, -239.5, 1.1],

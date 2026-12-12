@@ -87,15 +87,15 @@ test('regrouping troops spread across the beach and stay clear of the player', (
 test('village patrols cross the squares without entering buildings or the player', () => {
   const r = new Run()
   const patrols = r.battle.troops.slice(33)
-  assert.equal(patrols.length, villages.length * 2)
+  assert.equal(patrols.length, villages.length * 4)
   r.x = patrols[0].x
   r.z = patrols[0].z
   const paths = patrols.map(() => new Set())
   for (let tick = 0; tick < 1200; tick++) {
     r.advance(1 / 30, 0, 0)
     patrols.forEach(({ x, z, enemy }, i) => {
-      const [a, b] = villages[Math.floor(i / 2)]
-      assert.equal(enemy, i % 2 === 1)
+      const [a, b] = villages[Math.floor(i / 4)]
+      assert.equal(enemy, i % 4 !== 0)
       assert.ok(Math.hypot(x - a, z - b) < 10)
       assert.ok(Math.hypot(x - r.x, z - r.z) > 1.14)
       assert.ok(!solids.some(([u, v, w, d]) => Math.abs(x - u) < w + 0.3 && Math.abs(z - v) < d + 0.3))

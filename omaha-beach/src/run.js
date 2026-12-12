@@ -2,7 +2,7 @@ import { Box3, Ray, Vector3 } from 'three'
 import { avoidRocks, rocks } from './rocks.js'
 import { drag, avoidTrunks } from './cover.js'
 import { exitDistance, aidPost, supplyTurn, bunkers, trenchWalls, ledgerRoom, ledger, familyNotes, solids as buildings, seawall, graves, churchyard, rooms, market } from './inland-layout.js'
-import { carts, wells, benches, walls as yardWalls } from './village-sites.js'
+import { barricades, carts, wells, benches, walls as yardWalls } from './village-sites.js'
 import { height, sightLines } from './infantry.js'
 import { Battle, crossingEnd } from './battle.js'
 const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
@@ -148,6 +148,7 @@ function avoid(unit, tanks) {
 const heights = new Map([
   ...trenchWalls.map(s => [s, 1.8]),
   ...carts.map((s) => [s, 1.2]), ...wells.map((s) => [s, 0.9]), ...benches.map((s) => [s, 0.48]),
+  ...barricades.map((s) => [s, 1.2]),
   ...yardWalls.map((s) => [s, 0.78]), ...graves.map((s) => [s, 0.6]), ...churchyard.map((s) => [s, 0.78]),
   ...rooms.flatMap((r) => [[r.table, 0.84], [r.hearth, 1.1], [r.cupboard, 1.9]]), [market, 1.1],
   ...buildings.filter(([x, z]) => (x === 0 && z === -92) || (x === 5 && z === -232.1)).map((s) => [s, 0.84]),

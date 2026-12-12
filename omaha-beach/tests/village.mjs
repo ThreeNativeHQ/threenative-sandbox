@@ -88,7 +88,7 @@ test('village models and planting fit the streets, cottage entrances and story t
   dressVillage(group, () => 0, scene, buildings)
   group.updateMatrixWorld(true)
   assert.ok(group.children.length && group.children.every(child => child.isInstancedMesh))
-  assert.equal(scene.children.length, 20)
+  assert.equal(scene.children.length, 22)
   const deployed = new Set(group.children.map(child => child.name.split(':')[0]))
   for (const model of scene.children) assert.ok(deployed.has(model.name.replace('Bourg_', 'Bourg ')), model.name)
 
@@ -97,6 +97,13 @@ test('village models and planting fit the streets, cottage entrances and story t
   }
   assert.ok(hit(5, 30, -242, 0, -1, 0, 17), 'missing church tower')
   assert.ok(hit(12.8, 3, -236, 0, -1, 0, 2), 'missing saloon')
+  const { barricades } = await server.ssrLoadModule('/src/village-sites.js')
+  assert.equal(barricades.length, 6)
+  for (const site of barricades) {
+    const [x, z] = site
+    assert.ok(solids.includes(site))
+    assert.ok(hit(x, 4, z, 0, -1, 0, 3.5), 'missing barricade at ' + site)
+  }
   for (const [x, z] of houses) assert.ok(hit(x, 14, z, 0, -1, 0, 12), 'missing roof at '+ [x, z])
   for (const [x, y, z] of roofFires) {
     // A surviving crossbeam can run through the centre of the break.

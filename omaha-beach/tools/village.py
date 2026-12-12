@@ -156,7 +156,7 @@ def export(groups, name):
         export_image_format='JPEG', export_jpeg_quality=79, export_yup=True)
 
 houses = [g for g in D.collections if g.get('house') or g.get('export')]
-assert len(houses) == 20
+assert len(houses) == 22
 export(houses, 'houses')
 for group in D.collections:
     if group.get('catalog'):

@@ -4,20 +4,23 @@ import { drag } from './cover.js'
 
 const beachCount = 33
 export const crossingEnd = 11
-export const troopCount = beachCount + villages.length * 2
-export const isEnemy = (i) => i < beachCount ? i >= 27 : (i - beachCount) % 2 === 1
+// One Allied soldier and three German patrols on separate paths through each square.
+const villagePatrols = [[0, 4.5], [0, -4.5], [-1.1, -0.65], [1.1, 1.8]]
+export const troopCount = beachCount + villages.length * villagePatrols.length
+export const isEnemy = (i) => i < beachCount ? i >= 27 : (i - beachCount) % villagePatrols.length !== 0
 
 export const isAutomatic = i => i % 4 === 1
 
 function soldier(_, i) {
   const enemy = isEnemy(i)
-  const village = villages[Math.floor((i - beachCount) / 2)]
-  const x = village ? village[0] : enemy
+  const village = villages[Math.floor((i - beachCount) / villagePatrols.length)]
+  const patrol = villagePatrols[(i - beachCount) % villagePatrols.length]
+  const x = village ? village[0] + patrol[0] : enemy
     ? [-41, -26, -13, 11, 24, 43][i - 27]
     : i < 4
       ? [-1.06, 1.05, -4.4, 5][i]
       : 85 * Math.sin(i * 43)
-  const z = village ? village[1] + (enemy ? -4.5 : 4.5) : enemy ? -64 - (i % 3) * 2 : i < 4 ? [21.65, 21, 16, 13][i] : 21 - ((i * 47) % 76)
+  const z = village ? village[1] + patrol[1] : enemy ? -64 - (i % 3) * 2 : i < 4 ? [21.65, 21, 16, 13][i] : 21 - ((i * 47) % 76)
   return {
     x,
     z,
@@ -251,7 +254,7 @@ export class Battle {
     const runner = mark === this.player
     const ducked = runner ? mark.stance !== 'stand' : mark.mode === 'dive' || mark.action === 'Crouch'
     const trench = !runner && mark.enemy && !mark.inland && mark.z < -62
-    // ponytail: village pairs trade suppressing fire only, so the villages are still manned when the runner arrives.
+    // ponytail: village patrols trade suppressing fire only, so the villages are still manned when the runner arrives.
     const settled = Math.min(1, .45 + (time-t.sighted)*.5)
     const chance = t.inland && !runner ? 0 : settled * hitChance(d, burst, ducked, trench) * (runner && mark.stance === 'prone' ? 0.7 : 1)
     if (this.rand() < chance) {

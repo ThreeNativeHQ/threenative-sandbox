@@ -2,7 +2,7 @@ import { InstancedModel } from '@threenative/core'
 import type * as T from 'three'
 import { rooms, ledgerRoom, villages } from './inland-layout.js'
 import type { planVillage } from './inland.js'
-import { carts, rubble, walls, wells } from './village-sites.js'
+import { barricades, carts, rubble, walls, wells } from './village-sites.js'
 
 export function dressVillage(
   group: T.Group,
@@ -38,6 +38,8 @@ export function dressVillage(
         [Math.max(width, depth) / 5, 1, Math.min(width, depth) / 3.5], burning ? 0 : yaw)
     }
   }
+  for (const [i, [x, z]] of barricades.entries())
+    place(i % 2 ? 'Barricade' : 'Checkpoint', x, z, 1)
   for (const [i, [x, z]] of carts.entries()) {
     if (i === 1) place('Berline', x, z, 0.79)
     else place('Cart', x + 0.8, z, [0.67, 0.86, 0.94])
