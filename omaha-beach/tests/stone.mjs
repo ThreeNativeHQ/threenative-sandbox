@@ -49,6 +49,7 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
       delete material.pbrMetallicRoughness
       delete material.normalTexture
       delete material.occlusionTexture
+      delete material.extensions
     }
     data.fill(32, 20, 20 + data.readUInt32LE(12))
     data.write(JSON.stringify(json), 20)
@@ -58,7 +59,7 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
     const { fortifications } = await server.ssrLoadModule('/src/fortifications.ts')
     const { trenchDepth } = await import('../src/inland-layout.js')
     const works = new T.Group()
-    await fortifications(works, ground)
+    await fortifications(works, ground, { model: url => new GLTFLoader().loadAsync(url) })
     works.updateMatrixWorld(true)
     const walls = works.children.filter(o => o.position.z === -102)
     assert.ok(walls.length > 10)
@@ -192,7 +193,7 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
     }
   }
   const meadow = new T.Scene()
-  await loadFlora(meadow, ground)
+  await loadFlora(meadow, ground, { model: url => new GLTFLoader().loadAsync(url) })
   for (const field of meadow.children) {
     const out = { y: 35 }
     assert.equal(field.place({ x: 42, z: -104 }, out), false)
@@ -584,4 +585,22 @@ test('burned slate edges vary by house and keep a supported course at the eaves'
     return cuts.join()
   })
   assert.equal(new Set(shapes).size,3)
+})
+
+test('only deployed trench sections ship and repeated beach props have lighter distant levels', async () => {
+  const load = async file => {
+    const bytes = await readFile('public/' + file + '.glb')
+    return JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)))
+  }
+  const props = await load('props')
+  for (const [name, full] of [['0',7266],['0.001',1829],['1',2180],['2',4004]]) {
+    const part = props.meshes.find(mesh=>mesh.name===name).primitives[0]
+    assert.equal(props.accessors[part.indices].count,full*3)
+    const levels = part.extensions?.TN_discrete_lod
+    assert.ok(levels?.counts.at(-1) <= Math.max(1500, full * .7), 'distant triangle budget for ' + name)
+  }
+  const trench = await load('trench')
+  assert.deepEqual(trench.meshes.map(m=>m.name).sort(), [
+    'Box019_Straight section_0', 'Box088_Right section_0', 'Box092_Floor section_0'
+  ])
 })

@@ -70,7 +70,8 @@ try {
   }
   const stats = await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime),r.transferSize]))
   console.log('Resources',requests.length,'bytes',stats.reduce((n,r)=>n+r[2],0),'ledger',stats.find(r=>r[0]==='/village/ledger.jpg'),'duplicates',requests.filter((s,i)=>requests.indexOf(s)<i))
-  assert.equal(requests.filter(path=>path==='/field.glb').length, 1)
+  for (const asset of ['/field.glb', '/props.glb', '/vegetation/oak-1944-lod2.glb', '/vegetation/thornbush-1944-lod2.glb'])
+    assert.equal(requests.filter(path => path === asset).length, 1, asset)
   assert.ok(requests.includes('/village/ledger.jpg'))
   assert.ok(!requests.some(s=>/^\/(local\/|ranger.glb)/.test(s)))
   assert.deepEqual(errors,[])

@@ -4,8 +4,8 @@ import { exitAxis, isLane, trenchDepth } from './inland-layout.js'
 import * as T from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { bumpMap, float, normalFlat, normalViewGeometry, texture, triplanarTexture, vec3 } from 'three/tsl'
-import { InstancedModel, ScatterField3D } from '@threenative/core'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { InstancedModel, ScatterField3D, type ICtx } from '@threenative/core'
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 
 function reserved(x: number, z: number, grass = false) {
   if (z < -51 && z > -99 && Math.abs(x - exitAxis(z)) < 3.6 + .4 * Math.sin(z)) return true
@@ -237,8 +237,7 @@ export async function scatterCoast(
 }
 
 // Ground cover follows the player. The hedgerows stay on the skyline from the surf.
-export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) => number) {
-  const loader = new GLTFLoader()
+export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) => number, assets: ICtx['assets']) {
   const species = [
     // preset, first LOD, candidates per m², base scale, leaf tint
     ['drygrass', 0, 6.8, 0.74, 0xb5b7b0],
@@ -254,7 +253,7 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
         grass = first === 0
       const levels = await Promise.all(
         [0, 1, 2].slice(first).map(async (lod) => {
-          const { scene: model } = await loader.loadAsync('/vegetation/' + name + '-1944-lod' + lod + '.glb')
+          const { scene: model } = await assets.model<GLTF>('/vegetation/' + name + '-1944-lod' + lod + '.glb')
           const meshes: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] = []
           model.traverse((o) => {
             if (o instanceof T.Mesh) meshes.push(o)

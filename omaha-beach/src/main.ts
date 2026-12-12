@@ -71,7 +71,7 @@ class Landing extends Scene<State, undefined> {
       coast(ctx),
       soundscape(bus),
     ])
-    void loadFlora(ctx.scene, ground)
+    void loadFlora(ctx.scene, ground, ctx.assets)
       .then((update) => ctx.beforeRender(() => update(ctx.camera)))
       .catch(console.error)
     this.sound = sound

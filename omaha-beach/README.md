@@ -70,6 +70,14 @@ git show 8393f07:omaha-beach/public/transport.glb > /tmp/omaha-transport-source.
 ../../threenative-engine/node_modules/.bin/tsx tools/transport.mts /tmp/omaha-transport-source.glb
 ```
 
+The browser and local builds share the three used trench sections and distance meshes for beach clutter. Rebuild from the original game files with the same engine checkout.
+
+```sh
+git show 6ff1ecc:omaha-beach/public/trench.glb > /tmp/omaha-trench-source.glb
+git show 6ff1ecc:omaha-beach/public/props.glb > /tmp/omaha-props-source.glb
+../../threenative-engine/node_modules/.bin/tsx tools/beach-kit.mts /tmp/omaha-trench-source.glb /tmp/omaha-props-source.glb
+```
+
 ## Profiling
 
 With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs check` for headed WebGPU keyboard tests and screenshots in `~/Downloads/Omaha`. Run `tools/capture-lock.sh node tools/mission.mjs west --west` to exercise the Vierville branch. Add `--dog` or `--fox` to either run to start on that flank. Each flag selects the corresponding sector through the briefing screen.

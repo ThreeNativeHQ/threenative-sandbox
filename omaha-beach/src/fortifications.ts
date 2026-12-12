@@ -1,11 +1,11 @@
 import { trenches, trenchSpacing } from './inland-layout.js'
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { lodChainOf, type ICtx } from '@threenative/core'
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 
-export async function fortifications(group: T.Group, ground: (x: number, z: number) => number) {
-  const gltf = new GLTFLoader()
+export async function fortifications(group: T.Group, ground: (x: number, z: number) => number, assets: ICtx['assets']) {
   const [kit, props] = await Promise.all(
-    ['trench', 'props'].map((name) => gltf.loadAsync('/' + name + '.glb')),
+    ['trench', 'props'].map((name) => assets.model<GLTF>('/' + name + '.glb', { whole: true })),
   )
   // Preserve each mesh's authored proportions but discard the sample layout.
   function part(scene: T.Group, id: string) {
@@ -54,7 +54,8 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
       } else colors.push(shade, shade, shade)
     }
     if (id === 'Box019_Straight_section_0') g.computeVertexNormals()
-    g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    const tint = new T.Float32BufferAttribute(colors, 3)
+    for (const level of lodChainOf(g)?.levels ?? [g]) level.setAttribute('color', tint)
     mat.vertexColors = true
     return (x: number, y: number, z: number, rotation: number, scale = 1) => {
       const obj = new T.Mesh(g, mat)

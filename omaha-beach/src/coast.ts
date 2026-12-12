@@ -216,7 +216,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
   // Combine static details by material so a whole row of landing craft shares draw calls.
   const batches = new T.Group()
   const staticMeshes: T.Mesh[] = []
-  const works = fortifications(batches, ground)
+  const works = fortifications(batches, ground, ctx.assets)
   const falloff = new Uint8Array(64 * 64 * 4)
   for (let i = 0; i < 4096; i++)
     falloff.set(

@@ -467,3 +467,13 @@ The live [browser edition](https://omaha-beach.threenative.com/) now uses an ori
 The missing-model test failed before the bake. All 93 tests passed after the change, including boot contacts through blends, slope movement, fallen bodies and ragdoll reset. The first review flagged spherical shoulders and clean fabric. The follow-up passed the revised sleeve, woven surface and pack silhouettes. Reviewed a recorded crossing and nine successive movement samples.
 
 Deployment 2a2017c9-5519-4f8e-9280-466c149fe93c served the same SHA-256 as the local field GLB. The Store cover and leading screenshot use the new public cast. Chrome checked movement, map, pause and resume. The live run reached the briefing in 3.37 seconds with a 68.47 MB total transfer through overview. The five-second 1440×810 virtual-display sample returned 23.76 animation frames/s and 50.1 ms p95. The 60 FPS goal remains open.
+
+## Browser streaming and beach props
+
+The shared model cache serves vegetation and props on both sides of the bluff. The trench download retains the three sections used. The four repeated prop meshes keep their original close geometry and add lower detail for distance. Rebuilding from 6ff1ecc reproduced both files byte for byte.
+
+Before the change the test failed on the missing distant fence level. All 94 tests now pass and the browser build passes its public asset checks. Local Chrome reported 67.18 MB across the landing and overview, down from 70.44 MB. Duplicate requests dropped from three to zero. The surf diagnostic counted 1.96M triangles including shadows, down from 2.15M, with callback counts rising from 220 to 323 across the sample. Independent review found no visible regression in surf, beach or lookout stills.
+
+In alternating 1440×810 Chrome runs, baseline stationary beach rates were 25.35 and 24.75 FPS. The geometry change measured 24.92 and 25.03 FPS, then 24.72 with the shared vegetation cache. No measurable frame rate gain on the NVIDIA virtual display. 60 FPS remains unverified.
+
+Local keyboard playtest completed 10 objectives, timeout, restart and pause. Live version 557e0b66 passed movement, overview, pause and resume with no duplicate requests. Chrome reported 3.44 seconds to the button, 65.21 MB through the overview and 24.16 FPS on the beach. Deployed props, trench and main JS match the release files exactly.
