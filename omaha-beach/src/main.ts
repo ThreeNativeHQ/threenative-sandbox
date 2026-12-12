@@ -96,7 +96,7 @@ class Landing extends Scene<State, undefined> {
     this.focus =
       active && !this.map ? T.MathUtils.damp(this.focus, input.pressed('focus') ? 1 : 0, 16, dt) : 0
     const lens = camera as T.PerspectiveCamera
-    const fov = 68 - 18 * this.focus
+    const fov = 68 - 18 * Math.max(this.focus, this.map ? 0 : this.lean)
     if (Math.abs(lens.fov - fov) > 0.001) {
       lens.fov = fov
       lens.updateProjectionMatrix()
@@ -122,11 +122,11 @@ class Landing extends Scene<State, undefined> {
       moving = !!(dx || dz)
       const saved = r.rescued
       const gait = r.gait, previous = r.step
-      const targetYaw = r.step === 4 ? Math.PI + .06 : Math.atan2(5 - r.x, r.z + 232.1)
+      const targetYaw = r.step === 4 ? 2.46 : Math.atan2(5 - r.x, r.z + 232.1)
       const survey=r.prompt && keys.has('KeyE') && !this.map
       this.lean = T.MathUtils.damp(this.lean, survey && r.step === 4 ? 1 : 0, 8, dt)
       this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
-      this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?(r.step === 4 ? -.14 : -.29)-this.pitch:0,9,dt)
+      this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?(r.step === 4 ? -.245 : -.29)-this.pitch:0,9,dt)
       r.advance(dt, dx * c - dz * s, dx * s + dz * c, keys.has('ShiftLeft'), keys.has('KeyE')&&!this.map)
       moving = r.gait > gait
       this.sound.move(gait, r, previous)
@@ -157,7 +157,8 @@ class Landing extends Scene<State, undefined> {
     } else {
       camera.position.set(r.x, height + 1.7 - r.bob * Math.cos(2 * Math.PI * r.gait) * (1 - 0.8 * this.focus), r.z)
       // Lean toward the window during the survey, keeping the camera behind the sill.
-      camera.position.z += Math.min(0.62, Math.max(0, -109.52 - r.z)) * this.lean
+      camera.position.x += (41.2 - r.x) * this.lean
+      camera.position.z += (-109.45 - r.z) * this.lean
       camera.rotation.set(
         this.pitch + this.surveyPitch + 0.45 * climb * Math.cos(this.yaw),
         -this.yaw-this.surveyYaw,

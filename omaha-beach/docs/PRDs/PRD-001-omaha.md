@@ -151,3 +151,11 @@ Runs 89 and 94 used NVIDIA WebGPU at 1440 × 810 with the same nine cameras. Run
 Gameplay missed the p95 budget in all nine views. Hidden controls missed in all nine views.
 
 The gallery loaded 34 stills and ten explosion frames. Independent review passed the smoke and wakes. The lookout still needs a longer diagonal view of activity along the shore.
+
+## Looking along the beach
+
+The survey leans toward the sill and narrows the vertical field of view from 68° to 50°. It faces east along the shore. A new mission assertion caught the original straight offshore view. From high ground, ten groups of eight figures cross the beach. These are distant visual stand-ins. They reuse the running pose and do not change the battle simulation. They use three instanced draws and a simplified 30-triangle sphere for each rounded part.
+
+The first crowd capture reported 2,240 instances for 1,120 buffer slots. Fixed offsets now keep the per-part writes within the allocated capacity. All 36 tests passed, including route clearance, foot height and buffer capacity. The typed production build passed with the existing dependency export warning.
+
+NVIDIA WebGPU run 98 captured 49 frames without browser errors. The keyboard replay passed survey, delivery, pause, timeout, restart and both room clearance checks. Separate holds from 1.26 m either side stayed inside the shelter. The side views are free-look captures. The 80 distant figures are visible only from elevated positions looking toward the beach.

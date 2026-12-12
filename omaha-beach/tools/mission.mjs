@@ -191,6 +191,11 @@ try {
   await walkTo(42,-111,4)
   await hold('e',52)
   await shot('lookout')
+  assert.ok(await page.evaluate(() => {
+    const camera = window.gameCtx.camera
+    const direction = camera.getWorldDirection(camera.position.clone())
+    return direction.x > .5 && direction.z > .6 && direction.y < -.18 && camera.position.z > -109.8
+  }), 'survey should look diagonally down the coast from the window')
   assert.match(await page.textContent('#aid'),/SURVEY COAST/)
   await hold('e',24)
   await walkTo(90,-150,5)

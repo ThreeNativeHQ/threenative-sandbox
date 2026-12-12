@@ -1,3 +1,4 @@
+import { reinforcements } from './reinforcements.js'
 import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { inland } from './inland.js'
@@ -496,7 +497,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       piece(knee, dark, 0, -0.426, -0.049, 0.087, 0.074, 0.152, ball)
       return { leg, knee }
     })
-    return (soldier: Battle['troops'][number]) => {
+    return (soldier: Pick<Battle['troops'][number], 'phase' | 'action'>) => {
       const {phase, action} = soldier
       const a=action==='Walk'||action==='Run'?sin(phase):0
       torso.position.y=action==='Crouch'?.56:.85
@@ -507,6 +508,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       })
     }
   }
+  const land = reinforcements(scene, ground, standIn, disc, shadowMat)
   const frustum = new T.Frustum(),
     vp = new T.Matrix4(),
     bound = new T.Sphere(new T.Vector3(), 1.45)
@@ -698,6 +700,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
       camera.coordinateSystem,
     )
+    land(t, camera, frustum)
     mist.count = 0
     for (const [x, z, angle] of craft.slice(1, 3))
       spray(
