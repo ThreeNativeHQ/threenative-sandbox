@@ -28,6 +28,19 @@ import { rooms, houses, church, churchyard, graves, market, lookout, roads, vill
 const bendEast = (v: number) => Math.sin(v * 0.031) * 7
 const bendSouth = (u: number) => Math.sin(u * 0.038) * 4.4
 
+// Join adjoining strips into larger farms. Soil and planted rows share the same survey.
+const plot = (column: number, row: number) => (row + 14) * 20 + column + 10
+const farms = Uint16Array.from({ length: 320 }, (_, i) => i)
+for (let row = -13; row < 0; row++) {
+  for (let column = -9; column <= 7; column++) {
+    const i = plot(column, row)
+    if (farms[i] !== i) continue
+    const choice = Math.sin(i * 74.3)
+    if (choice > 0.25) farms[i + 20] = i
+    else if (choice < -0.18 && farms[i + 1] === i + 1) farms[i + 1] = i
+  }
+}
+
 // Bake parcel boundaries and worn lanes into the ground itself so no decal floats on a slope.
 export function farmMap() {
   const width = 2048,
@@ -50,14 +63,35 @@ export function farmMap() {
       const v = z - 0.1 * x,
         a = (x + 0.16 * z - bendEast(v)) / 51,
         b = (v - bendSouth(a * 51)) / 37
-      const k = Math.floor(a) * 17 + Math.floor(b) * 19 + Math.floor(a) * Math.floor(b) * 13
-      // Bake a grassy bank and contact shade along the same boundaries as the hedge meshes.
-      const margin = Math.min(51 * Math.abs(a - Math.round(a)), 37 * Math.abs(b - Math.round(b)))
-      const bank = T.MathUtils.smoothstep(margin, 0.08, 1.55)
-      const tint = crops[((k % crops.length) + crops.length) % crops.length]
-      const furrow = k & 1 ? 0.86 + 0.14 * Math.cos(a * 170) : 1
-      for (let n = 0; n < 3; n++) data[offset + n] = T.MathUtils.lerp(crops[2][n] * 0.62, tint[n] * furrow, bank)
+      const iPlot = plot(Math.floor(a), Math.floor(b))
+      const k = farms[iPlot]
+      const da = a - Math.round(a), db = b - Math.round(b)
+      const margin = Math.min(
+        farms[iPlot + (da < 0 ? 1 : -1)] === k ? Infinity : 51 * Math.abs(da),
+        farms[iPlot + (db < 0 ? 20 : -20)] === k ? Infinity : 37 * Math.abs(db),
+      )
+      const breadth = 1 + 0.23 * Math.sin(v * 1.49 + x * 1.07) + 0.17 * Math.cos(x * 0.43 - v * 0.69)
+      const bank = T.MathUtils.smoothstep(margin, 0.58 * breadth, 2.3 * breadth)
+      const edge = T.MathUtils.smoothstep(Math.min(319 - Math.abs(x), z + 408), 0, 46)
+      const tint = crops[(k * 17 + (k >> 2)) % crops.length]
+      const furrow = k % 3 ? 0.94 + 0.06 * Math.cos((k & 1 ? a : b) * 148) : 1
+      for (let n = 0; n < 3; n++) {
+        const bed = T.MathUtils.lerp(crops[2][n] * 0.38, tint[n] * furrow, bank)
+        data[offset + n] = T.MathUtils.lerp(crops[0][n], bed, edge)
+      }
     }
+  // Leave a worn yard between each building and the first planted rows.
+  const yard = [138, 128, 82]
+  for (const [x, z, w, d] of [...houses, church]) {
+    const cx = (x + 320) / size, cy = (-89 - z) / size
+    for (let j = Math.floor(cy - (d + 6) / size); j < cy + (d + 6) / size; j++)
+      for (let i = Math.floor(cx - (w + 6) / size); i < cx + (w + 6) / size; i++) {
+        const distance = Math.max(Math.abs(i - cx) * size - w, Math.abs(j - cy) * size - d)
+        const amount = T.MathUtils.smoothstep(distance + 0.45 * Math.sin(i + j), 1.8, 5.5)
+        const offset = (j * width + i) * 4
+        for (let n = 0; n < 3; n++) data[offset + n] = T.MathUtils.lerp(yard[n], data[offset + n], amount)
+      }
+  }
   // Bake contact shade where the building footprints meet the ground.
   for (const [x, z, w, d] of [...houses, church, market, ...villageSolids, ...churchyard]) {
     const cx = (x + 320) / size,
@@ -203,6 +237,27 @@ export function oakClearance(x: number, z: number) {
   return (distance - 0.5) / 9.3
 }
 
+// Short returns behind the farmhouses and along the approach lanes, clear of each square.
+export const gardens: { x: number, z: number, tree: boolean, scale: number }[] = []
+for (const [a, b, c, d] of [
+  [-147,-182,-145,-206], [-145,-206,-133,-204], [-135,-224,-105,-228],
+  [-101,-216,-87,-216], [-133,-164,-121,-168], [-101,-170,-89,-166],
+  [-30,-237,-30,-257], [-30,-257,-6,-263], [8,-263,32,-259], [40,-249,40,-221],
+  [-30,-201,-16,-197], [4,-197,22,-203], [22,-203,36,-205], [36,-205,40,-221],
+  [-37,-211,-17,-221], [35,-217,57,-207],
+  [84,-211,108,-217], [84,-211,84,-173], [120,-211,142,-217],
+  [148,-203,142,-173], [84,-155,104,-157], [126,-161,138,-157],
+]) {
+  const steps = Math.ceil(Math.hypot(c - a, d - b) / 1.85)
+  for (let j = 0; j < steps; j++) {
+    const x = a + (c - a) * j / steps + 0.31 * Math.sin(j * 31.8)
+    const z = b + (d - b) * j / steps + 0.36 * Math.sin(j * 42.3)
+    const tree = j === 0 && oakClearance(x, z) > 0.37 && !isLane(x, z, 2)
+    const scale = tree ? Math.min(oakClearance(x, z), 0.53) : 0.93 + 0.2 * Math.sin(x * 13 + z)
+    if (tree || !isLane(x, z, scale * 1.6)) gardens.push({ x, z, tree, scale })
+  }
+}
+
 // The oak has bent canopy normals. Keep the same diffuse light on both sides of each twig.
 export function oakLeaves(source: T.MeshStandardMaterial) {
   const leaves = new MeshLambertNodeMaterial({
@@ -257,7 +312,8 @@ export async function inland(
       if (o instanceof T.Mesh && o.material.name === 'foliage') {
         if (source === oak.scene) o.material = oakLeaves(o.material)
         else {
-          o.material.alphaTest = 0.32
+          // The final thornbush mip averages 33/255 alpha. A higher cutoff erases every leaf.
+          o.material.alphaTest = 0.115
           o.material.color.setHex(0xb7979f)
         }
       }
@@ -266,7 +322,9 @@ export async function inland(
   const shrubs = new InstancedModel({ source: bush.scene, cellSize: 84 })
   const trees = new InstancedModel({ source: oak.scene, cellSize: 84 })
   // Same oblique axes as the fields, with gaps at gates and road crossings.
-  function hedge(u: number, v: number) {
+  function hedge(u: number, v: number, across = false) {
+    const i = plot(Math.floor(u / 51), Math.floor(v / 37))
+    const joined = farms[i] === farms[i - (across ? 20 : 1)]
     v += bendSouth(u)
     u += bendEast(v)
     let x = (u - v * 0.16) / 1.016 + rand() - 0.5,
@@ -288,6 +346,8 @@ export async function inland(
       scale = Math.min(scale, oakClearance(x, z))
       if (scale < 0.36) return
     }
+    // Keep the seeded village variations independent of removed hedge segments.
+    if (joined) return
     ;(tree ? trees : shrubs).place({
       position: [x, ground(x, z) - 0.2, z],
       rotation: [0, yaw, 0],
@@ -295,7 +355,11 @@ export async function inland(
     })
   }
   for (let u = -306; u < 240; u += 51) for (let v = -325; v < -87; v += 2.2) hedge(u, v)
-  for (let v = -296; v < -87; v += 37) for (let u = -305; u < 240; u += 2.2) hedge(u, v)
+  for (let v = -296; v < -87; v += 37) for (let u = -305; u < 240; u += 2.2) hedge(u, v, true)
+  for (const { x, z, tree, scale } of gardens) {
+    const field = tree ? trees : shrubs
+    field.place({ position: [x, ground(x, z) - 0.16, z], rotation: [0, x + z, 0], scale })
+  }
   for (const field of [shrubs, trees])
     for (const mesh of field.build()) {
       mesh.receiveShadow = true

@@ -3,6 +3,7 @@ import * as T from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import {
   uniform,
+  float,
   positionGeometry,
   positionWorld,
   texture,
@@ -55,10 +56,11 @@ export function channel(
   // Fade the horizon into the same haze as the distant ships.
   const dome = new MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
   const raySky = positionWorld.sub(cameraPosition).normalize()
+  // The longitude wrap jumps a full texture at due west. Implicit mip selection draws a bright seam.
   const clouds = texture(
     sky,
     equirectUV(vec3(raySky.x, raySky.y.mul(1.38).add(0.065), raySky.z).normalize()),
-  ).rgb
+  ).level(float(0)).rgb
   const storm = clouds.mul(vec3(1.38, 1.47, 1.62))
   dome.colorNode = mix(color(0x939da9), storm, raySky.y.smoothstep(0.012, 0.18))
   const skyMesh = new T.Mesh(new T.SphereGeometry(1250, 40, 24), dome)

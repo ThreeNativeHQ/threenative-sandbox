@@ -167,10 +167,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       const x = 152 * u + 713 * u ** 7,
         z = hi - lo > 200 ? hi - 148 * v - 606 * v ** 8 : hi - (hi - lo) * v
       p.setXYZ(i, x, elevation(x, z), z)
-      const field =
-        z < -105
-          ? 0.77 + 0.16 * sin(Math.floor((x + 0.17 * z) / 49) * 13 + Math.floor((z - 0.12 * x) / 28) * 36)
-          : 1
+      const field = 1 - 0.23 * clamp((-z - 95) / 20)
       const damage = 1 - 0.75 * Math.abs(burnt(x, z))
       const mottling =
         1 +

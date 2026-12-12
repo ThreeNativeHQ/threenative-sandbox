@@ -122,7 +122,21 @@ try {
   await shot('stride')
   await hold('m', 1)
   await shot('map')
+  await hold('', 1)
+  const mapClear = await page.evaluate(() => {
+    const labels = [...document.querySelectorAll('#atlas span')].slice(0,3)
+    const marker = document.querySelector('#mark i').getBoundingClientRect()
+    return {
+      roofs: labels.every(el => el.getBoundingClientRect().bottom < el.offsetTop - innerHeight * 0.05),
+      aid: [...document.querySelectorAll('.medic:not([hidden])')].every(el => {
+        const r = el.getBoundingClientRect()
+        return r.left > marker.right || r.right < marker.left || r.top > marker.bottom || r.bottom < marker.top
+      }),
+    }
+  })
+  assert.deepEqual(mapClear, { roofs:true, aid:true })
   await hold('m', 1)
+  assert.equal(await page.isVisible('#atlas'), false)
   await hold('p', 1)
   assert.equal(await page.textContent('h1'), 'Paused')
   await page.click('button')
@@ -136,6 +150,14 @@ try {
     if (i === 1) {
       await hold('w', 63)
       await shot('shallows')
+      await hold('m', 1)
+      await shot('signal-map')
+      await hold('', 1)
+      const signal = await page.locator('#mark i').boundingBox()
+      const sector = await page.getByText('EASY GREEN').boundingBox()
+      assert.ok(signal.y + signal.height < sector.y, 'sector label obscures the signal book')
+      await hold('m', 1)
+      assert.equal(await page.isVisible('#atlas'), false)
       await hold('w', 118)
       await hold('e', 36)
       await shot('rescue')

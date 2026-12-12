@@ -177,6 +177,36 @@ main:has(#atlas:not([hidden])) {
 #atlas span {
   white-space: nowrap;
 }
+/* Keep the map diamond centred on its location and the distance beside it. */
+#atlas:not([hidden]) ~ #mark {
+  font-size: 13px;
+}
+#atlas:not([hidden]) ~ #mark i {
+  width: 11px;
+  height: 11px;
+  margin: 0;
+}
+#atlas:not([hidden]) ~ #mark strong {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 10px);
+}
+#atlas:not([hidden]) ~ .medic {
+  font-size: 15px;
+  line-height: 1;
+}
+#atlas span:nth-child(-n+3) {
+  transform: translate(-50%, calc(-100% - 6.6vh));
+}
+#atlas span:nth-child(-n+3)::after {
+  content: "";
+  position: absolute;
+  width: 1px;
+  background: #ffedbd;
+  height: 3.8vh;
+  top: 100%;
+  left: 50%;
+}
 #atlas span:nth-child(n+5) {
   font-size: clamp(8px, .8vw, 14px);
   letter-spacing: .06em;

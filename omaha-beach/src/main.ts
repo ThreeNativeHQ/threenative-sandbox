@@ -198,12 +198,12 @@ class Landing extends Scene<State, undefined> {
     const atlas=get('#atlas')
     atlas.hidden=!this.map
     if(this.map){
-      const points=[[-112,-193],[5,-230],[119,-184],[42,-111],[-175,-24],[-125,-24],[-75,-24],[-25,-24],[25,-24],[75,-24],[125,-24],[175,-24]]
+      const points=[[-112,-193],[5,-230],[119,-184],[42,-111],[-175,-12],[-125,-12],[-75,-12],[-29,-12],[29,-12],[75,-12],[125,-12],[175,-12]]
       points.forEach(([a,b],i)=>{
         const pin=atlas.children[i] as HTMLElement
         const pos=new T.Vector3(a,ground(a,b)+5,b).project(camera)
         pin.style.left=50+50*pos.x+'%'
-        const active = a === x && b === z
+        const active = i === 3 && a === x && b === z
         pin.style.top = 'calc(' + (50 - 50 * pos.y) + '% - ' + (active ? 54 : 0) + 'px)'
       })
     }

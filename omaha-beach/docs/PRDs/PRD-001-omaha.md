@@ -275,3 +275,15 @@ The first review passed the direction change. A second reviewer found that the d
 Chrome DevTools profile 159 at 1440 × 810 measured 75.8 FPS in the surf, 79.2 at the lookout, 94.0 in the village and 80.9 at the church. Their respective p95 render intervals were 42.4, 42.8, 41.6 and 46.0 ms. Hidden controls reported 0–2 draws. This profile preceded the final size change. An earlier profile dipped to 44.9 FPS at the church. Results vary and the sustained 60 FPS target remains open.
 
 Run 160 passed the eight-objective route, pause, timeout and restart. Its 37 frames include the landing, overview, lookout and church. The local gallery decoded 76 stills, 10 blast frames and 14 spray frames.
+
+## Field boundaries and overview
+
+At the lowest resolution the thornbush foliage texture averages 33/255 alpha. The previous threshold of 0.32 removed the entire canopy from distant views. The existing instanced shrub material now retains that mip. The engine terrain authoring capability supplies terrain data. These field colours, garden plantings and map contours stay with the game art.
+
+The old colour bake failed the boundary check with 226 versus 192 in the clamped final row. A second check found zero joined plots. The field survey now joins strips into larger parcels, shares those boundaries between soil and vegetation, turns furrows in alternating plots and leaves worn yards around the farmhouses. Tree crowns clear the eaves. A verifier checks planting beside roads and the triangle budget. A matched survey camera submitted 3,852,019 triangles before and 3,767,821 after adding the gardens. This is a geometry comparison, without a timing claim.
+
+The sky seam remained when particles were disabled. Hiding individual geometry isolated the sky dome. Sampling the longitude wrap at a fixed mip level removed all 184 high-contrast pixels in the affected strip. The separate smoke streak was a capture error. Moving the camera before the simulation step keeps the particle billboards facing the lens. The visual review passed the corrected fields view.
+
+Chrome DevTools profile 172 measured 85.6, 86.6, 93.7 and 89.0 FPS in the surf, at the lookout, in the village and at the church. The respective p95 render intervals were 42.4, 42.5, 41.2 and 42.9 ms. The 16.67 ms target remains open. The profile predates the final sector label adjustment.
+
+The landing map initially failed both clearance checks. The labels covered roofs and a casualty marker crossed the objective. A scan of all eight route markers then exposed an overlap with Easy Green. The sector names now sit nearer the water. Run 173 showed that the scripted map toggle skipped a key release and left the overview open. The replay now checks both the release and the return to first person. Run 174 passed the eight objectives, rescue, interior floor checks, pause, timeout and restart. All 41 tests and the typed production build passed with existing bundle and dependency warnings. The villages still have regular building footprints, and the far tree line needs more variation.

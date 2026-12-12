@@ -231,7 +231,7 @@ test('the sea trims invisible rows and returns when the camera turns offshore', 
   assert.equal(rocks.visible, true)
 })
 
-test('paired wheel tracks continue through the Colleville square without filling the crown', async t => {
+test('farm map keeps parcel boundaries and paired wheel tracks through Colleville', async t => {
   const server = await createServer({
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
@@ -240,6 +240,38 @@ test('paired wheel tracks continue through the Colleville square without filling
   const { farmMap, gravelBanks, mudRidges } = await server.ssrLoadModule('/src/inland.ts')
   const map = farmMap()
   const { data, width } = map.image
+  // Clamped samples beyond the survey must not stretch the last crop row into stripes.
+  const last = data.length - width * 4
+  for (let i = last; i < data.length; i += 4) {
+    for (let c = 0; c < 3; c++) assert.equal(data[i + c], data[last + c])
+  }
+  // Aerial pixels span several metres. The bank must survive the texture downsample.
+  for (const v of [-267, -289, -323]) {
+    const u = 102 + 7 * Math.sin(v * 0.031)
+    const x = (u - v * 0.16) / 1.016, z = (v + u * 0.1) / 1.016
+    const cell = Math.round((-89 - z) / 0.3125) * width + Math.round((x + 320) / 0.3125)
+    let green = 0
+    for (let j = -3; j <= 3; j++) green += data[4 * (cell + j) + 1]
+    assert.ok(green / 7 < 80, 'washed-out bank at ' + v)
+  }
+  // Some parcels span two rows. Their crops and bare margins must agree across the join.
+  let joined = 0
+  for (let col = -4; col <= 3; col++) {
+    const u = 51 * (col + 0.5)
+    for (let row = -9; row <= -8; row++) {
+      const pixel = delta => {
+        const v = 37 * row + delta + 4.4 * Math.sin(u * 0.038)
+        const a = u + 7 * Math.sin(v * 0.031)
+        const x = (a - v * 0.16) / 1.016, z = (v + a * 0.1) / 1.016
+        const offset = 4 * (Math.round((-89 - z) / 0.3125) * width + Math.round((x + 320) / 0.3125))
+        return data.slice(offset, offset + 3)
+      }
+      if (pixel(0)[1] < 80) continue
+      joined++
+      for (let c = 0; c < 3; c++) assert.ok(Math.abs(pixel(-3)[c] - pixel(3)[c]) < 25)
+    }
+  }
+  assert.ok(joined >= 3 && joined <= 10, 'expected staggered farm boundaries, got ' + joined)
   const banks = gravelBanks(map)
   assert.equal(banks.length, 3)
   for (const points of banks) {
@@ -336,4 +368,27 @@ test('offshore spray fans out when seen from either shore or sea', async (t) => 
     at(2.05)
     assert.equal(heights.length, 0)
   }
+})
+
+test('garden hedges shelter all three villages without growing into roads or eaves', async t => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const { gardens, oakClearance } = await server.ssrLoadModule('/src/inland.ts')
+  const { isLane, villages } = await import('../src/inland-layout.js')
+  assert.ok(gardens?.length > 0)
+  for (const [a, b] of villages) {
+    const nearby = gardens.filter(({ x, z }) => Math.hypot(x - a, z - b) < 46)
+    assert.ok(nearby.filter(p => p.tree).length >= 3, 'missing orchard near ' + a)
+    assert.ok(nearby.filter(p => !p.tree).length >= 20, 'missing hedgerow near ' + a)
+  }
+  let triangles = 0
+  for (const { x, z, scale, tree } of gardens) {
+    assert.ok(!isLane(x, z, tree ? 2 : scale * 1.6))
+    if (tree) assert.ok(scale <= oakClearance(x, z))
+    triangles += tree ? 1946 : 288
+  }
+  assert.ok(triangles < 115000, 'garden triangles ' + triangles)
 })
