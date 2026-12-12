@@ -151,3 +151,53 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
     })
   }
 })
+
+test('falls stop at cover, drag in the surf, drop the rifle on the ground and expose the pelvis', async (t) => {
+  const server = await createServer({ server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } })
+  t.after(() => server.close())
+  const { createRagdoll } = await server.ssrLoadModule('/src/ragdoll.ts')
+  const { createCast } = await server.ssrLoadModule('/src/cast.ts')
+  const data = readFileSync('public/field.glb')
+  const end = 20 + data.readUInt32LE(12)
+  const json = JSON.parse(data.subarray(20, end))
+  json.materials = json.materials.map(() => ({}))
+  data.fill(32, 20, end)
+  data.write(JSON.stringify(json), 20)
+  const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.length)
+  async function soldier(ground) {
+    const { scene, animations } = await new GLTFLoader().parseAsync(buffer.slice(0), '')
+    const world = new Group()
+    const root = new Group().add(scene)
+    world.add(root)
+    scene.scale.setScalar(0.252)
+    scene.rotation.y = Math.PI
+    root.position.set(0, ground(0, 0), 0)
+    createCast(scene, animations)({ action: 'Run', phase: 0.4, elapsed: 0.43 }, 1 / 60)
+    return { world, root, hips: scene.getObjectByName('Hips') }
+  }
+  const settle = (fall) => { for (let i = 0; i < 600 && !fall(1 / 60); i++); }
+  // A wall 0.8 m to the side of a blast throw.
+  const land = () => 0
+  const walled = await soldier(land)
+  const fall = createRagdoll(walled.root, land, 6, 0, 2, (p) => { if (p.x > 0.8) p.x = 0.8 })
+  settle(fall)
+  assert.ok(walled.hips.getWorldPosition(new Vector3()).x <= 0.8 + 1e-6, 'the body passed through the wall')
+  assert.ok(fall.center.distanceTo(walled.hips.getWorldPosition(new Vector3())) < 1e-6)
+  // The same throw carries less far through water than over sand.
+  const dry = await soldier(land)
+  settle(createRagdoll(dry.root, land, 3, 0, 2))
+  const seabed = () => -1.2
+  const wet = await soldier(seabed)
+  settle(createRagdoll(wet.root, seabed, 3, 0, 2))
+  const travel = (s) => s.hips.getWorldPosition(new Vector3()).x
+  assert.ok(travel(wet) < travel(dry) - 0.3, 'water did not drag: ' + [travel(wet), travel(dry)])
+  // The rifle lands next to the body and goes away on reset.
+  const armed = await soldier(land)
+  const drop = createRagdoll(armed.root, land, 1, 0.5, 1)
+  const rifle = armed.world.children.find((o) => o !== armed.root)
+  assert.ok(rifle, 'no dropped rifle')
+  settle(drop)
+  assert.ok(rifle.position.y < 0.1 && rifle.position.y > 0, 'rifle rests at ' + rifle.position.y)
+  drop.reset()
+  assert.ok(!rifle.parent)
+})

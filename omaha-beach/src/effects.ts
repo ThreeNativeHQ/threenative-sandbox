@@ -450,7 +450,7 @@ export async function effects(
         // The ember cell of the explosion atlas, as the clods' sparks use it.
         blast.add(
           s.fromX + (s.x - s.fromX) * f, y0 + (y1 - y0) * f + 4 * apex * f * (1 - f), s.fromZ + (s.z - s.fromZ) * f,
-          0.42 - k * 0.1, 0.42 - k * 0.1, 1, 1.6 - k * 0.4, 1 - k * 0.3,
+          0.9 - k * 0.2, 0.9 - k * 0.2, 1, 2.4 - k * 0.6, 1 - k * 0.3,
         )
       }
     }

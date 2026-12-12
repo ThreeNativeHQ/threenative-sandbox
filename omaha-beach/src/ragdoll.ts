@@ -1,11 +1,12 @@
-import { Bone, Object3D, Quaternion, Vector3 } from 'three'
+import { Bone, type BufferGeometry, Group, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three'
 
 type Ground = (x: number, z: number) => number
 
 // A particle at each moving endpoint of the local rig. The skinned links
 // preserve bone lengths directly. The pelvis and trunk tumble as a single body.
 // dx, lift, dz: the launch velocity in m/s, from a blast or a bullet.
-export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, lift = 0.15) {
+// push moves a point out of solid cover (hulls, walls, boulders) in place.
+export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, lift = 0.15, push?: (p: Vector3) => void) {
   const hips = root.getObjectByName('Hips')!
   if (!(hips instanceof Bone)) return null
   root.updateWorldMatrix(true, true)
@@ -63,10 +64,35 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, li
   links.push([points[2].p, points[5].p, 0.23, true], [points[4].p, points[7].p, 0.42, true])
 
   points.push(...elbows)
+  // The skinned rifle hides. A plain copy of its mesh leaves the hands, falls and lies flat where it lands.
   const prop = root.getObjectByName('defaultMaterial')
   const visible = prop?.visible
   if (prop) prop.visible = false
+  let rifle: { lay: Group; v: Vector3; rest: number; resting: boolean } | undefined
+  if (prop instanceof Mesh && root.parent) {
+    const geometry = prop.geometry as BufferGeometry
+    geometry.computeBoundingBox()
+    const box = geometry.boundingBox!, size = box.getSize(new Vector3())
+    // Long axis along x, thinnest axis up.
+    const order = [0, 1, 2].sort((a, b) => size.getComponent(b) - size.getComponent(a))
+    // Ranked axes go to x (long), z (middle) and y (thin). Flip one to keep a rotation, not a mirror.
+    const column = (i: number) => new Vector3().setComponent([0, 2, 1][order.indexOf(i)], 1)
+    const turn = new Matrix4().makeBasis(column(0), column(1), column(2))
+    if (turn.determinant() < 0) turn.makeBasis(column(0), column(1), column(2).negate())
+    const gun = new Mesh(geometry, prop.material)
+    gun.castShadow = true
+    gun.quaternion.setFromRotationMatrix(turn)
+    gun.position.copy(box.getCenter(new Vector3())).applyQuaternion(gun.quaternion).negate()
+    const lay = new Group().add(gun)
+    lay.scale.setScalar(prop.getWorldScale(new Vector3()).x)
+    root.parent.add(lay)
+    const hand = points[4] ?? pelvis
+    lay.position.copy(hand.p)
+    lay.rotation.y = Math.atan2(dx, dz) + 1.2
+    rifle = { lay, v: new Vector3(dx, lift + 1, dz), rest: (size.getComponent(order[2]) / 2) * lay.scale.x, resting: false }
+  }
   const delta = new Vector3(),
+    side = new Vector3(),
     q = new Quaternion(),
     parent = new Quaternion()
   let elapsed = 0,
@@ -74,10 +100,12 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, li
     debt = 0
   function simulate() {
     for (const { p, last } of points) {
-      delta.subVectors(p, last).multiplyScalar(0.982)
+      // Under the surf the water drags the limbs and carries most of the weight.
+      const wet = p.y < 0 && ground(p.x, p.z) < 0
+      delta.subVectors(p, last).multiplyScalar(wet ? 0.9 : 0.982)
       last.copy(p)
       p.add(delta)
-      p.y -= 9.81 * step * step
+      p.y -= (wet ? 0.35 : 1) * 9.81 * step * step
     }
     for (let pass = 0; pass < 5; pass++) {
       for (const [a, b, length, min] of links) {
@@ -89,6 +117,12 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, li
         b.sub(delta)
       }
       for (const { p, last, radius } of points) {
+        if (push) {
+          const x = p.x, z = p.z
+          push(p)
+          // Sliding along cover loses speed like the ground does.
+          if (x !== p.x || z !== p.z) last.lerp(p, 0.38)
+        }
         const floor = ground(p.x, p.z) + radius
         if (p.y < floor) {
           p.y = floor
@@ -99,28 +133,48 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, li
     elapsed += step
     quiet = points.every(({ p, last }) => p.distanceToSquared(last) < 0.000004) ? quiet + 1 : 0
   }
+  // Rest when still. The cap only ends a body that never stops, such as one rolling down the bluff.
+  const cap = 6
   function fall(dt: number) {
-    if (quiet >= 10 || elapsed >= 3) return true
+    if (quiet >= 10 || elapsed >= cap) return true
     debt += dt
-    while (debt >= step && elapsed < 3 && quiet < 10) {
+    while (debt >= step && elapsed < cap && quiet < 10) {
       simulate()
+      if (rifle && !rifle.resting) {
+        const { lay, v } = rifle
+        v.y -= 9.81 * step
+        lay.position.addScaledVector(v, step)
+        // Rifles sink to the seabed.
+        const floor = ground(lay.position.x, lay.position.z) + rifle.rest
+        if (lay.position.y <= floor) {
+          lay.position.y = floor
+          rifle.resting = true
+        }
+      }
       debt -= step
     }
     hips.position.copy(pelvis.p)
     hips.parent!.worldToLocal(hips.position)
     for (const { bone, to, axis, rotation } of bones) {
       bone.getWorldPosition(delta)
-      q.setFromUnitVectors(axis, delta.subVectors(to, delta).normalize()).multiply(rotation)
+      delta.subVectors(to, delta).normalize()
+      // setFromUnitVectors picks an arbitrary axis for opposite vectors: turn about a fixed perpendicular.
+      if (axis.dot(delta) < -0.9999) q.setFromAxisAngle(side.set(axis.y, -axis.x, 0).lengthSq() > 1e-6 ? side.normalize() : side.set(1, 0, 0), Math.PI)
+      else q.setFromUnitVectors(axis, delta)
+      q.multiply(rotation)
       bone.parent!.getWorldQuaternion(parent)
       bone.quaternion.copy(parent.invert()).multiply(q)
     }
     root.updateMatrixWorld(true)
-    return quiet >= 10 || elapsed >= 3
+    return quiet >= 10 || elapsed >= cap
   }
+  /** The pelvis in world space, for culling and the contact shadow. */
+  fall.center = pelvis.p
   fall.reset = () => {
     hips.position.copy(initial)
     for (const { bone, rest } of bones) bone.quaternion.copy(rest)
     if (prop) prop.visible = visible!
+    rifle?.lay.removeFromParent()
   }
   return fall
 }

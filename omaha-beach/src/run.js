@@ -113,6 +113,11 @@ const heights = new Map([
   ...rooms.flatMap((r) => [[r.table, 0.84], [r.hearth, 1.1], [r.cupboard, 1.9]]), [market, 1.1],
   ...buildings.filter(([x, z]) => (x === 0 && z === -92) || (x === 5 && z === -232.1)).map((s) => [s, 0.84]),
 ])
+/** Push a point (a falling body's joint) out of hulls, walls, posts and boulders. */
+export function clearOfCover(unit, tanks) {
+  avoid(unit, tanks)
+  avoidRocks(unit)
+}
 const checkpointTime = step => step === 4 ? 75 : step === 10 ? 45 : 70
 
 export const aidSites = [[-1,-3], [6,-17], [3,-43], [-100,-12], [-45,-37], [100,-12], [45,-34], [-150,-17], [150,-17],

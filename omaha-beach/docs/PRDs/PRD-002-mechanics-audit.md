@@ -18,7 +18,7 @@ Source: `docs/mechanics-audit-2026-12-12.md`. Each fix has a red-green test in `
 - [x] 2.2 Shots hit craft, rocks, fortifications, oriented tank hulls, per-solid heights. Surface-aware impacts.
 - [x] 2.3 Camera recoil, stance/move spread, shot ends sprint, reload and dry-fire sounds, partial clip eject.
 - [x] 2.4 Casings sink in water, teleport velocity clamp, clear on retry.
-- [ ] 2.5 Ragdoll impulse input, obstacle collision, water drag, velocity sleep, dropped rifle, culling and shadows.
+- [x] 2.5 Ragdoll impulse input, obstacle collision, water drag, velocity sleep, dropped rifle, culling and shadows. The `DrawCall_0_Defender` branch stays: `public/local/defender.glb` uses it.
 
 ## Tier 3 — movement, AI, HUD, audio
 - [ ] 3.1 Collision for seawall, sandbags, wire belts (with gaps), hedgerows, rubble.

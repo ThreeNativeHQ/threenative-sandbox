@@ -20,7 +20,7 @@ import { casings } from './casings.js'
 import * as T from 'three'
 import { channel } from './sea.js'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
-import { obstacleSites, route, craft, seatHeight } from './run.js'
+import { obstacleSites, route, craft, seatHeight, clearOfCover } from './run.js'
 
 const { sin, cos, max, min } = Math
 const clamp = (x: number) => max(0, min(1, x))
@@ -948,10 +948,23 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
           b.rotation.y = yaw
           run(unit, 0)
           const [vx, vy, vz] = unit.hit ?? [unit.side * 0.48, 0.15, 0.3]
-          actor.fall = createRagdoll(b, ground, vx, vz, vy)
+          actor.fall = createRagdoll(b, ground, vx, vz, vy, (point) => clearOfCover(point, battle.tanks))
         }
         if (actor.fall && !actor.settled) actor.settled = actor.fall(dt)
-        b.visible = !!actor.fall && b.position.distanceToSquared(camera.position) < 100 ** 2
+        // Cull and shade the fallen like the living, from the pelvis.
+        const center = actor.fall?.center
+        if (!center) {
+          b.visible = false
+          continue
+        }
+        bound.center.copy(center)
+        b.visible = center.distanceToSquared(camera.position) < 100 ** 2 && frustum.intersectsSphere(bound)
+        if (b.visible) {
+          slope.set((ground(center.x - 0.25, center.z) - ground(center.x + 0.25, center.z)) * 2, 1,
+            (ground(center.x, center.z - 0.25) - ground(center.x, center.z + 0.25)) * 2)
+          shade.rotation.set(Math.atan(slope.z), yaw, -Math.atan(slope.x))
+          contact(center.x, ground(center.x, center.z) + 0.04, center.z, 0.62, 0.95)
+        }
         continue
       }
       if (actor.fall) {
