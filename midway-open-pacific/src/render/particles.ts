@@ -24,8 +24,20 @@ import { MeshBasicNodeMaterial } from "three/webgpu";
 import { ParticlePool, type IParticle } from "../sim/particle-state.js";
 import { aircraftWorld, DAMAGE_ZONES, ZONE_POSITIONS } from "../sim/damage.js";
 import { clamp, distance3, lerp, rng } from "../sim/math.js";
+import type { Battle } from "../sim/battle.js";
+import type { IEffect } from "../sim/entities.js";
 
-function batch(capacity: number, glow: boolean): any {
+/** A world position the emitters take: a bare point, or any record that carries one. */
+type IPos = { x: number; y: number; z: number };
+
+interface IBatch {
+  mesh: T.Mesh;
+  arrays: Record<string, Float32Array>;
+  geometry: T.InstancedBufferGeometry;
+  material: MeshBasicNodeMaterial;
+}
+
+function batch(capacity: number, glow: boolean): IBatch {
   const g = new T.InstancedBufferGeometry();
   const base = new T.PlaneGeometry(1, 1);
   g.setIndex(base.index!.clone());
@@ -40,10 +52,10 @@ function batch(capacity: number, glow: boolean): any {
   }
   g.instanceCount = 0;
 
-  const aPosition: any = attribute("aPosition", "vec3");
-  const aColor: any = attribute("aColor", "vec3");
-  const aShape: any = attribute("aShape", "vec4");
-  const aExtra: any = attribute("aExtra", "vec3");
+  const aPosition = attribute("aPosition", "vec3");
+  const aColor = attribute("aColor", "vec3");
+  const aShape = attribute("aShape", "vec4");
+  const aExtra = attribute("aExtra", "vec3");
 
   const material = new MeshBasicNodeMaterial({
     depthTest: true,
@@ -53,19 +65,19 @@ function batch(capacity: number, glow: boolean): any {
   });
 
   // The quad is billboarded by rotating it in view space, exactly as the original GLSL did.
-  const size: any = aShape.xy;
-  const local: any = vec2(positionLocal.x.mul(size.x) as any, positionLocal.y.mul(size.y) as any);
-  const c: any = cos(aShape.w);
-  const s: any = sin(aShape.w);
-  const rotated: any = vec2(local.x.mul(c).sub(local.y.mul(s)), local.x.mul(s).add(local.y.mul(c)));
+  const size = aShape.xy;
+  const local = vec2(positionLocal.x.mul(size.x), positionLocal.y.mul(size.y));
+  const c = cos(aShape.w);
+  const s = sin(aShape.w);
+  const rotated = vec2(local.x.mul(c).sub(local.y.mul(s)), local.x.mul(s).add(local.y.mul(c)));
   // Foam (kind 6) is a patch ON the sea, so its quad lies in world XZ and keeps its shape from
   // every angle; a billboard would stand the patch up like a wall when seen from a beam. Both
   // kinds take the same single transform and differ only in which frame the rotated corner is
   // added in — world for the patch, view for everything else.
-  const lying: any = step(float(5.5), aExtra.y);
-  const world: any = vec3(rotated.x, float(0), rotated.y).mul(lying);
-  const view: any = rotated.mul(float(1).sub(lying));
-  const mv: any = cameraViewMatrix.mul(vec4(aPosition.add(world), 1));
+  const lying = step(float(5.5), aExtra.y);
+  const world = vec3(rotated.x, float(0), rotated.y).mul(lying);
+  const view = rotated.mul(float(1).sub(lying));
+  const mv = cameraViewMatrix.mul(vec4(aPosition.add(world), 1));
   material.vertexNode = cameraProjectionMatrix.mul(vec4(mv.xy.add(view), mv.z, mv.w));
 
   // Per-kind masks: soft smoke, tight glow, hard spark, boxed streak.
@@ -140,7 +152,7 @@ export class CombatParticles {
   /** Effect bursts actually rendered, keyed by event type. A playtest reads this to prove a
    *  weapon's impact reached the screen rather than merely that the simulation ran. */
   counts: Record<string, number> = {};
-  emitters = new Map<string, { carry: number; previous: IParticle; time: number }>();
+  emitters = new Map<string, { carry: number; previous: IPos; time: number }>();
   lastTime = 0;
   scene: T.Scene;
 
@@ -153,11 +165,11 @@ export class CombatParticles {
     return (this.random() - 0.5) * s;
   }
 
-  emit(pool: ParticlePool, pos: any, opts: Partial<IParticle> = {}): IParticle {
+  emit(pool: ParticlePool, pos: IPos, opts: Partial<IParticle> = {}): IParticle {
     return pool.add({ ...pos, rot: this.random() * 6.28, spin: this.spread(0.5), seed: this.random() * 100, ...opts });
   }
 
-  burst(e: any): void {
+  burst(e: IEffect): void {
     this.counts[e.type] = (this.counts[e.type] ?? 0) + 1;
     const water = e.type === "splash";
     const flak = e.type === "flak";
@@ -232,7 +244,7 @@ export class CombatParticles {
     }
   }
 
-  continuous(key: string, pos: any, rate: number, dt: number, emit: (p: any) => void): void {
+  continuous(key: string, pos: IPos, rate: number, dt: number, emit: (p: IPos) => void): void {
     let e = this.emitters.get(key);
     if (!e) {
       e = { carry: 0, previous: { ...pos }, time: this.lastTime };
@@ -249,7 +261,7 @@ export class CombatParticles {
     e.time = this.lastTime;
   }
 
-  update(b: any, camera: T.Vector3): void {
+  update(b: Battle, camera: T.Vector3): void {
     const dt = clamp(b.time - this.lastTime, 0, 0.12);
     this.lastTime = b.time;
     this.smoke.step(dt, b.wind);
@@ -258,7 +270,7 @@ export class CombatParticles {
       this.seen.add(e.id);
       if (distance3(e, camera) < 18000) this.burst(e);
     }
-    if (this.seen.size > 650) this.seen = new Set(b.effects.map((e: any) => e.id));
+    if (this.seen.size > 650) this.seen = new Set(b.effects.map((e: IEffect) => e.id));
     for (const a of [...b.aircraft, b.player]) {
       if (!a.damage || a.recovered || a.mode === "service" || a.mode === "spectator") continue;
       const distance = distance3(a, camera);
@@ -296,9 +308,9 @@ export class CombatParticles {
     for (const s of b.ships) {
       if (s.fire < 0.06 || s.sink > 0.55 || distance3(s, camera) > 18000) continue;
       const detail = distance3(s, camera) < 4000 ? 1 : 0.3;
-      const hits = (s.impacts || []).filter((h: any) => h.nearMiss !== true).sort((a: any, c: any) => c.time - a.time).slice(0, 3);
+      const hits = (s.impacts || []).filter((h) => h.nearMiss !== true).sort((a, c) => c.time - a.time).slice(0, 3);
       const origins = hits.length
-        ? hits.map((h: any) => ({ x: h.right, y: h.height, z: -h.forward }))
+        ? hits.map((h) => ({ x: h.right, y: h.height, z: -h.forward }))
         : [0, 1, 2].map((k) => ({ x: k === 1 ? 5 : -3, y: s.kind === "carrier" ? 21 : 9, z: (k - 1) * 38 }));
       for (let j = 0; j < origins.length; j += 1) {
         const pos = aircraftWorld({ ...s, y: s.y || 0, pitch: 0, roll: 0 }, origins[j]);
@@ -350,7 +362,7 @@ export class CombatParticles {
     this.writeBatch(this.glow, this.glowBatch, camera, false);
   }
 
-  writeBatch(pool: ParticlePool, b: any, camera: T.Vector3, sort: boolean): void {
+  writeBatch(pool: ParticlePool, b: IBatch, camera: T.Vector3, sort: boolean): void {
     const array = sort ? [...pool.items].sort((a, c) => (c.x - camera.x) ** 2 + (c.y - camera.y) ** 2 + (c.z - camera.z) ** 2 - ((a.x - camera.x) ** 2 + (a.y - camera.y) ** 2 + (a.z - camera.z) ** 2)) : pool.items;
     const attrs = b.arrays;
     let count = 0;
@@ -368,7 +380,7 @@ export class CombatParticles {
       count += 1;
     }
     b.geometry.instanceCount = count;
-    for (const a of Object.values(b.geometry.attributes) as any[]) if (a.isInstancedBufferAttribute) a.needsUpdate = true;
+    for (const a of Object.values(b.geometry.attributes) as T.InstancedBufferAttribute[]) if (a.isInstancedBufferAttribute) a.needsUpdate = true;
   }
 
   reset(): void {
