@@ -15,6 +15,7 @@ import {
 } from "@threenative/core";
 import type { IAircraftAirframe, IFlightControls, IFlightDeck, IFlightModifiers, IFlightState } from "@threenative/core";
 import { damageModifiers } from "./damage.js";
+import type { IAircraft } from "./entities.js";
 import { angleDelta, bearing, clamp, distance2, forward } from "./math.js";
 
 export { airDensity, aircraftMass, attitudeAxes, gearClearance, setAttitude };
@@ -161,13 +162,13 @@ export function airframeFor(id: string | undefined): IAircraftAirframe {
  * The state object is retained across a rebuild, so nothing the game wrote to the aircraft is lost.
  */
 export class AircraftFlight {
-  readonly state: any;
+  readonly state: IAircraft;
   wind: { x: number; y: number; z: number } = { ...SEA_WIND };
   #model: FlightModel;
   #airframeId: string;
   #deckHeight: number;
 
-  constructor(state: any, airframeId = "sbd", deckHeight = DECK_HEIGHT) {
+  constructor(state: IAircraft, airframeId = "sbd", deckHeight = DECK_HEIGHT) {
     this.state = state;
     this.#airframeId = airframeId;
     this.#deckHeight = deckHeight;

@@ -214,8 +214,31 @@ import {
   type AswState,
   type AttackSolution,
 } from "./asw.js";
-import type { IAimPoint, IAircraft, IAirTorpedo, IBomb, IBullet, IDeck, IEffect, IEffectPoint, IEventData, IGameEvent, IHull, IImpactMeta, IMission, IObserver, IPilotInput, IPlayer, IPoint3, IRadioLine, IShip, ITorpedo, ITorpedoSource, IVoiceFlags } from "./entities.js";
-
+import type {
+  IAimPoint,
+  IAirTorpedo,
+  IAircraft,
+  IBomb,
+  IBullet,
+  IDeck,
+  IEffect,
+  IEffectPoint,
+  IEventData,
+  IGameEvent,
+  IHull,
+  IImpactMeta,
+  IIsland,
+  IMission,
+  IObserver,
+  IPilotInput,
+  IPlayer,
+  IPoint3,
+  IRadioLine,
+  IShip,
+  ITorpedo,
+  ITorpedoSource,
+  IVoiceFlags,
+} from "./entities.js";
 
 /** Shared gameplay threshold: a carrier with a flight deck below this cannot launch aircraft. */
 export const LAUNCH_DECK = 0.35;
@@ -808,7 +831,7 @@ export class Battle {
   opsTick = 0;
   reconNotice = false;
   threatNotice = false;
-  island = { x: 9500, y: 0, z: 1500 };
+  island: IIsland = { x: 9500, y: 0, z: 1500 };
   player: IPlayer;
   playerFlight: AircraftFlight;
   wind = { ...SEA_WIND };
@@ -1819,7 +1842,7 @@ export class Battle {
    * aircraft is counted again immediately but is *not* ready and carries no store: it waits for the
    * crew.
    */
-  recoverAircraft(s: IShip, a: IAircraft): boolean {
+  recoverAircraft(s: IShip | IIsland, a: IAircraft): boolean {
     if (!s?.air || !s.deckState) return true;
     this.refreshDeck(s);
     const check = canRecover(s.air, s.deckState, a.airframe, this.time);

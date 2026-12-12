@@ -33,8 +33,9 @@ import {
 } from "./armament.js";
 import { AircraftFlight, DECK_HEIGHT, initFlightState, SEA_WIND, steerToward, type ISteerLimits } from "./flight.js";
 import { DRIFT_RATE, isStale, STALE_SECONDS } from "./intel.js";
-import type { IAircraft, IShip } from "./entities.js";
-import type { Battle } from "./battle.js";
+import type { IAircraft, IBelieved, IIsland, IIslandAim, IShip, IStrikeTarget } from "./entities.js";
+import type { Facility } from "./facilities.js";
+import type { Battle, IReport } from "./battle.js";
 
 /**
  * `damageModifiers` returns exactly these values for an untouched airframe, and integrity only ever
@@ -55,8 +56,6 @@ function modifiersFor(a: IAircraft): { power: number; lift: number; drag: number
     return NEUTRAL_MODIFIERS;
   return damageModifiers(a);
 }
-
-type Any = any;
 
 /** Classifications an aircraft or a boat will spend a weapon on. Not "small", and not "unknown". */
 const STRIKE_CLASSES: ReadonlySet<string> = new Set(["carrier", "cruiser"]);
@@ -83,7 +82,7 @@ const CLASS_HULL: Readonly<Record<string, { length: number; width: number }>> = 
  * leads and releases against this estimate, so a stale or mistaken report actually sends the attack
  * to the wrong patch of sea rather than quietly reading the ship's true position.
  */
-function believedTarget(b: Battle, c: Any): Any {
+function believedTarget(b: Battle, c: IReport): IBelieved {
   // Dead-reckoned inline rather than through `estimatePosition`, which would allocate a fresh
   // `{ x, z, radius }` for every attacker every step. `BELIEVED` is scratch, refilled here and read
   // by `selectNavalTarget`'s caller before the next aircraft's turn.
@@ -110,10 +109,10 @@ function believedTarget(b: Battle, c: Any): Any {
  * something worth a torpedo, inside strike range. Reads only delivered reports — with none, a
  * submarine or a carrier has nothing to attack, however close the enemy actually is.
  */
-export function strikeContact(b: Battle, s: IShip): Any {
+export function strikeContact(b: Battle, s: IShip): IReport | null {
   const known = b.teamIntel[s.team];
   if (!known) return null;
-  let best: Any = null;
+  let best: IReport | null = null;
   let score = Infinity;
   for (const c of known.values()) {
     // A lost contact stays attackable: the report was transmitted before the observer was lost, and
@@ -184,9 +183,9 @@ export function chooseCarrierMission(
  * base already flattened keeps drawing strikes until somebody flies over and sees it. The aim point
  * is the least damaged facility still standing, so a second wave finishes what the first left.
  */
-function islandTarget(b: Battle, a: IAircraft): Any {
+function islandTarget(b: Battle, a: IAircraft): IIslandAim | null {
   if (a.team !== "jp" || !(a.bombs > 0) || !b.islandStrike) return null;
-  let best: Any = null;
+  let best: Facility | null = null;
   for (const f of b.facilities ?? []) {
     if (f.health <= 0) continue;
     if (!best || f.health > best.health) best = f;
@@ -201,14 +200,14 @@ function islandTarget(b: Battle, a: IAircraft): Any {
   return t;
 }
 
-export function selectNavalTarget(b: Battle, a: IAircraft): Any {
+export function selectNavalTarget(b: Battle, a: IAircraft): IBelieved | null {
   const known = b.teamIntel[a.team];
   if (!known) return null;
   // A player-ordered wing uses the same eligible designation as map/TAB and the sortie.
   // It still needs a delivered report and steers at that estimate, never at the live hull.
   if (a.team === "us" && a.wing && b.command === "strike") {
     const c = known.get(b.target!);
-    if (!c || isStale(c, b.time, STALE_SECONDS) || !b.targetContacts().some((r: Any) => r.id === c.id)) return null;
+    if (!c || isStale(c, b.time, STALE_SECONDS) || !b.targetContacts().some((r: IReport) => r.id === c.id)) return null;
     a.target = c.id;
     return believedTarget(b, c);
   }
@@ -222,7 +221,7 @@ export function selectNavalTarget(b: Battle, a: IAircraft): Any {
     candidates.push(c);
   }
   if (a.wing && b.command === "strike" && b.target) {
-    const c = candidates.find((c: Any) => c.id === b.target);
+    const c = candidates.find((c: IReport) => c.id === b.target);
     if (c) {
       a.target = c.id;
       return believedTarget(b, c);
@@ -230,19 +229,19 @@ export function selectNavalTarget(b: Battle, a: IAircraft): Any {
   }
   if (!a.target && a.section !== undefined) {
     const mate = b.aircraft.find(
-      (e: Any) => e !== a && e.hp > 0 && e.home === a.home && e.section === a.section && e.target && e.kind !== "fighter",
+      (e: IAircraft) => e !== a && e.hp > 0 && e.home === a.home && e.section === a.section && e.target && e.kind !== "fighter",
     );
-    if (mate && candidates.some((c: Any) => c.id === mate.target)) a.target = mate.target;
+    if (mate && candidates.some((c: IReport) => c.id === mate.target)) a.target = mate.target;
   }
   if (a.target) {
-    const c = candidates.find((c: Any) => c.id === a.target);
+    const c = candidates.find((c: IReport) => c.id === a.target);
     if (c) return believedTarget(b, c);
   }
-  let best: Any = null;
+  let best: IReport | null = null;
   let score = Infinity;
   // How many teammates are already committed to each contact, counted once instead of once per
   // candidate: the pressure term is the same for every candidate and reads only live aircraft.
-  let pressure: Map<Any, number> | null = null;
+  let pressure: Map<string, number> | null = null;
   if (candidates.length > 0) {
     pressure = PRESSURE;
     pressure.clear();
@@ -275,12 +274,12 @@ export function selectNavalTarget(b: Battle, a: IAircraft): Any {
   return null;
 }
 
-export function chooseFighterTarget(b: Battle, a: IAircraft, shipsById?: Map<Any, Any>): Any {
+export function chooseFighterTarget(b: Battle, a: IAircraft, shipsById?: Map<string, IShip>): IAircraft | null {
   const home = shipsById ? shipsById.get(a.home) : b.ships.find((s: IShip) => s.id === a.home);
   const attacks = attacksFor(a.team);
   const cx = Math.floor(a.x / FIGHTER_RANGE);
   const cz = Math.floor(a.z / FIGHTER_RANGE);
-  let best: Any = null;
+  let best: IAircraft | null = null;
   let bestIndex = Infinity;
   let score = -Infinity;
   // Visit the 3x3 cell neighbourhood the old full-fleet scan reduced to. Bucket entries are
@@ -373,8 +372,8 @@ function aimPoint(x: number, z: number): { x: number; z: number } {
   return DEST;
 }
 /** Reused candidate buffers and count maps: the AI is single-threaded and never retains them. */
-const NAVAL_CANDIDATES: Any[] = [];
-const PRESSURE = new Map<any, number>();
+const NAVAL_CANDIDATES: IReport[] = [];
+const PRESSURE = new Map<string, number>();
 /**
  * Fighter target selection reads one per-step table instead of rescanning the fleet for every
  * fighter. `FIGHTER_GRID` buckets the fleet by a cell equal to the 3500 m candidate range, so a
@@ -385,11 +384,11 @@ const PRESSURE = new Map<any, number>();
  * an earlier one's choice.
  */
 const FIGHTER_GRID = new Map<number, number[]>();
-const ATTACKS_BY_TEAM = new Map<string, Map<any, number>>();
+const ATTACKS_BY_TEAM = new Map<string, Map<string, number>>();
 /** The candidate range, squared for the reject, and the bucket size: they are deliberately equal. */
 const FIGHTER_RANGE = 3500;
 const FIGHTER_RANGE2 = FIGHTER_RANGE * FIGHTER_RANGE;
-function attacksFor(team: string): Map<any, number> {
+function attacksFor(team: string): Map<string, number> {
   let m = ATTACKS_BY_TEAM.get(team);
   if (!m) {
     m = new Map();
@@ -426,7 +425,7 @@ function prepareFighterTargets(b: Battle): void {
   }
 }
 /** One candidate's rank. The terms and their order are the old ranking loop's, unchanged. */
-function fighterRank(b: Battle, a: IAircraft, e: Any, home: Any, attacks: Map<any, number>): number {
+function fighterRank(b: Battle, a: IAircraft, e: IAircraft, home: IShip | undefined, attacks: Map<string, number>): number {
   const d = distance3(a, e);
   const strike = e.kind === "bomber" || e.kind === "torpedo";
   const danger = home ? (e.x - home.x) * (e.x - home.x) + (e.z - home.z) * (e.z - home.z) < 23040000 : false;
@@ -442,17 +441,17 @@ function fighterRank(b: Battle, a: IAircraft, e: Any, home: Any, attacks: Map<an
  * aircraft's turn; none is stored on an aircraft, so a stale field cannot leak into the simulation.
  * They exist because every one of these was a fresh literal per aircraft per step.
  */
-const SHIPS_BY_ID = new Map<Any, Any>();
-const BELIEVED: Any = {};
+const SHIPS_BY_ID = new Map<string, IShip>();
+const BELIEVED = {} as IBelieved;
 /** Scratch for the island aim point, refilled per attacker like `BELIEVED`. */
-const ISLAND_AIM: Any = { id: "midway", kind: "base", team: "us", heading: 0, speed: 0, y: 0,
-                          deckLength: 0, deckWidth: 0, uncertainty: 0, age: 0 };
+const ISLAND_AIM = { id: "midway", kind: "base", team: "us", heading: 0, speed: 0, y: 0,
+                          deckLength: 0, deckWidth: 0, uncertainty: 0, age: 0 } as IIslandAim;
 const FIRE_POINT = { x: 0, y: 0, z: 0 };
 const GUN_AIM = { x: 0, y: 0, z: 0 };
 const ASTERN = { x: 0, z: 0 };
 const BOMB_POINT = { x: 0, y: 0, z: 0 };
 const BOMB_VEL = { x: 0, y: 0, z: 0 };
-const BOMB_LEAD: Any = {};
+const BOMB_LEAD = {} as IStrikeTarget;
 /** The deck frame and launch stick for one `stepDeck` call; consumed synchronously, never retained. */
 const DECK_FRAME = { x: 0, y: 0, z: 0, heading: 0, speed: 0, length: 0, width: 0 };
 const DECK_CONTROLS = { pitch: 0, rudder: 0 };
@@ -488,7 +487,7 @@ function flightOf(a: IAircraft): AircraftFlight {
  * the installed `IFlightControls` fields, and power reaches the engine as `state.throttle`, which is
  * not a control input at all.
  */
-function flyAircraft(a: IAircraft, dest: Any, alt: number, targetSpeed: number, dt: number): void {
+function flyAircraft(a: IAircraft, dest: { x: number; z: number } | null | undefined, alt: number, targetSpeed: number, dt: number): void {
   if (!dest) return;
   const fl = flightOf(a);
   const m = modifiersFor(a);
@@ -535,7 +534,7 @@ function flyAircraft(a: IAircraft, dest: Any, alt: number, targetSpeed: number, 
  * waits with its chocks in — `stepDeck` holds a chocked aircraft still below 55% power — until the
  * aircraft ahead of it is off.
  */
-function deckDeparture(b: Battle, a: IAircraft, home: Any, dt: number): void {
+function deckDeparture(b: Battle, a: IAircraft, home: IShip | undefined, dt: number): void {
   const fl = flightOf(a);
   if (!home || home.sunk || !(home.deckLength > 0)) {
     // Midway's runway is not a carrier deck corridor, and a sinking ship is not one either: the
@@ -619,7 +618,7 @@ function deckDeparture(b: Battle, a: IAircraft, home: Any, dt: number): void {
   }
 }
 
-export function fireClear(b: Battle, a: IAircraft, t: Any): boolean {
+export function fireClear(b: Battle, a: IAircraft, t: IAircraft): boolean {
   const d = distance3(a, t);
   const lead = d / 950;
   // `FIRE_POINT` and the forward scalars replace a fresh point and a `forward()` result per call.
@@ -852,14 +851,14 @@ export function rearGunner(b: Battle, a: IAircraft, dt: number): void {
   // One pass for the first enemy behind the tail, in aircraft order with the player last, and the
   // range found once instead of twice. A squared reject keeps the (slow) `Math.hypot` for the rare
   // foe already in the 25–650 m envelope, which is the only place its value is used.
-  let t: Any = null;
+  let t: IAircraft | null = null;
   let d = 0;
   const ax = a.x;
   const ay = a.y;
   const az = a.z;
   const others = b.aircraft;
   for (let i = 0; i <= others.length; i += 1) {
-    let e: Any;
+    let e: IAircraft;
     if (i === others.length) {
       if (!(a.team === "jp" && b.player.mode === "flight")) break;
       e = b.player;
@@ -894,7 +893,7 @@ export function rearGunner(b: Battle, a: IAircraft, dt: number): void {
 }
 
 export function navigateHome(b: Battle, a: IAircraft, dt: number): void {
-  let h: Any = null;
+  let h: IShip | IIsland | null = null;
   for (const s of b.ships) {
     if (s.id === a.home && !s.sunk && s.deck > 0.3) {
       h = s;
@@ -1101,7 +1100,7 @@ export function updateTacticalAircraft(b: Battle, dt: number): void {
         avoid.z += dz * gain;
       }
     }
-    let dest: Any;
+    let dest: { x: number; z: number } | null | undefined;
     let alt = 1400;
     let speed = a.kind === "fighter" ? 117 : a.kind === "torpedo" ? 84 : a.kind === "recon" ? 83 : 103;
     if (a.kind === "recon") {
@@ -1153,7 +1152,7 @@ export function updateTacticalAircraft(b: Battle, dt: number): void {
           alt = t.y;
           fireClear(b, a, t);
           const threat = b.aircraft.find(
-            (e: Any) => e.team !== a.team && e.airTarget === a.id && distance3(e, a) < 700 && Math.abs(angleDelta(bearing(a, e), a.heading)) > 2.2,
+            (e: IAircraft) => e.team !== a.team && e.airTarget === a.id && distance3(e, a) < 700 && Math.abs(angleDelta(bearing(a, e), a.heading)) > 2.2,
           );
           if (threat && a.y > 220) {
             a.tactic = "evade";
@@ -1168,7 +1167,7 @@ export function updateTacticalAircraft(b: Battle, dt: number): void {
         const leader =
           a.wing && b.command === "cover" && b.player.mode === "flight"
             ? b.player
-            : b.aircraft.find((e: Any) => e.home === a.home && e.kind !== "fighter" && e.kind !== "recon" && e.hp > 0 && e.mode === "flight");
+            : b.aircraft.find((e: IAircraft) => e.home === a.home && e.kind !== "fighter" && e.kind !== "recon" && e.hp > 0 && e.mode === "flight");
         if (leader) {
           a.tactic = "escort";
           const lfx = Math.sin(leader.heading);

@@ -14,9 +14,10 @@ import {
   targetEligible,
 } from "./sortie.js";
 import type { Assignment, SupportDuty, TargetKind } from "./sortie.js";
-import type { IShip } from "./entities.js";
-
-type Any = any;
+import type { IAircraft, IShip } from "./entities.js";
+import type { IReport } from "./battle.js";
+import type { Facility } from "./facilities.js";
+import type { Survivors } from "./rescue.js";
 
 /** One briefing category, or one designated surface hull the briefing can present. */
 export interface BriefingOption {
@@ -35,11 +36,11 @@ export interface BriefingOption {
 
 /** The plain battle records this layer reads. Contacts are Battle's map values. */
 export interface IBriefingWorld {
-  ships?: Any[];
-  aircraft?: Any[];
-  contacts?: Any[];
-  survivors?: Any[];
-  facilities?: Any[];
+  ships?: IShip[];
+  aircraft?: IAircraft[];
+  contacts?: IReport[];
+  survivors?: Survivors[];
+  facilities?: Facility[];
 }
 
 /** The contact fields this layer reads. `kind` is the identified hull kind when there is one. */
@@ -74,7 +75,7 @@ function contactKind(c: IBriefingContact): TargetKind {
   return (c.kind ?? c.classification ?? "") as TargetKind;
 }
 
-function shipOf(world: IBriefingWorld, id: string | null): Any {
+function shipOf(world: IBriefingWorld, id: string | null): IShip | null {
   if (!id) return null;
   return (world.ships ?? []).find((s: IShip) => s && s.id === id) ?? null;
 }

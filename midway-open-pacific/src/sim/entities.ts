@@ -1,6 +1,7 @@
 /** The live battle's entity records. They are plain objects mutated in place by the simulation. */
 import type { IFlightControls, IFlightState } from "@threenative/core";
 import type { AswState } from "./asw.js";
+import type { IReport } from "./battle.js";
 import type { CarrierAir, DeckState } from "./carrier-ops.js";
 import type { IDamageState } from "./damage.js";
 import type { AircraftFlight } from "./flight.js";
@@ -440,4 +441,52 @@ export interface IObserver {
   range: number;
   delay: number;
   scout?: boolean;
+}
+
+/** A believed contact, dead-reckoned to now and dressed as the hull-like record the attack code reads. */
+export interface IBelieved extends IReport {
+  y: number;
+  uncertainty: number;
+  age: number;
+  deckLength: number;
+  deckWidth: number;
+  hullLength: number;
+  hullBeam: number;
+}
+
+/** The atoll's aim point: the facility a repeat strike is flown at, refilled per attacker. */
+export interface IIslandAim {
+  id: string;
+  kind: string;
+  team: string;
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  speed: number;
+  deckLength: number;
+  deckWidth: number;
+  uncertainty: number;
+  age: number;
+}
+
+/** What a strike aircraft steers at and bombs. */
+export type IStrikeTarget = IBelieved | IIslandAim;
+
+/**
+ * Midway as a place to land: a position and none of a ship's deck, so every deck field a carrier
+ * has is absent and the return-to-base code reads each as nothing.
+ */
+export interface IIsland {
+  x: number;
+  y: number;
+  z: number;
+  id?: undefined;
+  heading?: undefined;
+  deckHeight?: undefined;
+  deckState?: undefined;
+  air?: undefined;
+  evadeUntil?: undefined;
+  sunk?: undefined;
+  deck?: undefined;
 }

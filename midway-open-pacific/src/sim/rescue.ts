@@ -8,8 +8,6 @@ import { clamp } from "./math.js";
 import type { ShipDamage } from "./damage.js";
 import type { ISurvivorGroup } from "./naval.js";
 
-type Any = any;
-
 /** A boatload in the water. Extends the surface group `naval.ts` already diverts an escort to. */
 export interface Survivors extends ISurvivorGroup {
   /** The hull they abandoned, so rescue credit has a source and a report can name it. */
@@ -262,7 +260,7 @@ export function detach<T extends RescueState | AssistState>(
   reason: string,
   now: number,
 ): T & IDetached {
-  const next: Any = {
+  const next = {
     ...state,
     phase: state.phase === "done" ? "done" : "aborted",
     reason,

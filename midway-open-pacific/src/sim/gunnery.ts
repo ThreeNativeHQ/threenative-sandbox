@@ -1,15 +1,13 @@
 /** Timed-fuse heavy AA, tracked short-range autocannon, and visible-torpedo evasion. */
 import { angleDelta, bearing, clamp, distance2, distance3, forward, wrap } from "./math.js";
-import type { IAircraft, IShip } from "./entities.js";
+import type { IAircraft, IShip, ITorpedo } from "./entities.js";
 import type { Battle } from "./battle.js";
-
-type Any = any;
 
 export function updateEvasion(b: Battle, s: IShip, dt: number): void {
   if (s.kind === "sub" || s.sunk) return;
   s.cruiseHeading ??= s.heading;
   const threat = b.torpedoes.find(
-    (t: Any) => t.team !== s.team && distance2(t, s) < 1150 && (s.x - t.x) * t.vx + (s.z - t.z) * t.vz > 0,
+    (t: ITorpedo) => t.team !== s.team && distance2(t, s) < 1150 && (s.x - t.x) * t.vx + (s.z - t.z) * t.vz > 0,
   );
   if (threat && b.time > (s.evadeNext || 0)) {
     const h = threat.heading;
@@ -173,7 +171,7 @@ export function updateGunnery(b: Battle, s: IShip, dt: number): void {
     );
     if (b.player.mode === "flight" && b.player.team !== s.team && b.player.hp > 0 && distance3({ ...s, y: 15 }, b.player) < 4400)
       planes.push(b.player);
-    planes.sort((a: IAircraft, c: Any) => distance2(s, a) - distance2(s, c));
+    planes.sort((a: IAircraft, c: IAircraft) => distance2(s, a) - distance2(s, c));
     const t = planes[0];
     if (t) {
       s.director = { id: t.id, x: t.x, y: t.y, z: t.z, vx: t.vx || 0, vy: t.vy || 0, vz: t.vz || 0, sampled: b.time };
