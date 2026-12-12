@@ -61,7 +61,12 @@ class Landing extends Scene<State, undefined> {
   savedUntil = 0
   focus = 0
   clock = 0
+  shotAge = Infinity
+  eye = 1.7
+  posture = 'stand'
   yaw = 0
+  startingLook = false
+  firstMotion = true
   pitch = -0.04
   playing = false
   map = false
@@ -94,6 +99,9 @@ class Landing extends Scene<State, undefined> {
     const briefing = get('p').textContent
     const reset = (run: Run) => {
       this.run = run
+      this.shotAge = Infinity
+      this.eye = 1.7
+      this.posture = 'stand'
       this.yaw = run.step === 10 ? 1.72 : run.step === 4 ? 1.15 : run.step === 7 ? (run.route === route ? -1.17 : 1.25) : 0
       this.clock = this.copiedUntil = this.savedUntil = this.checkpointUntil = 0
       this.aiding = this.reading = this.lean = this.surveyPitch = this.surveyYaw = 0
@@ -123,6 +131,7 @@ class Landing extends Scene<State, undefined> {
       brief.hidden = true
       button.blur()
       sound.resume()
+      this.startingLook = this.firstMotion = true
       ctx.input.captureMouse()
     }
   }
@@ -133,7 +142,7 @@ class Landing extends Scene<State, undefined> {
   update(ctx: ICtx<State, undefined>, dt: number) {
     if (!this.tick) return
     const { input, camera } = ctx,
-      { keys, pointer } = input.raw
+      { keys } = input.raw
     const held = (key: string) => Number(keys.has(key))
     if (input.justPressed('Enter') && !this.playing) button.click()
     const r = this.run
@@ -153,14 +162,25 @@ class Landing extends Scene<State, undefined> {
     let moving = false
     if (active) {
       this.clock += dt
-      if (pointer.down && !pointer.captured) input.captureMouse()
+      this.shotAge += dt
+      if (!this.map) {
+        if (input.justPressed('crouch')) this.posture = this.posture === 'crouch' ? 'stand' : 'crouch'
+        if (input.justPressed('prone')) this.posture = this.posture === 'prone' ? 'stand' : 'prone'
+        r.stance = input.pressed('duck') ? 'crouch' : this.posture
+      }
+      const look = input.vector('aim')
+      // Ignore the menu click and a possible cursor warp as pointer lock takes effect.
+      const aiming = !this.map && !this.startingLook &&
+        !(this.firstMotion && look.lengthSq() > 400 ** 2)
+      if (!this.startingLook && look.lengthSq()) this.firstMotion = false
+      this.startingLook = false
       this.yaw +=
         (held('ArrowRight') - held('ArrowLeft')) * dt * 1.8 +
-        (pointer.captured ? pointer.relative.x * 0.002 : 0)
+        (aiming ? look.x * 0.002 : 0)
       this.pitch = T.MathUtils.clamp(
         this.pitch +
           (held('ArrowUp') - held('ArrowDown')) * dt -
-          (pointer.captured ? pointer.relative.y * 0.002 : 0),
+          (aiming ? look.y * 0.002 : 0),
         -1.2,
         1.2,
       )
@@ -212,8 +232,12 @@ class Landing extends Scene<State, undefined> {
     if (choice.hidden !== !hint) choice.hidden = !hint
     if (hint) labelText('#relay', hint)
     const height = ground(r.x, r.z)
+    const targetEye = r.stance === 'prone' ? .49 : r.stance === 'crouch' ? 1.1 : 1.7
+    // Keep the camera above the wave crests during the landing.
+    this.eye = T.MathUtils.damp(this.eye, T.MathUtils.lerp(targetEye,1.7,Math.max(this.lean,this.reading)),13,dt)
+    const eyeY = Math.max(.4,height+this.eye)
     // Keep spatial audio with the runner during the aerial overview.
-    this.ears.position.set(r.x, height + 1.7, r.z)
+    this.ears.position.set(r.x, eyeY, r.z)
     this.ears.rotation.set(this.pitch + this.surveyPitch, -this.yaw - this.surveyYaw, 0, 'YXZ')
     const climb = T.MathUtils.smoothstep(-r.z, 57, 72) * (1 - T.MathUtils.smoothstep(-r.z, 82, 90))
     if (r.status === 'Delivered') {
@@ -223,7 +247,7 @@ class Landing extends Scene<State, undefined> {
       camera.position.set(197,152,201)
       camera.lookAt(47, 10, -29)
     } else {
-      camera.position.set(r.x, height + 1.7 - r.bob * Math.cos(2 * Math.PI * r.gait) * (1 - 0.8 * this.focus), r.z)
+      camera.position.set(r.x, eyeY - r.bob * Math.cos(2 * Math.PI * r.gait) * (1 - 0.8 * this.focus), r.z)
       // Lean toward the window during the survey, keeping the camera behind the sill.
       camera.position.x += (40.32 - r.x) * this.lean
       camera.position.z += (-110.07 - r.z) * this.lean
@@ -238,6 +262,11 @@ class Landing extends Scene<State, undefined> {
       )
     }
     camera.updateMatrixWorld()
+    if (this.playing && !this.map && !keys.has('KeyE') && this.shotAge >= .15 && input.justPressed('fire')) {
+      this.shotAge = 0
+      this.sound.shot()
+      r.shoot(new T.Ray(camera.position, camera.getWorldDirection(new T.Vector3())), ground)
+    }
     r.wounded.forEach(({ x, z, saved }, i) => {
       const cross = this.medics[i],
         d = Math.hypot(x - r.x, z - r.z)
@@ -312,10 +341,11 @@ class Landing extends Scene<State, undefined> {
       active ? dt : 0,
       !this.map && r.status !== 'Delivered',
       moving,
-      keys.has('ShiftLeft') && r.energy > 0,
+      r.stance === 'stand' && keys.has('ShiftLeft') && r.energy > 0 && this.shotAge > .25,
       r.z > 4,
       this.focus,
       Math.max(this.lean, this.reading, this.aiding),
+      this.shotAge,
       r.battle,
       r.step,
       r.route,
@@ -340,7 +370,11 @@ const game = defineGame<State>({
     KeyQ: { keys: ['KeyQ'] },
     KeyP: { keys: ['KeyP'] },
     Enter: { keys: ['Enter'] },
-    aim: { pointerRelative: true, captureOnClick: false },
+    aim: { pointerRelative: true },
+    fire: { mouseButtons: [0], keys: ['Space'] },
+    crouch: { keys: ['KeyC'] },
+    duck: { keys: ['ControlLeft','ControlRight'] },
+    prone: { keys: ['KeyZ'] },
   },
 })
 void game.start().catch(error => {

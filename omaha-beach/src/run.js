@@ -1,3 +1,4 @@
+import { Box3, Vector3 } from 'three'
 import { avoidRocks } from './rocks.js'
 import { exitDistance, aidPost, supplyTurn, bunkers, ledgerRoom, familyNotes, solids as buildings } from './inland-layout.js'
 import { Battle, crossingEnd } from './battle.js'
@@ -126,6 +127,44 @@ export class Run {
   battle = new Battle(wrecks)
   x = 0
   z = 24
+  stance = 'stand'
+  shoot(ray, ground) {
+    const box = new Box3(), p = new Vector3()
+    let distance = 150, hit
+    function check(x,z,w,d,h,unit = undefined) {
+      if (Math.abs(x-ray.origin.x)>distance+w || Math.abs(z-ray.origin.z)>distance+d) return
+      const y = ground(x,z)
+      box.min.set(x-w,y,z-d)
+      box.max.set(x+w,y+h,z+d)
+      if (!ray.intersectBox(box,p)) return
+      const depth = ray.origin.distanceTo(p)
+      if (depth < distance) {
+        distance = depth
+        hit = unit
+      }
+    }
+    for (const t of this.battle.troops)
+      if (!t.down) check(t.x,t.z,.36,.36,t.action==='Crouch'?1.15:1.78,t)
+    for (const t of this.battle.tanks) check(t.x,t.z,2,2,2.45)
+    for (const [x,z,w,d] of buildings) check(x,z,w,d,5)
+    for (const b of bunkers) if (b.i) check(b.x,b.z,5,5,3.5)
+    for (const [x,z] of blocks) check(x,z,.55,.55,1.25)
+    for (let depth=.25;depth<distance;depth+=.25) {
+      ray.at(depth,p)
+      if (p.y <= Math.max(0,ground(p.x,p.z))) {
+        distance = depth
+        hit = undefined
+        break
+      }
+    }
+    if (distance===150) return
+    if (hit?.enemy) {
+      hit.down = true
+      hit.mode = 'fallen'
+    }
+    ray.at(distance,p)
+    this.battle.events.push({kind:'dust',x:p.x,y:p.y,z:p.z,time:this.battle.time})
+  }
   gait = 0
   bob = 0
   vx = 0
@@ -236,10 +275,10 @@ export class Run {
       this.status = 'Time expired'
       return
     }
-    const fast = sprint && this.energy > 0 && !!(dx || dz)
-    this.energy = Math.max(0, Math.min(1, this.energy + dt * (fast ? -0.18 : sprint ? 0 : 0.09)))
+    const fast = this.stance === "stand" && sprint && this.energy > 0 && !!(dx || dz)
+    this.energy = Math.max(0, Math.min(1, this.energy + dt * (fast ? -0.18 : sprint && this.stance === "stand" ? 0 : 0.09)))
     // Cap the whole velocity change so a diagonal gets the same 100 ms start as a straight run.
-    const speed = (fast ? 7 : 3.8) * (this.z > 6 ? 0.68 : 1)
+    const speed = (fast ? 7 : this.stance === 'prone' ? 1.05 : this.stance === 'crouch' ? 2.1 : 3.8) * (this.z > 6 ? 0.68 : 1)
     const scale = speed / Math.max(1, Math.hypot(dx, dz))
     const ax = dx * scale - this.vx, az = dz * scale - this.vz
     const change = Math.min(1, 10 * dt * speed / Math.max(1e-9, Math.hypot(ax, az)))

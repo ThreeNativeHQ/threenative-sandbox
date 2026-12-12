@@ -437,3 +437,31 @@ test('church saves the transmitted note and the last leg requires the kit and a 
   assert.equal(retry.time,45)
   assert.equal(retry.x,5)
 })
+
+test('lower stances slow travel and suppress sprint', () => {
+  const distances = ['stand','crouch','prone'].map(stance => {
+    const r = new Run()
+    r.stance = stance
+    for (let i=0;i<30;i++) r.advance(1/60,0,-1,true)
+    if (stance !== 'stand') assert.equal(r.energy,1)
+    return 24-r.z
+  })
+  assert.ok(distances[0]>distances[1] && distances[1]>distances[2] && distances[2]>0)
+})
+
+test('center click resolves nearest character, cover and misses', async () => {
+  const { Ray,Vector3 } = await import('three')
+  const r = new Run()
+  const ray = new Ray(new Vector3(0,1.2,-115), new Vector3(0,0,-1))
+  const [far,near] = r.battle.troops.filter(t=>t.enemy)
+  r.battle.troops = [far,near]
+  Object.assign(far,{x:0,z:-125})
+  Object.assign(near,{x:0,z:-119})
+  r.shoot(ray,()=>0)
+  assert.ok(near.down && !far.down)
+  r.shoot(ray,(_,z)=>z < -120 ? 2 : 0)
+  assert.ok(!far.down)
+  ray.direction.set(0,1,0)
+  r.shoot(ray,()=>0)
+  assert.ok(!far.down)
+})

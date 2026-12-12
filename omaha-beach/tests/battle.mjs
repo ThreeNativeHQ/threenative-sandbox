@@ -105,6 +105,23 @@ test('village patrols cross the squares without entering buildings or the player
   assert.ok(paths.every((path) => path.size > 4))
 })
 
+test('patrols turn gradually and match their travel to the walking clip', () => {
+  const b = new Run().battle
+  const t = b.troops[34]
+  Object.assign(t, { offset: 2, phase: 0, side: 1, yaw: -Math.PI / 2, x: t.home + 4 })
+  let distance = 0
+  for (let tick = 0; tick < 100; tick++) {
+    const { x, z, yaw } = t
+    b.advance(1 / 60, { x: 0, z: 0 })
+    assert.equal(t.action, 'Walk')
+    assert.ok(Math.abs(t.yaw - yaw) < 0.15, 'patrol snapped around')
+    distance += Math.hypot(t.x - x, t.z - z)
+  }
+  assert.ok(Math.sin(t.yaw) > 0.9)
+  const step = distance * Math.PI / t.phase
+  assert.ok(step > 0.45 && step < 0.61, 'step length ' + step)
+})
+
 test('both sides vary their movement and plant their feet for each gesture', () => {
   const b = new Run().battle
   // Exercise the complete animation cycles without losing the actors mid-test.
@@ -165,6 +182,12 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: file
   scene.rotation.y = Math.PI
   scene.scale.setScalar(0.252)
   const slope = new Vector3(-0.13, 1, 0.09)
+  for (const phase of [2.2, 2.2 + Math.PI]) {
+    const feet = pose({ action: 'Walk', phase, elapsed: 1 }, 1 / 60, new Vector3(0, 1, 0))
+    const center = (feet[0].hip.x + feet[1].hip.x) / 2
+    const planted = feet.find(foot => foot.y < 0.001)
+    assert.ok(center * Math.sign(planted.x) > 0.015, 'weight shifts toward planted foot')
+  }
   for (const action of ['Run', 'Walk', 'Crouch', 'Aim', 'Rifle', 'Burst', 'Idle', 'Throw']) {
     for (let tick = 0; tick < 48; tick++) {
       const phase = tick * Math.PI / 24

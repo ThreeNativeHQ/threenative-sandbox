@@ -56,6 +56,10 @@ export async function soundscape(bus:AudioBus) {
       const volume=rug?.11:clips===gravel?.33:clips===water?.37:.23
       bus.play(clips[footfall%2],{volume,detune:Math.sin(run.gait*19)*148-(rug?280:0)})
     },
+    shot(){
+      bus.play(impact,{volume:.6,detune:1250 + 65*Math.sin(++sequence*13)})
+      bus.play(wood[0],{volume:.34,detune:740})
+    },
     boom(x:number,y:number,z:number){
       bus.playAt(impact,new Vector3(x,y,z),{volume:.64*outdoor,refDistance:14,detune:-85+Math.sin(++sequence*43)*144})
     }

@@ -12,8 +12,10 @@ import {
   type MeshStandardMaterial,
 } from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import type { effects } from './effects.js'
 
 type ViewMesh = Mesh<BufferGeometry, MeshStandardMaterial>
+type DrawView = Parameters<Awaited<ReturnType<typeof effects>>>[5]
 
 // A small tile of alternating warp and weft. Mipmaps soften distant threads.
 function weave() {
@@ -96,6 +98,9 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
   mesh.matrixWorld.decompose(rig.position, rig.quaternion, new Vector3())
   rig.quaternion.invert()
   rig.position.applyQuaternion(rig.quaternion).negate()
+  const origin = new Vector3()
+  material.emissive.setRGB(1, 0.29, 0.06)
+  material.emissiveIntensity = 0
   let walk = 0,
     run = 0,
     surf = 0,
@@ -108,7 +113,8 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     wading: boolean,
     focus: number,
     lean: number,
-  ) => {
+    shotAge: number,
+  ): DrawView => {
     view.visible = first
     walk = MathUtils.damp(walk, moving ? 1 : 0, 9, dt)
     run = MathUtils.damp(run, sprinting && moving ? 1 : 0, 7, dt)
@@ -121,8 +127,9 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     const sway = Math.sin(phase) * walk
     const lift = Math.cos(2 * phase) * walk
     const blend = (a: number, b: number) => MathUtils.lerp(a, b, focus)
+    const kick = shotAge < 0.3 ? Math.exp(-16 * shotAge) * Math.cos(23 * shotAge) : 0
     carry.rotation.set(
-      blend(-0.014 - surf * 0.005 - run * 0.108, 0),
+      blend(-0.014 - surf * 0.005 - run * 0.108, 0) + kick * blend(0.064, 0.034),
       blend(0.157 + run * 0.42 + sway * 0.015, 0),
       blend(-0.04 - run * 0.24 + sway * 0.02, 0),
       'YXZ',
@@ -130,7 +137,23 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     carry.position.set(
       blend(0.133 + sway * 0.009, 0.007),
       blend(-0.119 + lift * 0.005 + surf * 0.001 - run * 0.035, -0.05) - 0.53 * lean,
-      blend(-0.418 + run * 0.032, -0.415),
+      blend(-0.418 + run * 0.032, -0.415) + kick * blend(0.045, 0.026),
     )
+    const heat = Math.max(0, 1 - shotAge / 0.075)
+    material.emissiveIntensity = heat * 0.064
+    if (!first || shotAge >= 0.55) return
+    mesh.localToWorld(origin.set(0, 0.029, -1.04))
+    return (smoke, blast) => {
+      const { x, y, z } = origin
+      if (heat) {
+        blast.add(x, y, z, 0.23, 0.17, 2 + shotAge * 65, 5, heat, phase)
+        blast.add(x, y, z, 0.12, 0.13, 1, 14, heat, -phase)
+      }
+      const size = 0.19 + shotAge * 0.72
+      smoke.add(x + shotAge * 0.12, y + shotAge * 0.28, z, size, size,
+        5 + shotAge * 39, 1.85, 0.92 * (1 - shotAge / 0.55), shotAge * 2)
+      smoke.add(x - shotAge * 0.18, y + shotAge * 0.52, z - shotAge, size*1.3, size,
+        15 + shotAge * 35, 1.54, 0.65 * (1 - shotAge / 0.55), -shotAge * 3)
+    }
   }
 }

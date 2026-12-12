@@ -4,6 +4,8 @@ import type { Battle } from './battle.js'
 export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   const mixer = new T.AnimationMixer(figure)
   const byName = new Map(clips.map((clip) => [clip.name, clip]))
+  const walk = byName.get('Walk')
+  const walking = walk && mixer.clipAction(walk)
   // Crossfading joint rotations bends the legs more than interpolating the baked hip heights.
   const boots: { shin: T.Bone; sole: T.Vector3[]; heights: Float32Array }[] = []
   figure.traverse((mesh) => {
@@ -41,6 +43,8 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
       ? (soldier.phase / (2 * Math.PI) % 1) * clip.duration
       : soldier.elapsed % clip.duration
     mixer.update(dt)
+    // Shift the hips over the supporting leg, pivoting at ground level.
+    figure.rotation.z = walking?.isScheduled() ? -0.032 * Math.sin(soldier.phase - 0.65) * walking.getEffectiveWeight() : 0
     figure.position.y = 0
     if (boots.length && (slope || current.getEffectiveWeight() < 1)) {
       figure.updateMatrix()

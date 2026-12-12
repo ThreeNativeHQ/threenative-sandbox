@@ -785,6 +785,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     wading: boolean,
     focus: number,
     lean: number,
+    shotAge: number,
     battle: Battle,
     step: number,
     itinerary: typeof route,
@@ -815,7 +816,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     mist.count = 0
     medic.visible = !!country.inland && camera.position.distanceToSquared(medic.position) < 70 ** 2
     if (medic.visible) medicMixer.update(dt)
-    animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland)
+    const drawView = view(dt, first, moving, sprinting, wading, focus, lean, shotAge)
+    animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland, drawView)
     sea.setTime(t, battle.troops, battle.tanks[0])
     for (const b of boats) {
       const { x, z } = b.position
@@ -830,7 +832,6 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       if (o.position.x !== x || o.position.z !== z) o.position.set(+x, ground(+x, +z), +z)
       o.visible = deliveries[i] >= step && (deliveries[i] !== 10 || step === 10)
     })
-    view(dt, first, moving, sprinting, wading, focus, lean)
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
       camera.coordinateSystem,

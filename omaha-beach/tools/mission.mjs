@@ -92,6 +92,63 @@ try {
     'one player rig per scene',
   )
   await page.click('button')
+  async function checkControls() {
+    const pose = () => page.evaluate(() => {
+      const {camera} = window.gameCtx
+      return [camera.rotation.y, camera.rotation.x, camera.position.y, window.landing.shotAge]
+    })
+    await hold('', 2)
+    const [yaw,pitch,standing] = await pose()
+    assert.ok(Math.abs(yaw)<.01 && Math.abs(pitch+.04)<.01, "menu click does not turn the camera")
+    // CDP sends zero relative deltas without OS focus on the private display.
+    const look = (x,y) => page.evaluate(([movementX,movementY]) =>
+      window.dispatchEvent(new MouseEvent('mousemove',{movementX,movementY})), [x,y])
+    await look(736,-330)
+    await hold('',1)
+    assert.equal((await pose())[0],yaw,'ignore initial pointer warp')
+    await look(120,-35)
+    await hold('', 1)
+    const turned = await pose()
+    assert.ok(turned[0] < yaw-.2 && turned[1] > pitch+.05, 'mouse rotates the camera on both axes')
+    await look(-120,35)
+    await hold('', 1)
+    await page.mouse.down()
+    await page.mouse.up()
+    await hold('', 1)
+    assert.equal((await pose())[3],0,'a quick click fires')
+    await shot('flash')
+    await hold('', 11)
+    await shot('smoke')
+    await hold('c', 22)
+    assert.ok((await pose())[2] < standing-.22)
+    await shot('crouch')
+    await hold('',1)
+    await hold('c',22)
+    assert.ok(Math.abs((await pose())[2]-standing)<.05)
+    await hold('Control',22)
+    assert.ok((await pose())[2] < standing-.22)
+    await hold('',22)
+    assert.ok(Math.abs((await pose())[2]-standing)<.05)
+    await hold('z',22)
+    await shot('prone')
+    await hold('',1)
+    assert.ok((await pose())[2] < standing-.25)
+    await hold('z',22)
+    assert.ok(Math.abs((await pose())[2]-standing)<.05)
+    await hold('m',1)
+    await page.mouse.down()
+    await page.mouse.up()
+    await hold('',1)
+    assert.ok((await pose())[3]>1,'overview suppresses fire')
+    await hold('m',1)
+    await hold('Space',1)
+    assert.equal((await pose())[3],0)
+    assert.deepEqual(errors,[])
+    console.log('PASS mouse, click, stances, overview and Space')
+  }
+  if (process.argv.includes('--controls')) await checkControls()
+  else await checkDelivery()
+  async function checkDelivery() {
   await hold('', 61)
   const idleWrites = await page.evaluate(() => {
     const observer = new MutationObserver(() => {})
@@ -411,6 +468,7 @@ try {
   assert.equal(await page.evaluate(() => window.landing.run.x), start.x)
   assert.deepEqual(errors, [])
   console.log('PASS delivery, timeout, restart, pause')
+  }
 } finally {
   await browser.close()
 }

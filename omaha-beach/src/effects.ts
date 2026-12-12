@@ -160,8 +160,10 @@ export async function effects(
     t: number, impact: (x: number, z: number) => void, battle: Battle,
     drop: (x: number, y: number, z: number, width: number, height: number) => void,
     villageVisible: boolean,
+    drawView?: (fog: typeof smoke, flash: typeof blast) => void,
   ) => {
     for (const layer of layers) layer.reset()
+    drawView?.(smoke, blast)
     // At the bluff several overlapping plumes used to blot out the entire fleet.
     const haze = camera.position.y > 100 ? 1 : 1 - 0.52 * T.MathUtils.smoothstep(camera.position.y, 18, 29)
     const distance = (i: number) => {
@@ -377,7 +379,9 @@ export async function effects(
     burst(134, 44, (t + 6.1) % 13.7, false)
     for (const e of battle.events) {
       const age = battle.time - e.time
-      if (e.kind === 'tank' || e.kind === 'bunker') {
+      if (e.kind === 'dust') {
+        if (age < .4) smoke.add(e.x, (e.y ?? 0) + age*.7, e.z, .2+age, .24+age, 4+age*34, .86, .7-age*1.75)
+      } else if (e.kind === 'tank' || e.kind === 'bunker') {
         const y = ground(e.x, e.z) + (e.kind === 'tank' ? 2.7 : e.x === 0 ? 1.4 : 3)
         if (age < 0.24) blast.add(e.x, y, e.z, 4, 3, 5 + age * 19, 1.35, 1 - age / 0.24)
         smoke.add(e.x + age, y + age, e.z, 2 + age, 1.6 + age, age * 17, 0.94, 0.64 - age * 0.4)

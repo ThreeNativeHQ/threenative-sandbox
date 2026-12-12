@@ -37,7 +37,7 @@ function soldier(_, i) {
 export class Battle {
   time = 0
   troops = Array.from({ length: troopCount }, soldier)
-  /** @type {{kind:string,x:number,z:number,time:number}[]} */
+  /** @type {{kind:string,x:number,y?:number,z:number,time:number}[]} */
   events = []
   volleys = 0
   next = 1.8
@@ -143,16 +143,18 @@ export class Battle {
       }
       t.elapsed = action === t.action ? t.elapsed + dt : 0
       t.action = action
-      if (action !== 'Walk' && action !== 'Run') {
-        t.yaw = (t.enemy ? Math.PI : 0) + 0.22 * Math.sin(t.offset)
-        continue
-      }
-      const speed = t.mode === 'evade' ? 3.6 : action === 'Run' ? 2.45 : 1.6
-      const stride = (dt * speed) / Math.hypot(dx, dz)
-      t.x += dx * stride
-      t.z += dz * stride
-      t.yaw = Math.atan2(-dx, -dz)
-      t.phase += dt * speed * 3.3
+      const moving = action === 'Walk' || action === 'Run'
+      const heading = moving ? Math.atan2(-dx, -dz) : (t.enemy ? Math.PI : 0) + 0.22 * Math.sin(t.offset)
+      const delta = heading - t.yaw
+      const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+      t.yaw += Math.max(-7 * dt, Math.min(7 * dt, turn))
+      if (!moving) continue
+      const speed = t.mode === 'evade' ? 3.6 : action === 'Run' ? 2.45 : 1.25
+      const distance = dt * speed * Math.max(0.3, Math.cos(turn))
+      t.x -= Math.sin(t.yaw) * distance
+      t.z -= Math.cos(t.yaw) * distance
+      // Two steps per cycle, matched to the planted boots' travel in each clip.
+      t.phase += distance * 2 * Math.PI / (action === 'Walk' ? 1.1 : 1.9)
     }
   }
 }

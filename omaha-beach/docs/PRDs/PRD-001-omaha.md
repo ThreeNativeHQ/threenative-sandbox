@@ -597,3 +597,13 @@ Press M to see the four marked beach exits and the inland road network. The over
 The previous live build failed the four-label check with an empty list. The new Store build passed at 1024×768, 1280×1024, 1920×810, 1280×720 and 1440×810. The judge flagged the lookout touching a road at 1024×768. Moving its plaque above the junction left room for a leader. The revised browser layout passed all five sizes again. Local fixed-clock checks through the lookout objective passed with no browser errors. We reviewed the landing, signal book and lookout views.
 
 Worker a1f56b80-b681-4358-827d-51c0b3d94f06 returned the verified JS bundle. Live Chromium loaded the briefing in 3.09 seconds, passed the exit and road checks and averaged 60.0 FPS over five stationary seconds on NVIDIA. The gallery passed with 310 stills and 24 effect frames. Sustained 60 FPS in motion remains unverified.
+
+## First-person controls and patrol movement
+
+The old camera sampled mouse movement after the input tick had cleared it. The game now reads the engine's relative vector and filters the menu click and initial cursor warp. Left click or Space fires once, with a kick, sound, flash, drifting smoke and impact feedback. Enemy hits use the existing fall simulation. Hit detection approximates scenery and character silhouettes with boxes and samples the ground. Small props and irregular rock faces may differ from their collision area.
+
+C toggles crouch, Ctrl crouches while held and Z toggles prone. Both lower the camera, slow travel and disable sprint. The surf limits camera descent. Patrols ease through turns and transfer weight during strides.
+
+The mouse regression failed before the change. The new movement and hit tests also failed before implementation. All 75 related simulation, sound and animation checks then passed. The fixed-clock browser passed mouse, quick click, stance, overview and Space checks. Reviewed six walking frames and the flash and smoke separately.
+
+Store build and asset audit passed. The deployed bundle matched the local build. Chromium held pointer lock on the public site, turned on both axes from X11 mouse input, and rendered the flash on a left click. The live crouch, prone and standing captures showed the changes in eye level. No page or console errors were recorded.

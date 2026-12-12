@@ -84,9 +84,10 @@ button:hover {
   background: white;
 }
 footer {
+  right: 4%;
   left: 4%;
   bottom: 4%;
-  font-size: clamp(9px, 1vw, 14px);
+  font-size: clamp(9px, .96vw, 14px);
 }
 progress {
   right: 4%;
