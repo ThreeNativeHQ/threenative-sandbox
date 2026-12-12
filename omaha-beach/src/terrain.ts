@@ -1,0 +1,74 @@
+import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three'
+import { MeshStandardNodeMaterial } from 'three/webgpu'
+import {
+  cameraPosition,
+  color,
+  equirectUV,
+  mix,
+  normalMap,
+  positionWorld,
+  reflect,
+  texture,
+  vec2,
+  vec3,
+} from 'three/tsl'
+
+export async function terrainMaterial(
+  sand: Texture,
+  grass: Texture,
+  stone: Texture,
+  shingle: Texture,
+  sky: Texture,
+) {
+  const loader = new TextureLoader()
+  const [beachN, grassN, rockN, beach, tracks] = await Promise.all([
+    ...['coast_sand_01', 'aerial_grass_rock', 'coast_sand_rocks_02'].map((id) =>
+      loader.loadAsync('/' + id + '_nor_gl_1k.jpg'),
+    ),
+    import.meta.env.HAS_SAND ? loader.loadAsync('/coast_sand_01.jpg') : sand,
+    loader.loadAsync('/tide-tracks.png'),
+  ])
+  for (const map of [beachN, grassN, rockN, beach, tracks]) {
+    map.wrapS = map.wrapT = RepeatWrapping
+    map.anisotropy = 2
+  }
+  beach.colorSpace = SRGBColorSpace
+  const mat = new MeshStandardNodeMaterial({ vertexColors: true })
+  const p = vec2(positionWorld.x, positionWorld.z.negate())
+  const coarse = p.mul(0.24),
+    rock = p.mul(0.16),
+    turf = p.mul(0.09)
+  // The scan’s scattered bright gravel breaks up the tide marks without another noise sampler.
+  const grit = texture(beach, coarse).rgb
+  const pockets = texture(grass, p.mul(0.034)).b.smoothstep(0.004, 0.097)
+  const band = p.y.add(pockets.mul(4)).add(grit.r.mul(5))
+  const gravel = band.smoothstep(57, 66)
+  const bluff = band.smoothstep(66, 74)
+  const wet = band.smoothstep(6, 15).oneMinus()
+  const dune = mix(texture(sand, p.mul(0.121)).rgb, grit, pockets.mul(0.52).add(0.34))
+  const beachColor = dune.mul(color(0xd0c9bf)).mul(pockets.mul(0.36).add(0.81))
+  const pebbles = texture(shingle, p.mul(0.41)).rgb.mul(color(0x8b8279))
+  const outcrop = texture(stone, rock).rgb.mul(color(0xc7bcae))
+  const hill = mix(texture(grass, turf).rgb.mul(color(0x96948d)), outcrop, pockets.mul(0.69).add(0.11))
+  // Packed tile in metres. RG holds tread and footprint relief, B compaction, A pooled water.
+  const marks = texture(tracks, p.add(vec2(23, -41.5)).div(24))
+  const flat = band.smoothstep(59, 66).oneMinus()
+  const rut = marks.b.mul(flat)
+  const water = marks.a.sub(0.5).mul(2).add(grit.r.sub(0.22).mul(1.3)).add(pockets.mul(0.09))
+  const damp = water.smoothstep(0.12, 0.62).mul(flat)
+  const pool = water.smoothstep(0.59, 0.86).mul(flat)
+  const grain = texture(beach, p.mul(0.81)).rgb
+  const sandTone = beachColor.mul(grain.mul(3.62).add(0.39)).mul(color(0xd8e2f7))
+  const ground = mix(mix(sandTone, pebbles, gravel), hill, bluff)
+  mat.colorNode = ground.mul(rut.mul(-0.64).add(1)).mul(damp.mul(-0.52).add(1))
+  const ray = positionWorld.sub(cameraPosition).normalize()
+  const reflected = reflect(ray, vec3(grit.r.sub(0.22).mul(0.36), 1, grit.g.sub(0.17).mul(0.4)).normalize())
+  const skyLight = texture(sky, equirectUV(vec3(reflected.x, reflected.y.abs(), reflected.z))).rgb
+  mat.emissiveNode = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.42).add(0.095))
+  const hillNormal = mix(texture(grassN, turf).rgb, texture(rockN, rock).rgb, pockets)
+  const detail = mix(texture(beachN, coarse).rgb, hillNormal, gravel)
+  const relief = detail.add(vec3(marks.rg.sub(0.502).mul(flat), 0))
+  mat.normalNode = normalMap(relief, vec2(wet.mul(-0.66).add(1.62).mul(pool.mul(-0.9).add(1))))
+  mat.roughnessNode = mix(wet.mul(-0.43).add(0.86).sub(damp.mul(0.26)), 0.22, pool)
+  return mat
+}

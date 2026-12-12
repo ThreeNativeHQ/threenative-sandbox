@@ -1,30 +1,89 @@
-import {test} from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {Run,route} from '../src/run.js'
-test('dispatches must arrive in sequence before the deadline',()=>{
- const r=new Run()
- r.advance(1,0,0)
- assert.equal(r.step,0)
- for(const [x,z] of route){
- for(let i=0;i<1000 && Math.hypot(x-r.x,z-r.z)>1.5;i++){
- const d=Math.hypot(x-r.x,z-r.z)
- r.advance(1/60,(x-r.x)/d,(z-r.z)/d)
- }
- }
- assert.equal(r.status,'Delivered')
- r.advance(90,1,0)
- assert.equal(r.status,'Delivered')
+import { Run, route } from '../src/run.js'
+test('dispatches must arrive in sequence before the deadline', () => {
+  const r = new Run()
+  r.advance(1, 0, 0)
+  assert.equal(r.step, 0)
+  for (const [x, z] of route) {
+    for (let i = 0; i < 1000 && Math.hypot(x - r.x, z - r.z) > 1.5; i++) {
+      const d = Math.hypot(x - r.x, z - r.z)
+      r.advance(1 / 60, (x - r.x) / d, (z - r.z) / d)
+    }
+  }
+  assert.equal(r.status, 'Delivered')
+  r.advance(90, 1, 0)
+  assert.equal(r.status, 'Delivered')
 })
-test('missed deadline ends run',()=>{const r=new Run();r.advance(100,0,0);assert.equal(r.status,'Time expired')})
-test('the runner cannot walk through a wreck',()=>{
- const r=new Run()
- r.x=25;r.z=-35
- for(let i=0;i<110;i++)r.advance(1/60,0,-1)
- assert.ok(r.z>=-39)
+test('missed deadline ends run', () => {
+  const r = new Run()
+  r.advance(100, 0, 0)
+  assert.equal(r.status, 'Time expired')
 })
-test('delivery can finish outside the bunker facade',()=>{
- const r=new Run()
- r.step=3;r.x=0;r.z=-92
- r.advance(1/60,0,0)
- assert.equal(r.status,'Delivered')
+test('the runner cannot walk through a wreck', () => {
+  const r = new Run()
+  r.x = 52
+  r.z = 4
+  for (let i = 0; i < 180; i++) r.advance(1 / 60, 0, 1)
+  assert.ok(r.z <= 7.55)
+})
+test('delivery can finish outside the bunker facade', () => {
+  const r = new Run()
+  r.step = 3
+  r.x = 0
+  r.z = -92
+  r.advance(1 / 60, 0, 0)
+  assert.equal(r.status, 'Delivered')
+})
+
+test('each rescue needs 72 uninterrupted ticks, rewards once and resets on retry', () => {
+  const r = new Run()
+  const help = (ticks) => {
+    for (let i = 0; i < ticks; i++) r.advance(1 / 60, 0, 0, false, true)
+  }
+  assert.equal(r.wounded.length, 3)
+  for (const [i, person] of r.wounded.entries()) {
+    r.x = person.x
+    r.z = person.z
+    help(36)
+    assert.equal(r.patient, person)
+    assert.ok(Math.abs(r.aid - 0.5) < 1e-6)
+    r.advance(1 / 60, 0, 0)
+    assert.equal(r.aid, 0)
+    help(36)
+    r.z += 4
+    help(1)
+    assert.equal(r.patient, undefined)
+    assert.equal(r.aid, 0)
+    r.z = person.z
+    r.energy = 0.1
+    const before = r.time
+    help(71)
+    assert.equal(person.saved, false)
+    help(1)
+    assert.equal(person.saved, true)
+    assert.equal(r.rescued, i + 1)
+    assert.equal(r.energy, 1)
+    assert.ok(Math.abs(r.time - before + 1.2 - 5) < 1e-6)
+    help(72)
+    assert.equal(r.patient, undefined)
+    assert.equal(r.aid, 0)
+    assert.ok(Math.abs(r.time - before + 2.4 - 5) < 1e-6)
+  }
+  const retry = new Run()
+  assert.equal(retry.rescued, 0)
+  assert.ok(retry.wounded.every((p) => !p.saved))
+})
+
+test('the highest of three obstacle feet still meets the sloping beach', async () => {
+  const { seatHeight } = await import('../src/run.js')
+  const feet = [
+    [-1, -0.91, 1],
+    [1, -0.86, 0],
+    [0, -0.8, -1],
+  ]
+  const slope = (x, z) => x * 0.07 + z * 0.13
+  const y = seatHeight(feet, slope)
+  const gaps = feet.map(([x, h, z]) => y + h - slope(x, z))
+  assert.ok(Math.max(...gaps) <= 0 && Math.max(...gaps) > -0.1)
 })

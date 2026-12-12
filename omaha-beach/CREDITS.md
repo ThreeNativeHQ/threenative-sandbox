@@ -1,1 +1,7 @@
 - ual1__in_place__Jog_Fwd_Loop.glb: Jog_Fwd_Loop by Quaternius (cc0, https://github.com/ThreeNativeHQ/threenative-asset-mcp/releases/download/animation-assets-v0.8.0/ual1__in_place__Jog_Fwd_Loop.glb)
+- explosion02hd.webp: Unity Labs explosion02hd flipbook (5x5, 25 frames) by Unity Labs Paris (cc0, https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks)
+- cloud02.webp: Unity Labs cloud02 flipbook (8x8, 64 frames) by Unity Labs Paris (cc0, https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks)
+- flame02.webp: Unity Labs flame02 flipbook (16x4, 64 frames) by Unity Labs Paris (cc0, https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks)
+- coast_sand_01_nor_gl_1k.jpg: unknown (cc0, https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_nor_gl_1k.jpg)
+- aerial_grass_rock_nor_gl_1k.jpg: unknown (cc0, https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_nor_gl_1k.jpg)
+- coast_sand_rocks_02_nor_gl_1k.jpg: unknown (cc0, https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_rocks_02/coast_sand_rocks_02_nor_gl_1k.jpg)

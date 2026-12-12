@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@threenative/core':
-        specifier: 0.3.40
-        version: 0.3.40(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0))(playwright@1.62.1)
+        specifier: file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz
+        version: file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0))(playwright@1.62.1)
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -332,8 +332,9 @@ packages:
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
 
-  '@threenative/core@0.3.40':
-    resolution: {integrity: sha512-/1cecN9JCwL6GQx09uw1TA4goUqyBLkRchRBBvnl31eqXuSBsyYDnTKDdg/xZzmVuis7DIOa575ytR+8bwKlbw==}
+  '@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz':
+    resolution: {integrity: sha512-c/+8yivCCVRQO5+uzUfYhjTqH6dK0e7CKeKceHNyA8mZW4YkTItvMbaUh8KdVBplDRVJXsb8nrinDeUogQrqew==, tarball: file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz}
+    version: 0.3.40
     peerDependencies:
       '@threenative/playtest': '>=0.3.40 <0.4.0'
       react: '>=19.2.0 <20'
@@ -1278,7 +1279,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.2': {}
 
-  '@threenative/core@0.3.40(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0))(playwright@1.62.1)':
+  '@threenative/core@file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz(@threenative/playtest@0.3.40(playwright@1.62.1)(three@0.187.0))(playwright@1.62.1)':
     dependencies:
       chrome-devtools-mcp: 1.11.0
       three: 0.187.0

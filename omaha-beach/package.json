@@ -9,7 +9,7 @@
     "test": "node --test tests/*.mjs"
   },
   "dependencies": {
-    "@threenative/core": "0.3.40",
+    "@threenative/core": "file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz",
     "three": "0.187.0"
   },
   "devDependencies": {

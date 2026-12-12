@@ -2,7 +2,7 @@
 from pathlib import Path
 import math
 import bpy
-from mathutils import Quaternion
+from mathutils import Quaternion, Matrix, Vector
 
 source = Path.home() / "Downloads/ww2-game/us_ranger_infantry_-_call_of_duty_2_hd.glb"
 output = Path(__file__).resolve().parents[1] / "public/ranger.glb"
@@ -46,7 +46,8 @@ for i, obj in enumerate(meshes):
     groups = {b.name:obj.vertex_groups.new(name=b.name) for b in rig.data.bones}
     for v in obj.data.vertices:
         x,y,z = v.co
-        s = 1 if x>0 else -1
+        # The inside seam on the right knee crosses the mesh origin.
+        s = 1 if x>0 or (1.5<z<1.75 and x>-.006) else -1
         arm = ramp((abs(x)-.91)/.36)*ramp((z-3.7)/.35) if i==0 else 0
         leg = ramp((3.82-z)/.83) if i==0 else 0
         calf = ramp((2.21-z)/.7)
@@ -87,7 +88,7 @@ for frame in range(1,26):
         shin = angle("calf_"+side,"foot_"+side)
         pose(f"Thigh{s}",thigh*.85,0,frame)
         pose(f"Shin{s}",(shin-thigh)*.85,0,frame)
-        pose(f"Arm{s}",-.14-.32*thigh,-.52*s,frame)
+        pose(f"Arm{s}",-.33 if s<0 else .16, .78 if s<0 else -.72,frame)
     scene.frame_set(frame)
     evaluated = meshes[0].evaluated_get(bpy.context.evaluated_depsgraph_get())
     hips = rig.pose.bones["Hips"]
@@ -95,6 +96,27 @@ for frame in range(1,26):
     hips.location.y -= floor
     hips.keyframe_insert(data_path="location",frame=frame)
 rig.animation_data.action.name = "Run"
+# Bind a reduced prop to the same chest transform as the arms.
+bpy.ops.import_scene.gltf(filepath=str(next(source.parent.glob("m1_garand*.glb"))))
+prop = bpy.data.objects["defaultMaterial"]
+prop.data.transform(prop.matrix_world)
+prop.parent = None
+prop.matrix_basis.identity()
+bpy.context.view_layer.objects.active=prop
+decimate=prop.modifiers.new("Distant mesh","DECIMATE")
+decimate.ratio=.105
+bpy.ops.object.modifier_apply(modifier=decimate.name)
+def palm(s):
+    joint = Vector((s*.85,0,5.54))
+    hand = Vector((s*1.86,-1.56,4.27))
+    swing = Quaternion((0,0,1),.78 if s<0 else -.72) @ Quaternion((1,0,0),-.33 if s<0 else .16)
+    return joint + swing @ (hand-joint)
+right,left=palm(-1),palm(1)
+prop.data.transform(Matrix.Translation(right.lerp(left,.53)) @ (left-right).to_track_quat("Y","Z").to_matrix().to_4x4() @ Matrix.Scale(2.12,4))
+prop.parent=rig
+prop.modifiers.new("Run","ARMATURE").object=rig
+prop.vertex_groups.new(name="Chest").add(list(range(len(prop.data.vertices))),1,"REPLACE")
+meshes.append(prop)
 bpy.ops.object.select_all(action="DESELECT")
 for obj in [rig,*meshes]:
     obj.select_set(True)

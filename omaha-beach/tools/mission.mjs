@@ -1,57 +1,135 @@
 // Inject the clock only in this browser, leaving the shipping game untouched.
-import {chromium} from 'playwright'
+import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({headless:false,args:['--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-gpu-sandbox','--ignore-gpu-blocklist','--ozone-platform=x11']})
-try{
-const page=await browser.newPage({viewport:{width:1440,height:810}})
-const errors=[]
-await page.routeWebSocket("**",()=>{})
-page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
-page.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(0,400));errors.push(m.text())}})
-await page.route('**/src/main.ts*',async route=>{
- const response=await route.fetch()
- const body=(await response.text()).replace('autoBatch: false','autoBatch:false,plugins:[{setup(ctx,api){window.clock=api}}]')
- await route.fulfill({response,body})
+const browser = await chromium.launch({
+  headless: false,
+  args: [
+    '--enable-unsafe-webgpu',
+    '--enable-features=Vulkan',
+    '--disable-gpu-sandbox',
+    '--ignore-gpu-blocklist',
+    '--ozone-platform=x11',
+  ],
 })
-await page.goto('http://127.0.0.1:5319/')
-console.log(await page.evaluate(async()=>{const a=await navigator.gpu.requestAdapter();return [a.info.vendor,a.info.architecture,a.info.description]}))
-await page.waitForSelector('button:enabled',{timeout:30000})
-await page.evaluate(()=>window.clock.freezeClock(0))
-const shot=async name=>{
-await page.evaluate(()=>window.clock.renderCurrent())
-await page.waitForTimeout(400)
-await page.screenshot({path:process.env.HOME+'/Downloads/Omaha/'+process.argv[2]+'-'+name+'.png'})
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
+  const errors = []
+  await page.routeWebSocket('**', () => {})
+  page.on('pageerror', (e) => {
+    console.error(e)
+    errors.push(e.message)
+  })
+  page.on('console', (m) => {
+    if (m.type() === 'error') {
+      console.error(m.text().slice(0, 400))
+      errors.push(m.text())
+    }
+  })
+  await page.route('**/src/main.ts*', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace(
+      'autoBatch: false',
+      'autoBatch:false,plugins:[{setup(ctx,api){window.clock=api;window.gameCtx=ctx}}]',
+    )
+    await route.fulfill({ response, body })
+  })
+  await page.goto('http://127.0.0.1:5319/')
+  console.log(
+    await page.evaluate(async () => {
+      const a = await navigator.gpu.requestAdapter()
+      return [a.info.vendor, a.info.architecture, a.info.description]
+    }),
+  )
+  await page.waitForSelector('button:enabled', { timeout: 30000 })
+  await page.evaluate(() => window.clock.freezeClock(0))
+  const shot = async (name) => {
+    await page.evaluate(() => {
+      for (const field of window.gameCtx.scene.children) field.prewarm?.()
+      window.clock.renderCurrent()
+    })
+    if (name === 'approach')
+      console.log(await page.evaluate(() => window.gameCtx.scene.getObjectByName('drygrass')?.stats))
+    await page.waitForTimeout(400)
+    await page.screenshot({
+      path: process.env.HOME + '/Downloads/Omaha/' + process.argv[2] + '-' + name + '.png',
+    })
+  }
+  async function hold(key, n) {
+    if (key) await page.keyboard.down(key)
+    await page.evaluate((n) => window.clock.fixedStep(n, { render: false }), n)
+    if (key) await page.keyboard.up(key)
+  }
+  await shot('brief')
+  assert.equal(
+    await page.evaluate(() => {
+      let n = 0
+      window.gameCtx.scene.traverse((o) => {
+        if (o.name === 'Body_057') n++
+      })
+      return n
+    }),
+    1,
+    'one player rig per scene',
+  )
+  await page.click('button')
+  await hold('', 65)
+  await shot('surf')
+  await page.mouse.down({ button: 'right' })
+  await hold('', 30)
+  await shot('aim')
+  assert.ok(await page.evaluate(() => window.gameCtx.camera.fov < 55), 'right click zoom')
+  await page.mouse.up({ button: 'right' })
+  await hold('', 30)
+  assert.ok(await page.evaluate(() => window.gameCtx.camera.fov > 67), 'release zoom')
+  await shot('stride')
+  await hold('m', 1)
+  await shot('map')
+  await hold('m', 1)
+  await hold('p', 1)
+  assert.equal(await page.textContent('h1'), 'Paused')
+  await page.click('button')
+  for (const [i, [turn, n]] of [
+    [-10, 405],
+    [27, 664],
+    [-44, 568],
+    [36, 630],
+  ].entries()) {
+    await hold(turn < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(turn))
+    if (i === 1) {
+      await hold('w', 181)
+      await hold('e', 36)
+      await shot('rescue')
+      assert.match(await page.textContent('#aid'), /50%/)
+      await hold('e', 36)
+      assert.match(await page.textContent('#aid'), /SOLDIER AIDED/)
+      await hold('w', 483)
+    } else if (i === 3) {
+      for (const [steps, caption] of [
+        [510, 'approach'],
+        [58, 'post'],
+        [33, 'handoff'],
+      ]) {
+        await hold('w', steps)
+        await shot(caption)
+      }
+      await hold('w', n - 601)
+    } else await hold('w', n)
+    console.log(i, await page.textContent('h2'), await page.textContent('strong'))
+    await shot(['shore', 'beach', 'hill', 'bluff'][i])
+  }
+  assert.equal(await page.textContent('h1'), 'Delivered')
+  await page.click('button')
+  await hold('', 110)
+  await shot('burst')
+  await hold('', 770)
+  await shot('explosion')
+  await hold('', 3022)
+  assert.equal(await page.textContent('h1'), 'Time expired')
+  await page.click('button')
+  await hold('', 1)
+  assert.equal(await page.textContent('h2'), 'Recover the field orders')
+  assert.deepEqual(errors, [])
+  console.log('PASS delivery, timeout, restart, pause')
+} finally {
+  await browser.close()
 }
-async function hold(key,n){
- if(key)await page.keyboard.down(key)
- await page.evaluate(n=>window.clock.fixedStep(n,{render:false}),n)
- if(key)await page.keyboard.up(key)
-}
-await shot('brief')
-await page.click('button')
-await hold('',65)
-await shot('surf')
-await hold('',12)
-await shot('stride')
-await hold('m',1)
-await shot('map')
-await hold('m',1)
-await hold('p',1)
-assert.equal(await page.textContent('h1'),'Paused')
-await page.click('button')
-for(const [i,[turn,n]] of [[-10,405],[27,664],[-44,568],[36,630]].entries()){
- await hold(turn<0?'ArrowLeft':'ArrowRight',Math.abs(turn))
- if(i===3){for(const [steps,caption] of [[510,'approach'],[58,'post'],[33,'handoff']]){await hold('w',steps);await shot(caption)}await hold('w',n-601)}else await hold('w',n)
- console.log(i,await page.textContent('h2'),await page.textContent('strong'))
- await shot(['shore','beach','hill','bluff'][i])
-}
-assert.equal(await page.textContent('h1'),'Delivered')
-await page.click('button')
-await hold('',3902)
-assert.equal(await page.textContent('h1'),'Time expired')
-await page.click('button')
-await hold('',1)
-assert.equal(await page.textContent('h2'),'Recover the field orders')
-assert.deepEqual(errors,[])
-console.log('PASS delivery, timeout, restart, pause')
-}finally{await browser.close()}
