@@ -1,9 +1,15 @@
-import { exitDistance, trenches, trenchSpacing } from './inland-layout.js'
+import { bunkerBerm, exitDistance, trenches, trenchSpacing, wireBelts, wireContour } from './inland-layout.js'
+import { inRock } from './rocks.js'
 import * as T from 'three'
 import { lodChainOf, type ICtx } from '@threenative/core'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 
-export async function fortifications(group: T.Group, ground: (x: number, z: number) => number, assets: ICtx['assets']) {
+export async function fortifications(
+  group: T.Group,
+  ground: (x: number, z: number) => number,
+  assets: ICtx['assets'],
+  rocksPlaced?: Promise<unknown>,
+) {
   const [kit, props] = await Promise.all(
     ['trench', 'props'].map((name) => assets.model<GLTF>('/' + name + '.glb', { whole: true })),
   )
@@ -135,6 +141,26 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
     [-42, -17, -0.7],
   ]) {
     for (const place of [wire, fence]) place(x, ground(x, z) - 0.08, z, a)
+  }
+  // Belts of concertina on pickets follow the contours: one across the middle of the face, one under the casemates.
+  // They break at the draws, the central climb, the berms and the boulders.
+  await rocksPlaced
+  for (const [row, phase] of wireBelts) {
+    const contour = (x: number) => wireContour(row, phase, x)
+    for (let x = -192; x <= 192; x += 3.05) {
+      const z = contour(x)
+      if (Math.abs(x) < 8 || exitDistance(x, z) < 7 || bunkerBerm(x, z) > 0.2 || inRock(x, z, 1.4)) continue
+      const heading = -Math.atan((contour(x + 1.5) - contour(x - 1.5)) / 3)
+      const left = ground(x - 1.55 * Math.cos(heading), z + 1.55 * Math.sin(heading)),
+        right = ground(x + 1.55 * Math.cos(heading), z - 1.55 * Math.sin(heading))
+      for (const place of [wire, fence]) {
+        const prop = place(x, Math.min(left, right, ground(x, z)) - 0.1, z, heading)
+        prop.scale.y = 1.6
+        prop.updateMatrix()
+        prop.matrixAutoUpdate = false
+        prop.matrix.elements[1] = (right - left) / 3.26
+      }
+    }
   }
   floor(0, 16.99, -91, 0)
   bags(-1.6, 17.78, -94.91, 0, 0.72)

@@ -1,6 +1,6 @@
 import { oakClearance, oakLeaves } from './inland.js'
 import { clearRocks, registerRock } from './rocks.js'
-import { bunkers, exitDistance, isLane, trenchDepth } from './inland-layout.js'
+import { bunkers, exitDistance, isLane, trenchDepth, wireDistance } from './inland-layout.js'
 import * as T from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { bumpMap, float, mix, normalFlat, normalViewGeometry, normalWorldGeometry, positionWorld, texture, triplanarTexture, vec3 } from 'three/tsl'
@@ -339,6 +339,7 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
         },
         place({ x, z }, out) {
           if (reserved(x, z, grass)) return false
+          if (!tree && wireDistance(x, z) < (grass ? 1.1 : 2.2)) return false
           if (!tree && z >= -105) {
             if (z < -88 && Math.abs(x) < 6.5) return false
             if (Math.abs(x) < (grass ? 1.1 : 3.5) + 0.38 * Math.sin(z * 0.62)) return false

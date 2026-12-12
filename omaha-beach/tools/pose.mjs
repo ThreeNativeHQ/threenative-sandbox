@@ -18,6 +18,8 @@ const poses = {
   embrasure: [-47, 2.2, -97, -34.4, 2, -102.6],
   rear: [-30, 2.2, -116, -34.4, 1.5, -102.6],
   side2: [74, 3, -96, 92.1, 2, -101.7],
+  wire: [112, 1.7, -66, 122, 1, -76],
+  wire2: [40, 6, -60, 60, 2, -80],
   front2: [97, 2, -72, 92.1, 3, -101.7],
 }
 const browser = await chromium.launch({ headless: false, args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--disable-gpu-sandbox', '--ignore-gpu-blocklist', '--ozone-platform=x11'] })

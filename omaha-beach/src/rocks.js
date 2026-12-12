@@ -24,6 +24,10 @@ export function registerRock(points, heights) {
   rocks.push({ x, z, radius: radius + 0.46 })
 }
 
+export function inRock(x, z, margin = 0) {
+  return rocks.some(b => (x - b.x) ** 2 + (z - b.z) ** 2 < (b.radius + margin) ** 2)
+}
+
 export function avoidRocks(unit) {
   if (unit.z > 4 || unit.z < -110) return
   const startX = unit.x, startZ = unit.z
