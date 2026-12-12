@@ -553,3 +553,11 @@ Two full Easy Green keyboard runs completed the optional message and delivery, t
 The Store build passed its public asset check. Worker 3664b46e served byte-identical JavaScript. The live run loaded the ledger after landing, made no duplicate requests, used no private models and passed the map and pause checks.
 
 Three live Chrome DevTools samples at 1440×810 measured 55.0, 10.2 and 53.6 animation callbacks per second at the stationary beach on a shared NVIDIA host. The middle run coincided with two native game players and a compiler. Frame interval p95 was 33.3, 200 and 33.3 ms. Sustained 60 FPS remains unverified.
+
+## First-person texture budget
+
+Three embedded 4096² textures accounted for 7.31 MB of a 7.90 MB first-person asset. Baking them at 2048² reduced the file to 1,809,940 bytes with all 17,518 triangles intact. The Store check rejected the old file above 2 MiB and passed the new build. Both rigs passed the fixed-tick pose and zoom checks. The judge accepted four pairs at 1440×810, with softer grain at maximum zoom. Higher resolutions remain unverified.
+
+Worker db11242c served the same bytes as the bake. The live keyboard, map, pause and resume test transferred 48.40 MB instead of 54.49 MB with no duplicate requests. The five-second stationary beach sample measured 44.7 callbacks/s and p95 of 33.4 ms. The gallery decoded 284 screenshots and 24 effect frames.
+
+The initial CPU profile missed the 30 m sprint threshold. Six interleaved timed runs on the shared host measured 35.1 and 53.0 FPS with the original textures, with a third run failing the distance check at 16.9 m. The smaller maps measured 27.2, 15.9 and 41.6 FPS. This shows lower transfer volume only. A frame rate improvement is unproven.

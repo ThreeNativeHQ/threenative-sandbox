@@ -63,6 +63,8 @@ Run these steps in the game folder before starting Vite. Restart Vite after addi
 3. For local surfaces, place the supplied concrete and sand JPEGs together in `public/local/`, changing each extension to `.jpg`. The presence of `sand.jpg` selects the entire set. The optional processed `public/local/crate.glb` replaces a simple stand.
 4. Restore the local ElevenLabs audio as a set under `public/local/`. Use a seamless 16-second `distant.ogg` loop, individual `steps.ogg` and `wade.ogg` footfalls (0.37 and 0.51 seconds), and a 2-second `wireless.ogg` cue. Without this set the game still plays surf, wind, roof fires, impacts, paper pickups and footsteps on five surfaces. No API key is needed at runtime.
 
+Rebuild the first-person prop with `blender -b --python-exit-code 1 -P tools/viewmodel.py`. The three texture maps bake at 2048 × 2048. The Store build checks the 2 MiB download budget and the original triangle count.
+
 The first-person arm ships prebuilt. Rebuilding requires Blender, `@gltf-transform/core` v4, `@gltf-transform/functions` v4 and `sharp`. Run `blender -b --python-exit-code 1 -P tools/hand.py` followed by `node tools/hand.mjs`. The posed palm and cuff share the animation socket through idle, walk and zoom. Individual fingers keep their pose.
 
 The shore craft ships with the ramp open. The bake joins parts by material, removes the stowed cable and uses ThreeNative’s discrete levels of detail for the hull and remaining cable. To rebuild from the unjoined source, use the sibling engine checkout with its dependencies installed (tested at `6dfdbc6cb0`).

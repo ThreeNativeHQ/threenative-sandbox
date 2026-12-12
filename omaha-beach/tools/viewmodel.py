@@ -20,5 +20,9 @@ rotation = Vector((0, -1, 0)).rotation_difference(left - right).to_matrix().to_4
 offset = right - rotation @ Vector((.008, .136, -.006))
 model.matrix_world = (Matrix.Translation(offset) @ rotation @ Matrix.Rotation(math.pi, 4, 'Z')
                       @ Matrix.Scale(.50, 4) @ original)
+# Keep the three embedded maps within the Store's first-frame texture budget.
+for image in bpy.data.images:
+    if image.size[:] == (4096, 4096):
+        image.scale(2048, 2048)
 bpy.ops.export_scene.gltf(filepath=str(root / "public/prop.glb"), use_selection=True,
                           export_image_format='JPEG', export_jpeg_quality=94)
