@@ -1,6 +1,7 @@
 /** Art-scaled impulse response, superimposed on the ship's navigated pose. */
 import { OCEAN_BANDS } from "./ocean.js";
 import { clamp } from "../sim/math.js";
+import type { IShip } from "../sim/entities.js";
 
 /**
  * The wave-number weight of each band the sea is built from: `k * amplitude`, the slope a band
@@ -34,7 +35,7 @@ const MAX_DIVE_ANGLE = 0.4;
 
 /** The swell pose of one hull: mean heave, fore/aft pitch and beam roll, scaled by `decay`. */
 function wavePose(
-  ship: any,
+  ship: IShip,
   time: number,
   heightAt: (x: number, z: number, time: number) => number,
   decay: number,
@@ -54,7 +55,7 @@ function wavePose(
 
 /** The recoil and rocking a real hull impact leaves on the pose. Both hulls share it. */
 function impactPose(
-  ship: any,
+  ship: IShip,
   time: number,
   pose: { x: number; y: number; z: number; pitch: number; roll: number },
   limitPitch: number,
@@ -85,7 +86,7 @@ function impactPose(
   return pose;
 }
 
-export function shipMotion(ship: any, time: number, heightAt: (x: number, z: number, time: number) => number) {
+export function shipMotion(ship: IShip, time: number, heightAt: (x: number, z: number, time: number) => number) {
   const wave = wavePose(ship, time, heightAt, 1);
   const pose = { x: 0, y: wave.y, z: 0, pitch: wave.pitch, roll: wave.roll };
   return impactPose(ship, time, pose, .07, .16);
@@ -111,7 +112,7 @@ const DRAUGHT_DEFAULT = 4.6;
  *   comes up bow-first when the rate reverses. `SUB_DIVE_RATE` is 2 m/s, so a surfaced dive is about
  *   12 degrees and a submerged one about 26, capped at 23.
  */
-export function submarineMotion(ship: any, time: number, heightAt: (x: number, z: number, time: number) => number) {
+export function submarineMotion(ship: IShip, time: number, heightAt: (x: number, z: number, time: number) => number) {
   const draught = ship.draught ?? DRAUGHT_DEFAULT;
   const depth = Math.max(0, ship.sub?.depth ?? 0);
   const rate = ship.sub?.depthRate ?? 0;

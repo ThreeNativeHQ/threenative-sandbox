@@ -1,6 +1,8 @@
 /** Scorch decals and the Mark 13 torpedo model. */
 import * as T from "three";
 import { box, canvasTexture, ellipsoid, mat } from "./assets.js";
+import type { DamageZone } from "../sim/damage.js";
+import type { IAircraft, IShip } from "../sim/entities.js";
 
 let scorchMap: T.Texture | undefined;
 
@@ -27,7 +29,7 @@ function ensureScorchMap(): void {
     });
 }
 
-export function addDamageVisuals(root: any): void {
+export function addDamageVisuals(root: T.Object3D): void {
   ensureScorchMap();
   const stains: Record<string, T.Mesh> = {};
   for (const [key, x, y, z] of [
@@ -56,17 +58,17 @@ export function addDamageVisuals(root: any): void {
   root.userData.damageVisuals = stains;
 }
 
-export function updateDamageVisuals(root: any, a: any): void {
-  const stains = root.userData.damageVisuals;
+export function updateDamageVisuals(root: T.Object3D, a: IAircraft): void {
+  const stains = root.userData.damageVisuals as Record<string, T.Mesh> | undefined;
   if (!stains) return;
-  for (const [key, m] of Object.entries(stains) as [string, T.Mesh][]) {
+  for (const [key, m] of Object.entries(stains) as [DamageZone, T.Mesh][]) {
     const d = a.damage?.[key];
     m.visible = !!d && d.integrity < 0.93;
     (m.material as T.MeshBasicMaterial).opacity = d ? Math.min(1, (1 - d.integrity) * 1.9) : 0;
   }
-  const d = root.userData;
-  if (d.wings)
-    for (const w of d.wings) w.mesh.visible = (a.damage?.[w.sign < 0 ? "leftWing" : "rightWing"].integrity ?? 1) > 0.025;
+  const wings = root.userData.wings as { mesh: T.Object3D; sign: number }[] | undefined;
+  if (wings)
+    for (const w of wings) w.mesh.visible = (a.damage?.[w.sign < 0 ? "leftWing" : "rightWing"].integrity ?? 1) > 0.025;
 }
 
 /**
@@ -85,14 +87,14 @@ const MAX_SCARS = 8;
  * A near miss detonates in the water and never earns a deck scar, and an impact below the deck
  * surface — a torpedo at the waterline — is left to the fire and spray effects instead.
  */
-export function updateShipScars(root: any, s: any, distance = 0, quality = "balanced"): void {
+export function updateShipScars(root: T.Object3D, s: IShip, distance = 0, quality = "balanced"): void {
   const deck = DECK_SURFACE[s.kind] ?? 7;
   // Transparent overdraw the player cannot read at range: keep the marks near enough to see, and
   // fewer of them at low quality. The fires stay in every case, so a burning deck still reads.
   const budget = quality === "low" ? 3 : quality === "high" ? MAX_SCARS : 5;
   const visible = distance < (quality === "low" ? 3500 : 7000);
   const marks = visible
-    ? ((s.impacts ?? []) as any[]).filter((m) => !m.nearMiss && m.height >= deck - 3).slice(-budget)
+    ? (s.impacts ?? []).filter((m) => !m.nearMiss && m.height >= deck - 3).slice(-budget)
     : [];
   ensureScorchMap();
   let pool = root.userData.shipScars as T.Mesh[] | undefined;

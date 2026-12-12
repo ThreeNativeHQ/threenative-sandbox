@@ -1,7 +1,7 @@
 /** The battle's DOM and 2D-canvas heads-up display, ported from the standalone build. */
 import { FrameMeter, type IFpsStats } from "./ui/frame-meter.js";
 import type { IReport } from "./sim/battle.js";
-import type { IBattleView, IViewState } from "./ui/hud-input.js";
+import type { IBattleView, IRadioLine, IShipView, IViewState } from "./ui/hud-input.js";
 import { damageSummary } from "./sim/damage.js";
 import { torpedoEnvelope, torpedoIntercept } from "./sim/armament.js";
 import { axesOf } from "./sim/flight.js";
@@ -38,7 +38,7 @@ export class Hud {
   hitFlash = 0;
   mapOpen = false;
   tick = 0;
-  mapItems: any[] = [];
+  mapItems: { id: string; x: number; y: number }[] = [];
   dpr = 1;
   /** F4 frame-time overlay: off by default, so the hidden path is a single branch in `draw`. */
   fpsOn = false;
@@ -146,7 +146,7 @@ export class Hud {
     if (contactLine) {
       if (designated) {
         const e = contactEstimate(designated, b.time);
-        const ship = b.ships.find((s: any) => s.id === designated.id);
+        const ship = b.ships.find((s: IShipView) => s.id === designated.id);
         const state = e.age < 2 && ship ? (ship.sunk ? "SINKING" : `DECK ${ship.deck < 0.35 ? "OUT" : "ACTIVE"}${ship.fire > 0.3 ? " / BURNING" : ""}`) : `${Math.floor(e.age)}s OLD · ${Math.round(e.confidence * 100)}%`;
         contactLine.textContent = `◈ ${designated.name.toUpperCase()} ${heading(bearing(p, e))}° / ${(distance2(p, e) / 1000).toFixed(1)} KM · ${state}`;
       } else contactLine.textContent = "";
@@ -222,11 +222,11 @@ export class Hud {
     // a status, not a warning, and must not be suppressed behind a higher-priority one (low fuel,
     // low airspeed) even though those still own the warning line above.
     $("gunner-block").classList.toggle("hidden", !(gunner && p.rearBlocked === true));
-    const recent = b.radio.filter((r: any) => b.time - r.time < 23).slice(0, 2);
-    const key = recent.map((r: any) => r.id).join();
+    const recent = b.radio.filter((r: IRadioLine) => b.time - r.time < 23).slice(0, 2);
+    const key = recent.map((r: IRadioLine) => r.id).join();
     if (key !== this.lastRadio) {
       this.lastRadio = key;
-      $("radio-log").innerHTML = recent.map((r: any) => `<div class="radio-msg ${r.priority ? "priority" : ""}"><b>⌁ ${escapeHTML(r.from)}</b><p>${escapeHTML(r.text)}</p></div>`).join("");
+      $("radio-log").innerHTML = recent.map((r: IRadioLine) => `<div class="radio-msg ${r.priority ? "priority" : ""}"><b>⌁ ${escapeHTML(r.from)}</b><p>${escapeHTML(r.text)}</p></div>`).join("");
     }
     $("toast").style.opacity = performance.now() < this.toastUntil ? "1" : "0";
     let tip = "";
@@ -713,7 +713,7 @@ export class Hud {
     c.font = "15px ui-monospace,monospace";
     c.textAlign = "center";
     c.fillText("N", R, 24);
-    const pt = (a: any) => ({ x: R + (a.x - p.x) * scale, y: R + (a.z - p.z) * scale });
+    const pt = (a: { x: number; z: number }) => ({ x: R + (a.x - p.x) * scale, y: R + (a.z - p.z) * scale });
     const angle = p.heading - Math.PI / 2;
     c.fillStyle = "rgba(128,191,188,.06)";
     c.beginPath();
@@ -800,7 +800,7 @@ export class Hud {
     const scale = Math.min(w / 32000, h / 27000);
     const cx = w / 2 + 1800 * scale;
     const cy = h * 0.5 + 1600 * scale;
-    const pt = (a: any) => ({ x: cx + a.x * scale, y: cy + a.z * scale });
+    const pt = (a: { x: number; z: number }) => ({ x: cx + a.x * scale, y: cy + a.z * scale });
     this.mapItems = [];
     c.strokeStyle = "rgba(149,182,178,.12)";
     c.lineWidth = 1;

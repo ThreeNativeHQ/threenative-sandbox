@@ -129,11 +129,11 @@ export interface IHostileHit {
 
 /** Who hit a ship, with what, and for how much. */
 export interface IImpactMeta {
-  owner?: string | null;
-  team?: string;
-  weapon?: string;
-  nearMiss?: boolean;
-  damage?: number;
+  owner: string | null;
+  team: string;
+  weapon: string;
+  nearMiss: boolean;
+  damage: number;
 }
 
 /** A hit in the ship's own frame, kept for persistent scars and fires. */

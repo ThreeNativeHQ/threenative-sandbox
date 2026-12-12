@@ -32,7 +32,7 @@ const swell = new WaveField({waves:OCEAN_BANDS.map(([a,kx,kz,w,phase])=>({direct
 // query: the same arithmetic in the same order as `sample`, with no jacobian, no slope, and no
 // result object or `Vector3` allocated per call. The shader graph below is unchanged.
 export const oceanSwell = (x:number,z:number,time:number) => swell.heightAt(x,z,time);
-export const oceanSwellNode = (point:any,time:any):any => swell.heightNode({point,time});
+export const oceanSwellNode = (point:Node<"vec2">,time:Node<"float">):Node<"float"> => swell.heightNode({point,time});
 
 /**
  * The trade-wind sea riding on that swell, simulated on the GPU (`SpectralOcean`): a fetch-limited
@@ -52,7 +52,7 @@ const CAPILLARY = { near: .0048, far: .007, from: 30, to: 500 }, SLOPE_TABLE = {
 
 export function createOcean({add,rippleHeight,rippleNormal,rippleFoam,rippleFlow}: {
   add: (object: import("three").Object3D) => unknown;
-  rippleHeight?: (point:any)=>any; rippleNormal?: (point:any)=>any; rippleFoam?: (point:any)=>any; rippleFlow?: (point:any)=>any;
+  rippleHeight?: (point:Node<"vec2">)=>Node<"float">; rippleNormal?: (point:Node<"vec2">)=>Node<"vec2">; rippleFoam?: (point:Node<"vec2">)=>Node<"float">; rippleFlow?: (point:Node<"vec2">)=>Node<"vec2">;
 }) {
   const origin=uniform(new Vector2()),time=uniform(0),sun=vec3(SUN_DIRECTION);
   const ships=Array.from({length:20},()=>new Vector4(1e8,1e8,0,0));
@@ -65,7 +65,7 @@ export function createOcean({add,rippleHeight,rippleNormal,rippleFoam,rippleFlow
   const maps=new SeaMaps(sea,{foamHalfLife:FOAM.halfLife,foamThreshold:FOAM.threshold,foamGain:FOAM.gain,foamCascades:FOAM.cascades});
   add(sea);add(maps);
   const texelOf=(c:number)=>SEA_PATCHES[c]/SEA_GRID;
-  const glitter=uniformArray(Array.from(slopeVarianceTable(energy,{...SLOPE_TABLE,nearest:texelOf(SEA_PATCHES.length-1)})),"float");
+  const glitter=uniformArray<"float">(Array.from(slopeVarianceTable(energy,{...SLOPE_TABLE,nearest:texelOf(SEA_PATCHES.length-1)})),"float");
   // The mirrored pass is a second draw of the world, and on this scene it is a draw-call bill, not
   // a pixel one: at 68 airborne aircraft it submitted 911 of the frame's 1,965 calls and cost 10 ms
   // on the one frame in five it ran, which is the whole of the AC-23 gap. Halving its resolution
@@ -124,8 +124,8 @@ export function createOcean({add,rippleHeight,rippleNormal,rippleFoam,rippleFlow
     const footprint = world.dFdx().length().max(world.dFdy().length()).toVar();
     const worldPos=vec3(world.x,worldHeight,world.y);
     const distance=cameraPosition.sub(worldPos).length();
-    const analytic:any=swell.normalNode({point:world,time});
-    const impact:any=rippleNormal?rippleNormal(world):vec2(0);
+    const analytic=swell.normalNode({point:world,time});
+    const impact=rippleNormal?rippleNormal(world):vec2(0);
     // How much of a wave a pixel can still resolve. Past a ~4 m footprint the swell is sub-pixel and
     // the texture ripples mip to flat, which is what turned every sea beyond ~130 m into a mirror.
     // The lost slope does not vanish physically, it becomes roughness — so it is spent as roughness.
@@ -158,7 +158,7 @@ export function createOcean({add,rippleHeight,rippleNormal,rippleFoam,rippleFlow
     const tableIndex=area.max(texelOf(SEA_PATCHES.length-1)).div(texelOf(SEA_PATCHES.length-1)).log()
       .div(Math.log(SLOPE_TABLE.farthest/texelOf(SEA_PATCHES.length-1))).clamp(0,1).mul(SLOPE_TABLE.count-1);
     const lower=tableIndex.floor();
-    const unresolved=mix(glitter.element(lower.toUint()) as any,glitter.element(lower.add(1).min(SLOPE_TABLE.count-1).toUint()) as any,tableIndex.sub(lower));
+    const unresolved=mix(glitter.element(lower.toUint()),glitter.element(lower.add(1).min(SLOPE_TABLE.count-1).toUint()),tableIndex.sub(lower));
     const capillary=smoothstep(CAPILLARY.from,CAPILLARY.to,distance).mul(CAPILLARY.far).add(CAPILLARY.near);
     const roughness = pixelVariance.mul(1.8).add(unresolved.max(0)).add(capillary).sqrt().sqrt().toVar();
     // The sky the waves actually face: the reflected ray at the filtered roughness. Sampling along the

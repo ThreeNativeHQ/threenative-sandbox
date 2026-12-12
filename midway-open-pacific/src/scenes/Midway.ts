@@ -4,6 +4,7 @@ import { Vector3 } from "three";
 import type { ICtx } from "@threenative/core";
 import type * as T from "three";
 import { Battle } from "../sim/battle.js";
+import type { IShip } from "../sim/entities.js";
 import { LOADOUTS } from "../sim/armament.js";
 import { ASSIGNMENTS, type Assignment } from "../sim/sortie.js";
 import { clamp, distance2 } from "../sim/math.js";
@@ -609,7 +610,7 @@ export class Midway extends Scene<GameState, undefined> {
     if ((this.publishTick += 1) % 6 === 0) this.publish();
     const p = b.player;
     const onShip = p.mode === "deck" || p.mode === "launch" || p.mode === "arrest" || p.mode === "service";
-    const nearShip = onShip || b.ships.some((s: any) => s.team === "us" && s.kind === "carrier" && !s.sunk && distance2(s, p) < 1800 * 1800);
+    const nearShip = onShip || b.ships.some((s: IShip) => s.team === "us" && s.kind === "carrier" && !s.sunk && distance2(s, p) < 1800 * 1800);
     this.world.camera.getWorldPosition(this.camPos);
     this.audio.update(
       {

@@ -1,3 +1,4 @@
+import type { IShip } from "../sim/entities.js";
 /**
  * Deck height under a world point, or `-Infinity` over open water.
  *
@@ -15,7 +16,7 @@ export function createHullQuery() {
   const hulls: Hull[] = [];
   let count = 0;
   return {
-    cache(vessels: any[]) {
+    cache(vessels: IShip[]) {
       count = 0;
       for (const s of vessels) {
         if (s.sunk || (s.kind === "sub" && !s.surfaced)) continue;
