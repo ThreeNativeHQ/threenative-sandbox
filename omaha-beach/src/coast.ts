@@ -580,9 +580,6 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     } else run = standIn(b, i)
     return { b, run, fine, fall: null as ReturnType<typeof createRagdoll>, settled: false }
   })
-  function shadeGround(x: number, z: number) {
-    piece(scene, shadowMat, x, ground(x, z) + 0.04, z, 0.76, 1, 0.46, disc).rotation.x = 0.05
-  }
   const crate = import.meta.env.HAS_CRATE ? (await gltf.loadAsync('/local/crate.glb')).scene : null
   function setDown(model: T.Group, x: number, y: number, z: number, width: number) {
     const box = new T.Box3().setFromObject(model),
@@ -623,9 +620,10 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
   piece(scene, steel, -0.72, post + 1.65, -92.5, 0.045, 3.9, 0.045)
   piece(scene, khaki, -0.72, post + 3.25, -92.5, 0.6, 0.37, 0.02)
   const deliveries = [0,1,2,5,6]
-  const markers = deliveries.map(index => {
-    const [x,z]=route[index]
-    const bag = piece(scene, canvas, +x, ground(+x, +z) + 0.246, +z, 0.86, 0.54, 0.58)
+  const markers = deliveries.map(() => {
+    const marker = new T.Group()
+    scene.add(marker)
+    const bag = piece(marker, canvas, 0, 0.246, 0, 0.86, 0.54, 0.58)
     bag.castShadow = true
     bag.receiveShadow = true
     for (const s of [-0.3, 0.3]) {
@@ -635,8 +633,8 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     piece(bag, canvas, 0, 0.34, 0.51, 1, 0.29, 0.07)
     piece(bag, leather, 0, 0.59, 0, 0.28, 0.055, 0.06)
     for (const s of [-1, 1]) piece(bag, leather, s * 0.13, 0.55, 0, 0.047, 0.13, 0.06)
-    shadeGround(bag.position.x, bag.position.z)
-    return bag
+    piece(marker, shadowMat, 0, 0.04, 0, 0.76, 1, 0.46, disc).rotation.x = 0.05
+    return marker
   })
   // One instanced draw for small, ballistic arcs of water near the moving cast and hulls.
   const mist = new T.InstancedMesh(
@@ -701,6 +699,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     lean: number,
     battle: Battle,
     step: number,
+    itinerary: typeof route,
     impact: (x: number, z: number) => void,
   ) => {
     // The bluff occludes all inland hedgerows at beach level.
@@ -735,7 +734,11 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       b.rotation.x = Math.atan((front - back) / 8)
       b.rotation.z = 0.025 * sin(t * 2 + x)
     }
-    markers.forEach((o, i) => (o.visible = deliveries[i] >= step))
+    markers.forEach((o, i) => {
+      const [x, z] = itinerary[deliveries[i]]
+      if (o.position.x !== x || o.position.z !== z) o.position.set(+x, ground(+x, +z), +z)
+      o.visible = deliveries[i] >= step
+    })
     view(dt, first, moving, sprinting, wading, focus, lean)
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),

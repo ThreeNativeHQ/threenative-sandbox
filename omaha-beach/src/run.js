@@ -1,17 +1,26 @@
 import { avoidRocks } from './rocks.js'
-import { bunkers, solids as buildings } from './inland-layout.js'
+import { bunkers, rooms, solids as buildings } from './inland-layout.js'
 import { Battle } from './battle.js'
+const { home: [houseX, houseZ, halfWidth, halfDepth] } = rooms.find(r => r.home[0] < 0)
+const doorZ = houseZ + halfDepth
+const entrance = [houseX, doorZ + 1.25, 'Enter the ledger cottage']
+const exit = [houseX, doorZ + 1.25, 'Return to the square']
 export const route = [
   [-6, 5, 'Recover the field orders'],
   [16, -31, 'Collect the signal book'],
   [-13, -55, 'Find the missing courier'],
   [0, -92, 'Deliver to the radio post'],
   [42, -111, 'Survey the coast'],
-  [90, -150, 'Recover the route map'],
-  [119, -184, 'Reach the village relay'],
-  [5, -230, 'Signal from the church'],
-
+  [90, -150, 'Take the Colleville road'],
+  [119, -184, 'Reach Colleville relay'],
+  [5, -230, 'Reach Saint-Laurent'],
+  [houseX, houseZ, 'Read the cottage ledger'],
+  [5, -230, 'Signal Lark from church'],
 ]
+export const westRoute = route.slice()
+westRoute[5] = [-97, -131, 'Take the Vierville road']
+westRoute[6] = [-112, -193, 'Reach Vierville relay']
+const actions = { 4: 'SURVEY COAST', 8: 'READ LEDGER', 9: 'TRANSMIT TO LARK' }
 export const blocks = []
 for (let i = -18; i <= 18; i++)
   for (let j = 0; j < 6; j++) {
@@ -70,7 +79,7 @@ function avoid(unit, tanks) {
   if (row) for (const s of row) separate(unit, s[0], s[1], s[2])
   for (const tank of tanks) separate(unit, tank.x, tank.z, 2.45)
 }
-const checkpointTime = step => step === 4 ? 75 : 55
+const checkpointTime = step => step === 4 ? 75 : 70
 
 export class Run {
   battle = new Battle(wrecks)
@@ -93,22 +102,34 @@ export class Run {
   aid = 0
   interaction = 0
   checkpoint = 0
+  route = route
+  switchRelay() {
+    if (this.status === 'Running' && this.step === 5)
+      this.route = this.route === route ? westRoute : route
+  }
+  get waypoint() {
+    const inHouse = Math.abs(this.x - houseX) < halfWidth && this.z <= doorZ + 0.55 && this.z > houseZ - halfDepth
+    if (this.step === 8 && !inHouse && (Math.abs(this.x - houseX) > 0.26 || this.z > doorZ + 1.6)) return entrance
+    if (this.step === 9 && inHouse) return exit
+    return this.route[Math.min(this.step, this.route.length - 1)]
+  }
   retry(){
     const run=new Run()
     if(this.status==='Time expired' && this.checkpoint){
       run.checkpoint=run.step=this.checkpoint
-      run.x=+route[run.step-1][0]
-      run.z=+route[run.step-1][1]+1.2
+      run.route = this.route
+      run.x=+run.route[run.step-1][0]
+      run.z=+run.route[run.step-1][1]+1.2
       run.time = checkpointTime(run.step)
       run.wounded=this.wounded.map(p=>({...p}))
     }
     return run
   }
-  get prompt(){
-    if(this.status!=='Running'||(this.step!==4&&this.step!==7))return ''
-    const [x,z]=route[this.step]
-    if(Math.hypot(this.x-x,this.z-z)> (this.step===4?1.35:3))return ''
-    return this.step===4?'SURVEY COAST':'TRANSMIT ORDERS'
+  get prompt() {
+    if (this.status !== 'Running' || !actions[this.step]) return ''
+    const [x,z] = this.route[this.step]
+    if (Math.hypot(this.x-x,this.z-z) > (this.step === 9 ? 3 : 1.35)) return ''
+    return actions[this.step]
   }
   get patient() {
     if (this.status !== 'Running') return
@@ -172,12 +193,14 @@ export class Run {
       separate(t, this.x, this.z, 1.15)
       avoidRocks(t)
     }
-    const [x, z] = route[this.step]
-    if(this.step===4||this.step===7){
+    const [x, z] = this.route[this.step]
+    if (actions[this.step]) {
       this.interaction=this.prompt && aidHeld ? this.interaction+dt/1.2 : 0
       if(this.interaction < 1-1e-9)return
       this.interaction=0
     }else if(Math.hypot(this.x-x,this.z-z)>(this.step===3?1.7:2.5))return
+    // Vierville adds about 95 m of travel. Award the detour once, at pickup.
+    if (this.step === 5 && this.route === westRoute) this.time += 15
     this.step++
     if(this.step===4 || this.step===7){
       this.checkpoint=this.step

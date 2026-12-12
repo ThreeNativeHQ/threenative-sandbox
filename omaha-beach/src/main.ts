@@ -4,6 +4,7 @@ import './style.css'
 import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
 import * as T from 'three'
 import { Run, route } from './run.js'
+import { ledger } from './inland-layout.js'
 import { coast, ground } from './coast.js'
 
 const get = (s: string) => document.querySelector<HTMLElement>(s)!
@@ -35,6 +36,7 @@ class Landing extends Scene<State, undefined> {
   playing = false
   map = false
   sound!:Awaited<ReturnType<typeof soundscape>>
+  reading = 0
   lean = 0
   surveyYaw=0
   surveyPitch=0
@@ -66,8 +68,8 @@ class Landing extends Scene<State, undefined> {
       if (this.run.status !== 'Running') {
         this.run = this.run.retry()
         this.checkpointUntil=0
-        this.lean=this.surveyPitch=this.surveyYaw=0
-        this.yaw = this.run.step===4?1.15:this.run.step===7?-1.17:0
+        this.reading=this.lean=this.surveyPitch=this.surveyYaw=0
+        this.yaw = this.run.step===4?1.15:this.run.step===7?(this.run.route===route?-1.17:1.25):0
         this.pitch = -0.04
         this.clock = 0
         this.savedUntil = 0
@@ -93,10 +95,11 @@ class Landing extends Scene<State, undefined> {
     if (this.playing && input.justPressed('KeyM')) this.map = !this.map
     if (this.playing && input.justPressed('KeyP')) this.playing = false
     const active = this.playing
+    if (active && input.justPressed('KeyQ')) r.switchRelay()
     this.focus =
       active && !this.map ? T.MathUtils.damp(this.focus, input.pressed('focus') ? 1 : 0, 16, dt) : 0
     const lens = camera as T.PerspectiveCamera
-    const fov = 68 - Math.max(18 * this.focus, this.map ? 0 : 8 * this.lean)
+    const fov = 68 - Math.max(18 * this.focus, this.map ? 0 : Math.max(8 * this.lean, 34 * this.reading))
     if (Math.abs(lens.fov - fov) > 0.001) {
       lens.fov = fov
       lens.updateProjectionMatrix()
@@ -122,11 +125,14 @@ class Landing extends Scene<State, undefined> {
       moving = !!(dx || dz)
       const saved = r.rescued
       const gait = r.gait, previous = r.step
-      const targetYaw = r.step === 4 ? 2.615 : Math.atan2(5 - r.x, r.z + 232.1)
+      const reading = r.step === 8
+      const targetYaw = reading ? -Math.PI / 2 : r.step === 4 ? 2.615 : Math.atan2(5 - r.x, r.z + 232.1)
+      const targetPitch = reading ? -Math.atan2(0.7, 0.85) : r.step === 4 ? -.245 : -.29
       const survey=r.prompt && keys.has('KeyE') && !this.map
+      this.reading = T.MathUtils.damp(this.reading, survey && reading ? 1 : 0, 8, dt)
       this.lean = T.MathUtils.damp(this.lean, survey && r.step === 4 ? 1 : 0, 8, dt)
       this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
-      this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?(r.step === 4 ? -.245 : -.29)-this.pitch:0,9,dt)
+      this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?targetPitch-this.pitch:0,9,dt)
       r.advance(dt, dx * c - dz * s, dx * s + dz * c, keys.has('ShiftLeft'), keys.has('KeyE')&&!this.map)
       moving = r.gait > gait
       this.sound.move(gait, r, previous)
@@ -145,7 +151,12 @@ class Landing extends Scene<State, undefined> {
       button.textContent = r.status === 'Running' ? 'Resume' : r.status==='Time expired'&&r.checkpoint?'Retry checkpoint':'Retry landing'
       get('p').textContent = r.step + ' of '+route.length+' objectives · ' + r.rescued + ' aided'
     }
-    const [x, z, label] = route[Math.min(route.length-1,r.step)]
+    const [x, z, label] = r.waypoint
+    const choice = get('#relay')
+    const hint = r.step === 5 ? (r.route === route ? 'Q  /  Switch to Vierville' : 'Q  /  Switch to Colleville   ·   Vierville pickup +15 s')
+      : r.step === 9 ? 'CALL SIGN  /  LARK' : ''
+    if (choice.hidden !== !hint) choice.hidden = !hint
+    if (hint) labelText('#relay', hint)
     const height = ground(r.x, r.z)
     const climb = T.MathUtils.smoothstep(-r.z, 57, 72) * (1 - T.MathUtils.smoothstep(-r.z, 82, 90))
     if (r.status === 'Delivered') {
@@ -159,6 +170,8 @@ class Landing extends Scene<State, undefined> {
       // Lean toward the window during the survey, keeping the camera behind the sill.
       camera.position.x += (40.32 - r.x) * this.lean
       camera.position.z += (-110.07 - r.z) * this.lean
+      camera.position.x += (ledger[0] + 0.85 - r.x) * this.reading
+      camera.position.z += (ledger[1] - r.z) * this.reading
       camera.rotation.set(
         this.pitch + this.surveyPitch + 0.45 * climb * Math.cos(this.yaw),
         -this.yaw-this.surveyYaw,
@@ -207,7 +220,8 @@ class Landing extends Scene<State, undefined> {
         pin.style.top = 'calc(' + (50 - 50 * pos.y) + '% - ' + (active ? 54 : 0) + 'px)'
       })
     }
-    const point = new T.Vector3(+x, ground(+x, +z) + (r.step === 3 ? 2.15 : 2.65), +z).project(camera)
+    const pinHeight = !this.map && (r.step === 8 || (r.step === 9 && x !== 5)) ? 1.45 : r.step === 3 ? 2.15 : 2.65
+    const point = new T.Vector3(+x, ground(+x, +z) + pinHeight, +z).project(camera)
     const clamp = (a: number) => T.MathUtils.clamp(a, 7, 93)
     mark.hidden = !!r.prompt && !this.map
     mark.style.left = point.z > 1
@@ -217,7 +231,7 @@ class Landing extends Scene<State, undefined> {
     mark.style.top = T.MathUtils.clamp(point.z > 1 ? 50 : 50 - 50 * point.y, 17, maxTop) + '%'
     labelText('strong', (point.z > 1 ? 'TURN · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + ' M')
     labelText('h2', String(label))
-    labelText('section small', '0' + Math.min(route.length,r.step+1) + (r.step<4?'  /  FIELD RUNNER':'  /  INLAND RELAY'))
+    labelText('section small', String(Math.min(route.length,r.step+1)).padStart(2,'0') + (r.step<4?'  /  FIELD RUNNER':'  /  INLAND RELAY'))
     labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
     const stamina = document.querySelector('progress')!
     if (stamina.value !== r.energy) stamina.value = r.energy
@@ -230,9 +244,10 @@ class Landing extends Scene<State, undefined> {
       keys.has('ShiftLeft') && r.energy > 0,
       r.z > 4,
       this.focus,
-      this.lean,
+      Math.max(this.lean, this.reading),
       r.battle,
       r.step,
+      r.route,
       (x, z) => {
         const d = Math.hypot(r.x - x, r.z - z)
         this.sound.boom(x,Math.max(0,ground(x,z))+1,z)
@@ -251,6 +266,7 @@ const game = defineGame<State>({
   input: {
     focus: { mouseButtons: [2] },
     KeyM: { keys: ['KeyM'] },
+    KeyQ: { keys: ['KeyQ'] },
     KeyP: { keys: ['KeyP'] },
     Enter: { keys: ['Enter'] },
     aim: { pointerRelative: true, captureOnClick: false },

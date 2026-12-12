@@ -287,3 +287,13 @@ The sky seam remained when particles were disabled. Hiding individual geometry i
 Chrome DevTools profile 172 measured 85.6, 86.6, 93.7 and 89.0 FPS in the surf, at the lookout, in the village and at the church. The respective p95 render intervals were 42.4, 42.5, 41.2 and 42.9 ms. The 16.67 ms target remains open. The profile predates the final sector label adjustment.
 
 The landing map initially failed both clearance checks. The labels covered roofs and a casualty marker crossed the objective. A scan of all eight route markers then exposed an overlap with Easy Green. The sector names now sit nearer the water. Run 173 showed that the scripted map toggle skipped a key release and left the overview open. The replay now checks both the release and the return to first person. Run 174 passed the eight objectives, rescue, interior floor checks, pause, timeout and restart. All 41 tests and the typed production build passed with existing bundle and dependency warnings. The villages still have regular building footprints, and the far tree line needs more variation.
+
+## Vierville and the ledger
+
+The ten-objective route branches at the lookout. Q changes the destination until the first road pickup. The western route added about 95 m and left only nine seconds before the relay at walking speed. Its pickup now adds 15 seconds once. Both branches lead through the Saint-Laurent cottage. Holding E brings the ledger into view and reveals the call sign used at the church.
+
+The first inspection test caught the closed book. The reviewer could read the replacement but flagged identical façades. Cart doors, loft shutters and offset entrances now vary the frontage. A follow-up review found a wall blocking the edge of the cart doors. The gate clearance test failed at x = −14 before moving the wall and passed afterward.
+
+Chrome DevTools run 183 at 1440 × 810 on NVIDIA Turing averaged 80.9 FPS at the surf, 78.7 at the lookout, 100.4 in the village and 90.9 at the church. The four views drew 1.02–2.81 million triangles and 130–399 calls per frame. Frame times at the 95th percentile were 39.6–42.6 ms. The low-draw control measured 18.6–19.4 ms. Both exceeded 16.67 ms.
+
+The western playtest 182 and eastern playtest 184 completed the route, timeout, restart and pause checks. The reviewer confirmed both jambs were clear in 184. All 45 tests passed. The production build passed with bundler warnings. The local gallery decoded 96 stills plus 24 effect frames.

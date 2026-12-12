@@ -87,6 +87,9 @@ export const rooms = homes.map((home) => {
   ]
   return { home, jamb, wall, table, hearth, cupboard, solids: [...walls, ...furniture] }
 })
+const { table } = rooms.find(room => room.home[0] < 0)
+export const ledger = [table[0] + 0.47, table[1] - 0.04]
+
 export const church = [5, -248, 4.9, 9]
 export const churchyard = [
   [1.2, -236.1, 1.25, 0.24],
@@ -95,7 +98,7 @@ export const churchyard = [
   [7.1, -259.3, 8.34, 0.24],
   [-1.0, -253.65, 0.24, 5.35],
   [-20, -216, 0.23, 2.1],
-  [-14, -217.6, 3.5, 0.23],
+  [-14.4, -217.6, 3.1, 0.23],
   [25.4, -229, 6.1, 0.23],
   [26.1, -217.6, 0.23, 3.15],
   [4.6, -208.6, 0.22, 6.45],

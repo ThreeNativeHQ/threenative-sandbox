@@ -22,7 +22,7 @@ import {
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { InstancedModel } from '@threenative/core'
-import { rooms, houses, church, churchyard, graves, market, lookout, roads, villages, isLane } from './inland-layout.js'
+import { rooms, ledger, houses, church, churchyard, graves, market, lookout, roads, villages, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
 const bendEast = (v: number) => Math.sin(v * 0.031) * 7
@@ -284,7 +284,7 @@ export async function inland(
   const loader = new GLTFLoader(),
     maps = new T.TextureLoader()
   const surface = (id: string) => maps.loadAsync('/village/' + id + '.jpg')
-  const [render, stone, stoneN, slateMap, slateN, wood, woodN, concrete, bush, oak, props] =
+  const [render, stone, stoneN, slateMap, slateN, wood, woodN, page, concrete, bush, oak, props] =
     await Promise.all([
       surface('plastered_wall_03'),
       surface('plaster_stone_wall_02'),
@@ -293,6 +293,7 @@ export async function inland(
       surface('roof_slates_03_nor_gl'),
       surface('wood_planks_grey'),
       surface('wood_planks_grey_nor_gl'),
+      surface('ledger'),
       maps.loadAsync(
         import.meta.env.HAS_SAND ? '/local/german-concrete-bunker.jpg' : '/cracked_concrete_wall.jpg',
       ),
@@ -657,8 +658,15 @@ export async function inland(
     const surface = y + 0.9475, pair = room === rooms[0]
     const cream = 0xd6c3a6, rim = pair ? 0x446985 : 0x934c37
     if (!pair) {
-      piece(tx + 0.4, surface + 0.005, tz, 0.34, 0.01, 0.25, 0xf9ebbe, 0, trim, 0.2)
-      piece(tx + 0.47, surface + 0.044, tz - 0.04, 0.25, 0.068, 0.31, 0x803f28, 0, joinery, -0.15)
+      const [lx, lz] = ledger
+      const pages = new T.PlaneGeometry()
+      page.colorSpace = T.SRGBColorSpace
+      page.anisotropy = 4
+      finishes.set(pages, new T.MeshBasicMaterial({ map: page, color: 0xc9bfae }))
+      const yaw = Math.PI / 2 - 0.075
+      piece(lx, surface + 0.01, lz, 0.67, 0.02, 0.43, 0x71351f, 0, joinery, yaw)
+      piece(lx, surface + 0.035, lz, 0.64, 0.03, 0.4, cream, 0, trim, yaw)
+      piece(lx, surface + 0.052, lz, 0.64, 0.4, 1, 0xffffff, -Math.PI / 2, pages, yaw)
     }
     const bx = tx - 0.12, bz = tz + 0.08, cider = 0x435233
     piece(bx, surface + 0.002, bz, 0.26, 1, 0.26, 0xffffff, 0, contact)
@@ -851,10 +859,28 @@ export async function inland(
       piece(pipe, y + h/2 - 0.16, edge + sign * 0.152, 0.1, h - 0.28, 0.105, 0x454843, 0, corner)
       for (let dy = 0.54; dy < h - 0.3; dy += 1.8)
         piece(pipe, y + dy, edge + sign * 0.112, 0.16, 0.057, 0.25, 0x38342f)
+      // Give sealed farmhouses a cart entrance or an asymmetric two-bay frontage.
+      const plan = room || burning ? 0 : Math.abs(Math.round(x * 3 + z)) % 4
       for (let level = 0; level < h - 2; level += 3) {
         for (const bay of [-1, 0, 1]) {
-          const door = level === 0 && bay === 0
-          const cx = x + bay * w * 0.64,
+          if (plan === 3 && bay === 0) continue
+          if (plan === 1 && bay <= 0) {
+            if (bay === 0) continue
+            const mid = x - 0.36 * w, half = level ? 0.66 : 1.32
+            const cy = y + (level ? 4.53 : 1.38), height = level ? 1.48 : 2.76
+            piece(mid, cy + height / 2 + 0.12, edge + sign * 0.1,
+              half * 2 + 0.52, 0.24, 0.38, 0x8e7258, 0, joinery)
+            for (const side of [-1, 1]) {
+              const at = mid + side * half / 2
+              piece(mid + side * (half + 0.09), cy, edge + sign * 0.09, 0.18, height, 0.32, sill, 0, corner)
+              piece(at, cy, edge + sign * 0.068, half - 0.018, height, 0.14, 0x926345, 0, joinery)
+              for (const row of [-1, 1])
+                piece(at, cy + row * height * 0.32, edge + sign * 0.15, half, 0.092, 0.052, 0x3e3731, 0, joinery)
+            }
+            continue
+          }
+          const door = level === 0 && bay === (plan === 3 ? -1 : plan === 2 ? 1 : 0)
+          const cx = x + bay * w * (plan === 3 ? 0.46 : 0.64),
             cy = y + level + (door ? 1 : 1.71)
           const out = (d: number) => edge + sign * d
           const top = cy + (door ? 1.18 : 0.77)

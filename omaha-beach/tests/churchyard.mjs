@@ -41,3 +41,12 @@ test('Saint-Laurent and Colleville doorways admit the player while the walls and
     assert.ok(run.x < x - 0.5 && run.x > x - w + 1, 'Walked through table')
   }
 })
+
+test('the Saint-Laurent cart entrance clears both gateposts', () => {
+  const [x, , w] = houses.find(([x,z]) => x === -8 && z === -213)
+  const center = x - w * 0.36
+  for (const [a,z,u] of solids) {
+    if (z === -217.6 || z === -219)
+      assert.ok(Math.abs(a - center) - u >= 1.6, 'cart entrance blocked at ' + a)
+  }
+})

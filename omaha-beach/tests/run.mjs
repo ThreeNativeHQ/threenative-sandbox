@@ -1,12 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Run, route } from '../src/run.js'
-test('dispatches must arrive in sequence before the deadline', () => {
+for (const west of [false, true]) test('complete the ' + (west ? 'western' : 'eastern') + ' dispatches before the deadline', () => {
   const r = new Run()
   r.advance(1, 0, 0)
   assert.equal(r.step, 0)
-  for (const [index, [x,z]] of route.entries()) {
+  for (const index of route.keys()) {
+    if (index === 5 && west) r.switchRelay()
     for (let i = 0; i < 2600 && r.step === index; i++) {
+      const [x,z] = r.waypoint
       const d = Math.hypot(x - r.x, z - r.z)
       r.advance(1 / 60, d > .12 ? (x-r.x)/d : 0, d > .12 ? (z-r.z)/d : 0, false, true)
     }
@@ -60,7 +62,7 @@ test('radio creates an inland checkpoint and a timed-out runner can resume', () 
 
 test('lookout survey and last transmission require sustained interaction',()=>{
   const r=new Run()
-  for (const i of [4,7]) {
+  for (const i of [4,8,9]) {
     r.step=i
     ;[r.x,r.z]=route[i]
     r.advance(.25,0,0)
@@ -232,4 +234,47 @@ test('the runner stays outside the eight closed bluff structures without blockin
     r.advance(1/60, 0, 0)
     assert.ok(Math.hypot(r.x - x, r.z - z) < 0.001, 'blocked path at ' + x)
   }
+})
+
+test('western dispatch locks at pickup and survives a relay retry', () => {
+  const r = new Run()
+  r.switchRelay()
+  assert.equal(r.route, route)
+  r.step = 5
+  r.switchRelay()
+  assert.equal(r.route[6][0], -112)
+  ;[r.x,r.z] = route[5]
+  r.advance(1/60,0,0)
+  assert.equal(r.step,5)
+  for (const i of [5,6]) {
+    ;[r.x,r.z] = r.route[i]
+    const before = r.time
+    r.advance(1/60,0,0)
+    if (i === 5) assert.ok(Math.abs(r.time - before + 1/60 - 15) < 1e-6)
+    r.switchRelay()
+    assert.equal(r.route[6][0], -112)
+    assert.equal(r.step,i+1)
+  }
+  r.advance(200,0,0)
+  const retry = r.retry()
+  assert.equal(retry.step,7)
+  assert.equal(retry.route,r.route)
+  assert.equal(retry.x,-112)
+})
+
+test('the ledger must be read indoors and the exit marker guides the runner back outside', () => {
+  const r = new Run()
+  r.step = 8
+  ;[r.x,r.z] = r.waypoint
+  r.advance(1.3,0,0,false,true)
+  assert.equal(r.step,8)
+  assert.equal(r.prompt,'')
+  ;[r.x,r.z] = route[8]
+  assert.equal(r.prompt,'READ LEDGER')
+  r.advance(1.2,0,0,false,true)
+  assert.equal(r.step,9)
+  assert.ok(r.waypoint[1]>-230)
+  r.z = -228
+  assert.equal(r.waypoint,route[9])
+  assert.equal(r.status,'Running')
 })
