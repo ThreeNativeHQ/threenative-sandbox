@@ -1,0 +1,402 @@
+import { wrecks } from './run.js'
+import { roofFires } from './inland.js'
+import type { Battle } from './battle.js'
+import * as T from 'three'
+import { MeshBasicNodeMaterial } from 'three/webgpu'
+import { attribute, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
+
+export async function effects(
+  scene: T.Scene,
+  ground: (x: number, z: number) => number,
+  model: T.Group,
+  camera: T.Camera,
+  armor: T.Group,
+) {
+  const loader = new T.TextureLoader()
+  const pose = new T.Object3D()
+  const right = new T.Vector3()
+  // A fine turbulent edge breaks up the very soft stock cloud atlas.
+  const grains = new Uint8Array(128 * 128 * 4)
+  let seed = 1944
+  for (let i = 0; i < grains.length; i++) {
+    seed = (seed * 16807) % 2147483647
+    grains[i] = seed % 256
+  }
+  const grain = new T.DataTexture(grains, 128, 128, T.RGBAFormat)
+  grain.wrapS = grain.wrapT = T.RepeatWrapping
+  grain.magFilter = grain.minFilter = T.LinearFilter
+  grain.needsUpdate = true
+  // A single draw per Unity Labs atlas. Each instance carries its own frame and fade.
+  async function atlas(file: string, cols: number, rows: number, capacity: number, order: number) {
+    const map = await loader.loadAsync('/vfx/' + file + '.webp')
+    map.colorSpace = T.SRGBColorSpace
+    const plane = new T.PlaneGeometry()
+    const frames = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(
+      T.DynamicDrawUsage,
+    )
+    plane.setAttribute('atlasFrame', frames)
+    const frame = attribute('atlasFrame', 'vec4')
+    // Warp the cloud silhouette inside its atlas cell. The turbulence follows each puff.
+    const cellUV = file === 'cloud02'
+      ? uv().add(texture(grain, uv().mul(0.061)).rg.sub(0.5).mul(0.17)).clamp(0.012, 0.988)
+      : uv().mul(0.98).add(0.01)
+    const pixel = texture(map, cellUV.add(frame.xy).div(vec2(cols, rows)))
+    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+    if (file === 'cloud02') {
+      const grit = texture(grain, uv().mul(0.36)).r.sub(0.5)
+      const density = pixel.a.mul(1.14).add(grit.mul(0.29)).sub(0.21).clamp(0, 1)
+      const tint = frame.z.lessThan(0).select(vec3(1, 0.78, 0.57), vec3(1, 0.99, 0.98))
+      const lit = pixel.rgb.mul(frame.z.abs()).mul(grit.mul(0.48).add(1)).mul(tint)
+      material.colorNode = vec4(lit, density.mul(frame.w))
+    } else if (file === 'explosion02hd') {
+      const hot = pixel.rgb.mul(vec3(1, 0.44, 0.17)).mul(frame.z)
+      material.colorNode = vec4(hot, pixel.a.mul(frame.w))
+    } else material.colorNode = vec4(pixel.rgb.mul(frame.z), pixel.a.mul(frame.w))
+    const mesh = new T.InstancedMesh(plane, material, capacity)
+    mesh.frustumCulled = false
+    mesh.renderOrder = order
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    scene.add(mesh)
+    return {
+      reset() {
+        mesh.count = 0
+      },
+      add(
+        x: number,
+        y: number,
+        z: number,
+        w: number,
+        h: number,
+        f: number,
+        light: number,
+        alpha: number,
+        rotation = 0,
+      ) {
+        if (alpha < 0.01 || mesh.count === capacity) return
+        const i = mesh.count++,
+          cell = Math.floor(f)
+        pose.position.set(x, y, z)
+        pose.quaternion.copy(camera.quaternion)
+        if (rotation) pose.rotateZ(rotation)
+        pose.scale.set(w, h, 1)
+        pose.updateMatrix()
+        mesh.setMatrixAt(i, pose.matrix)
+        frames.setXYZW(i, cell % cols, rows - 1 - Math.floor(cell / cols), light, alpha)
+      },
+      upload() {
+        mesh.visible = mesh.count > 0
+        frames.needsUpdate = true
+        mesh.instanceMatrix.needsUpdate = true
+      },
+    }
+  }
+  const layers = await Promise.all([
+    atlas('cloud02', 8, 8, 640, 1),
+    atlas('flame02', 16, 4, 24, 2),
+    atlas('explosion02hd', 5, 5, 160, 3),
+  ])
+  const [smoke, fire, blast] = layers
+  const box = new T.Box3().setFromObject(model)
+  const size = box.getSize(new T.Vector3())
+  const center = box.getCenter(new T.Vector3())
+  model.position.set(-center.x, -box.min.y, -center.z)
+  const models = wrecks.map((_, i) => {
+    const body = new T.Group()
+    if (i === 2) {
+      body.add(armor)
+      armor.rotation.y = -Math.PI / 2
+      body.scale.setScalar(0.91)
+    } else {
+      body.add(model.clone())
+      body.scale.setScalar(6.6 / Math.max(size.x, size.z))
+    }
+    const paint: T.MeshStandardMaterial[] = []
+    body.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.castShadow = true
+        o.receiveShadow = true
+        o.material = o.material.clone()
+        paint.push(o.material)
+        if (o.material.map) o.material.map.anisotropy = 4
+      }
+    })
+    scene.add(body)
+    return { body, paint }
+  })
+  const up = new T.Vector3(0, 1, 0),
+    normal = new T.Vector3(),
+    corner = new T.Vector3()
+  // Soft track contact survives the low resolution of the beach-wide shadow map.
+  const footprint = new T.PlaneGeometry(7.9, 4.6, 14, 10).rotateX(-Math.PI / 2)
+  const colors = [],
+    p = footprint.attributes.position
+  for (let j = 0; j < p.count; j++) {
+    const r = (p.getX(j) / 3.95) ** 4 + (p.getZ(j) / 2.3) ** 4
+    const shade = 0.26 + 0.74 * T.MathUtils.smoothstep(r, 0.01, 1)
+    colors.push(shade, shade, shade)
+  }
+  footprint.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const contacts = new T.InstancedMesh(
+    footprint,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: T.MultiplyBlending,
+      premultipliedAlpha: true,
+      fog: false,
+    }),
+    models.length,
+  )
+  contacts.frustumCulled = false
+  scene.add(contacts)
+  const order = models.map((_, i) => i)
+  const village = scene.getObjectByName('Inland')
+  const ridge = [[-69, -77], [-38, -88], [19, -89], [56, -81]]
+    .map(([x, z]) => [x, ground(x, z), z, 1])
+  // Keep the rooftop flames in the existing atlas draw, below the ridge fires in scale.
+  const fires = ridge.concat(roofFires.map(([x, y, z], i) => [x, y, z, i ? 0.63 : 0.81]))
+  let last = 0
+  return (
+    t: number, impact: (x: number, z: number) => void, battle: Battle,
+    drop: (x: number, y: number, z: number, width: number, height: number) => void,
+  ) => {
+    for (const layer of layers) layer.reset()
+    // At the bluff several overlapping plumes used to blot out the entire fleet.
+    const haze = 1 - 0.52 * T.MathUtils.smoothstep(camera.position.y, 18, 29)
+    const distance = (i: number) => {
+      const { x, z } = battle.tanks[i]
+      return (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2
+    }
+    order.sort((a, b) => distance(b) - distance(a))
+    contacts.count = 0
+    for (const i of order) {
+      const { x, z, yaw, hp, destroyedAt } = battle.tanks[i],
+        y = ground(x, z),
+        { body, paint } = models[i]
+      const char = hp ? 0 : T.MathUtils.smoothstep(t - destroyedAt, 0, 1.2)
+      const tint = (i === 2 ? 0.7 : 0.88) * (1 - 0.75 * char)
+      const glow = hp ? 0 : Math.max(0, 1 - 2 * (battle.time - destroyedAt))
+      for (const mat of paint) {
+        mat.color.setRGB(tint + 1.2 * glow, tint * (1 - char * 0.09) + 0.26 * glow, tint * (1 - char * 0.14))
+        mat.emissive.setRGB(0.024 * glow, 0.008 * glow, 0.002 * glow)
+      }
+      normal
+        .set(ground(x - 1.65, z) - ground(x + 1.65, z), 3.3, ground(x, z - 1.65) - ground(x, z + 1.65))
+        .normalize()
+      body.quaternion.setFromUnitVectors(up, normal)
+      body.rotateY(yaw - Math.PI / 2)
+      pose.quaternion.copy(body.quaternion)
+      pose.position.set(x, y + 0.07, z)
+      pose.scale.setScalar(1 + char * 0.36)
+      pose.updateMatrix()
+      contacts.setMatrixAt(contacts.count++, pose.matrix)
+      body.rotateX(0.094 * char)
+      // Fit both track ends to the triangulated shore, including the wreck's roll.
+      let seat = y
+      for (const dx of i === 2 ? [-1.8, 1.8] : [-1.5, 2.4]) {
+        for (const side of [-1, 1]) {
+          corner.set(dx, 0, side * (i === 2 ? 1.65 : 1.27)).applyQuaternion(body.quaternion)
+          seat = Math.min(seat, ground(x + corner.x, z + corner.z) - corner.y)
+        }
+      }
+      body.position.set(x, seat - 0.09 - char * 0.07, z)
+      if (hp > 1) continue
+      const base = Math.max(0, y) + 1.42
+      if (!hp) {
+        fire.add(x, base + 1.55, z, 2.55, 5.1, (t * 25 + i * 17) % 64, 1.55, 1)
+        fire.add(x + 0.74, base + 0.72, z + 0.54, 1.7, 3.4, (t * 21 + i * 7 + 23) % 64, 1.2, 0.9, -0.17)
+      }
+      // The same offshore gust bends the thin trails sooner than the hot columns.
+      const heat = hp ? 0.24 : 0.52 + 0.48 * Math.sin(i * 3.87 + 0.7) ** 2
+      plume(x, base + 0.86, z, heat, hp ? 0.36 : 1, 14, hp ? Infinity : t - destroyedAt)
+    }
+    for (const [x, y, z, scale] of village?.visible ? fires : ridge) {
+      fire.add(x, y + 1.1 * scale, z, 3.9 * scale, 5.8 * scale, (t * 22 + Math.abs(x)) % 64, 1.8, 0.92)
+      const heat = 0.36 + 0.64 * Math.sin(x * 0.72) ** 2
+      plume(x, y + 0.6, z, heat, scale * 0.82, 18, Infinity)
+    }
+    function plume(x: number, y: number, z: number, heat: number, scale: number, count: number, age: number) {
+      const duration = 7 + heat * 6
+      for (let j = 0; j < count; j++) {
+        const f = (t / duration + j / count + Math.abs(z) * 0.31) % 1
+        if (f * duration > age) continue
+        const gust = Math.sin(0.73 * (t - f * duration) + z * 0.063)
+        const eddy = j * 4.73 + x + t * 0.32
+        const width = scale * (4.4 + f * (11 + 9 * heat)) * (1 + 0.22 * Math.cos(eddy))
+        const rise = scale * f * (0.60 + 0.4 * f) * (9 + heat * 29 + 3 * gust)
+        const drift = scale * f * (4 + f * (26 - heat * 12) + gust * 3)
+        smoke.add(
+          x + drift + width * Math.sin(eddy) * (0.09 + f * 0.28),
+          y + rise,
+          z + width * Math.cos(eddy * 1.3) * 0.22,
+          width, width * (1.33 + 0.22 * gust),
+          (t * (7 + heat * 3) + j * 19 + Math.abs(x)) % 64,
+          0.04 + (1 - heat) * 0.33 + f * 0.21,
+          (1 - f) * (0.37 + 0.38 * heat + 0.11 * gust) * haze,
+          j + Math.sin(eddy) * 0.64,
+        )
+      }
+    }
+    // Wind sweeps grit and scattered cinders through the distant earthworks.
+    for (let j = 0; j < 12; j++) {
+      const x = (j % 2 ? 1 : -1) * (22 + 8 * j),
+        z = -73 - 11 * Math.sin(j * 9)
+      const y = ground(x, z)
+      const phase = (t * 0.24 + j * 0.43) % 1
+      smoke.add(
+        x + phase * 11,
+        y + 1 + phase,
+        z,
+        12 + phase * 7,
+        5 + phase * 4,
+        (t * 10 + j) % 64,
+        -1.06,
+        0.32 * Math.sin(phase * Math.PI),
+      )
+      if (phase > 0.57) continue
+      const h = Math.sin(phase * 5.5)
+      for (let k = -2; k <= 2; k++) {
+        const height = h * (4 + 2 * Math.cos(k * 7 + j))
+        smoke.add(
+          x + phase * k * 2.6,
+          y + height * 0.48,
+          z,
+          1.2 + phase * 1.8,
+          height + 1,
+          (phase * 52 + j + k + 4) % 64,
+          -0.33,
+          0.72 * h,
+          -k * 0.31,
+        )
+        smoke.add(x + phase * k * 4, y + height * 1.18, z + 0.7, 0.14, 0.18, 7, -0.07, h, k)
+      }
+      const drift = phase * 13
+      blast.add(x + drift, y + 2 + drift * 0.34, z + 1, 4.3, 0.16, 1, 1.92, h, 0.35)
+      blast.add(x + drift, y + 2 + drift * 0.34, z + 1, 5, 0.77, 1, 1, 0.21 * h, 0.35)
+    }
+    contacts.instanceMatrix.needsUpdate = true
+    function burst(x: number, z: number, age: number, large: boolean) {
+      const y = Math.max(0, ground(x, z)),
+        water = z > 1 && !large
+      if (water) {
+        const f = age / 2
+        if (f >= 1) return
+        // Project radial motion onto the billboard so the fan opens from either shore.
+        right.set(1, 0, 0).applyQuaternion(camera.quaternion)
+        const close = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < 32 ** 2
+        const seed = x * 0.37 + z * 1.42
+        for (let j = 0; j < 22; j++) {
+          const angle = seed + j * 2.4
+          const speed = 0.5 + 0.5 * Math.sin(seed + j * 17)
+          const life = age / (1.14 + speed * 0.79)
+          if (life >= 1) continue
+          const h = 4 * life * (1 - life) * (0.8 + 2.5 * speed)
+          const r = life * (1.3 + 3.1 * Math.cos(j * 23 + seed) ** 2)
+          const dx = r * Math.cos(angle), dz = r * Math.sin(angle)
+          if (close) {
+            // Scatter the crest into the same droplet batch as hull and foot wakes.
+            for (let k = 0; k < 14; k++) {
+              const a = j * 73 + k * 17
+              const size = 0.026 + 0.032 * Math.sin(a * 3) ** 2
+              const spread = 0.86 + 0.56 * Math.cos(a)
+              drop(x + dx * spread + life * Math.sin(a), h * (1.09 + 0.38 * Math.sin(a * 5)),
+                z + dz * spread + life * Math.cos(a * 7), size, size * (1 + 2.4 * Math.abs(1 - life * 2)))
+            }
+          }
+          const tilt = Math.atan2(dx * right.x + dz * right.z, h + 0.6)
+          const width = 0.36 + (j % 4) * 0.17 + life * 1.05
+          smoke.add(
+            x + dx, h * 0.64, z + dz, width, width + h * (1.07 - life * 0.65),
+            (age * 18 + j * 11) % 64, 1.96, 0.82 * (1 - life) ** 1.5,
+            -tilt,
+          )
+        }
+        smoke.add(x, 0.25, z, 2 + f * 9, 1.5 + f, age * 18, 1.74, 0.75 * (1 - f))
+      } else {
+        const scale = large ? 1 : 0.54
+        const lift = large ? 2.1 : 0.4
+        // Skip the blown-out opening cells. Offset the hot pockets in time and space.
+        for (let j = 0; j < (large ? 4 : 1); j++) {
+          const a = age - j * 0.055
+          if (a < 0 || a >= 1.45) continue
+          const d = scale * (4.8 + 5 * Math.sqrt(a)) * (j ? 0.67 : 1)
+          blast.add(
+            x + (j ? Math.sin(j * 2) * 2 : 0) + a,
+            y + lift + scale * (0.35 + a * (3.5 + j) - j * 0.34),
+            z + (j ? Math.cos(j * 2) * 2 : 0),
+            d * (j ? 0.68 : 1), d * (0.76 + j * 0.17),
+            6 + (j % 2) + a * 12, 1.08, 0.78 * (1 - a / 1.45) * (j ? Math.min(1, a * 16) : 1), j * 2.7,
+          )
+        }
+        // Draw cool cells across the near edge in the same batch as the hot pockets.
+        if (large && age < 0.8) {
+          for (let j = 0; j < 5; j++) {
+            const side = j - 2
+            blast.add(
+              x + side * (1.05 + age), y + 1.6 + Math.sin(j * 4) * 0.51 + age * (2 + j * 0.6),
+              z + 2.3 + Math.cos(j) * 0.5, 3.2 + age * 4, 2.6 + age * 5,
+              15 + age * 10, 1, 0.46 * (1 - age / 0.8), j * 2.1,
+            )
+          }
+        }
+        const spread = Math.sqrt(age) * scale
+        for (let j = 0; j < 12; j++) {
+          const r = spread * (4 + 1.5 * Math.cos(j * 9))
+          smoke.add(
+            x + r * Math.sin(j * 7), y + 0.3 + age * 0.55, z + r * Math.cos(j * 7),
+            scale * 3 + r, scale * 2 + age, (age * 18 + j * 9) % 64,
+            -0.41, 0.8 * (1 - age / 3), Math.sin(j) * 0.22,
+          )
+          const h = spread * (4.4 + 3.6 * Math.sin(j * 21))
+          const d = scale * (2.5 + age * 3)
+          smoke.add(
+            x + r * Math.cos(j * 3) * 0.72 + age, y + lift + h * 0.72, z + r * Math.sin(j * 3),
+            d, d + h * 0.74, (age * 12 + j * 17) % 64,
+            -0.1 - 0.13 * age, 0.8 * (1 - age / 3), -0.7 * Math.cos(j * 3),
+          )
+        }
+        if (age < 1.6) {
+          for (let j = 0; j < (large ? 64 : 22); j++) {
+            const r = scale * age * (4 + 7 * Math.sin(j * 37))
+            const h = lift + scale * age * (7 + 8 * Math.cos(j * 21) - 10 * age)
+            if (h < 0) continue
+            const d = scale * (0.05 + 0.046 * (j % 5))
+            const ember = j % 4 === 0
+            const layer = ember ? blast : smoke
+            layer.add(
+              x + r * Math.sin(j * 17), y + h, z + r * Math.cos(j * 17),
+              d, d * 1.6, ember ? 1 : 8, ember ? 1.7 : 0.07, Math.min(1, 3 * ((ember ? 0.65 : 1.6) - age)), j + age * 9,
+            )
+          }
+        }
+      }
+    }
+    // Brief offshore spray, with the far impacts staggered between the near ones.
+    burst(-38, 63, (t + 2.3) % 10.4, false)
+    burst(134, 44, (t + 6.1) % 13.7, false)
+    for (const e of battle.events) {
+      const age = battle.time - e.time
+      if (e.kind === 'tank' || e.kind === 'bunker') {
+        const y = ground(e.x, e.z) + (e.kind === 'tank' ? 2.7 : e.x === 0 ? 1.4 : 3)
+        if (age < 0.24) blast.add(e.x, y, e.z, 4, 3, 5 + age * 19, 1.35, 1 - age / 0.24)
+        smoke.add(e.x + age, y + age, e.z, 2 + age, 1.6 + age, age * 17, 0.94, 0.64 - age * 0.4)
+      } else {
+        if (e.time > last) impact(e.x, e.z)
+        burst(e.x, e.z, age, e.kind === 'explosion')
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const phase = t + i * 1.63,
+        cycle = Math.floor(phase / 6.7),
+        age = phase - cycle * 6.7
+      if (age >= 3 || cycle === 0) continue
+      const x = 42 * Math.sin(7 * cycle + i * 62 + 1.5),
+        z = i < 2 ? 12 + 8 * Math.sin(cycle * 57 + i * 9) : -8 - 49 * Math.abs(Math.cos(i * 49 + cycle))
+      if (t - age > last + 1e-6) impact(x, z)
+      burst(x, z, age, false)
+    }
+    last = t
+    for (const layer of layers) layer.upload()
+  }
+}

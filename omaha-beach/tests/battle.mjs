@@ -1,0 +1,200 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { Group, Vector3 } from 'three'
+import { createServer } from 'vite'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Run } from '../src/run.js'
+import { solids, villages } from '../src/inland-layout.js'
+
+test('permanent wreck fires stay on the beach or in the landing shallows', () => {
+  for (const { x, z, hp } of new Run().battle.tanks)
+    if (!hp) assert.ok(z < 15, 'fire without a vehicle at ' + [x, z])
+})
+
+test('vehicles advance, take damage and explode once, retry restores the fleet', () => {
+  const r = new Run(),
+    b = r.battle
+  const live = b.tanks.filter((t) => t.hp > 0)
+  assert.ok(live.some((t) => t.enemy) && live.some((t) => !t.enemy))
+  const starts = live.map((t) => [t.x, t.z])
+  const seen = new Set()
+  const damaged = new Set()
+  for (let tick = 0; tick < 3800; tick++) {
+    r.advance(1 / 60, 0, 0)
+    for (const t of live) if (t.hp > 0 && t.hp < 3) damaged.add(t)
+    for (const e of b.events) if (e.kind === 'explosion') seen.add(e)
+  }
+  live.forEach((t, i) => {
+    assert.notDeepEqual([t.x, t.z], starts[i])
+    assert.ok(damaged.has(t))
+    assert.equal(t.hp, 0)
+    assert.ok([...seen].some((e) => e.x === t.x && e.z === t.z && e.time === t.destroyedAt))
+  })
+  assert.equal(seen.size, live.length)
+  assert.deepEqual(
+    new Run().battle.tanks.filter((t) => t.hp).map((t) => [t.x, t.z]),
+    starts,
+  )
+})
+
+test('bunkers fire intermittently and nearby troops on both sides react', () => {
+  const r = new Run(),
+    b = r.battle,
+    shots = new Set(),
+    sides = new Set()
+  for (let tick = 0; tick < 3000; tick++) {
+    r.advance(1 / 60, 0, 0)
+    for (const e of b.events) if (e.kind === 'bunker') shots.add(e)
+    for (const t of b.troops) if (t.mode === 'evade') sides.add(t.enemy)
+  }
+  assert.ok(shots.size >= 6 && shots.size < 30)
+  assert.deepEqual(sides, new Set([true, false]))
+})
+
+test('time out freezes combat', () => {
+  const r = new Run()
+  r.advance(100, 0, 0)
+  const frozen = structuredClone({ ...r.battle })
+  r.advance(1, 0, 0)
+  assert.deepEqual({ ...r.battle }, frozen)
+})
+
+test('moving vehicles block at current position, vacating their original spot', () => {
+  const r = new Run(),
+    vehicle = r.battle.tanks[1]
+  for (let tick = 0; tick < 400; tick++) r.advance(1 / 60, 0, 0)
+  r.x = 25
+  r.z = -41
+  r.advance(1 / 60, 0, 0)
+  assert.equal(r.z, -41)
+  for (let tick = 0; tick < 100; tick++) r.advance(1 / 60, 0, -1)
+  assert.equal(r.z, vehicle.z + 2.45)
+})
+
+test('regrouping troops spread across the beach and stay clear of the player', () => {
+  const r = new Run()
+  r.x = -1.06
+  r.z = 21.65
+  r.advance(1 / 60, 0, 0)
+  const lead = r.battle.troops[0]
+  assert.ok(Math.hypot(r.x - lead.x, r.z - lead.z) > 0.8)
+  for (let tick = 0; tick < 2400; tick++) r.advance(1 / 60, 0, 0)
+  const line = r.battle.troops.filter((t) => t.mode === 'regroup').map((t) => t.z)
+  assert.ok(Math.max(...line) - Math.min(...line) > 5)
+})
+
+test('village patrols cross the squares without entering buildings or the player', () => {
+  const r = new Run()
+  const patrols = r.battle.troops.slice(33)
+  assert.equal(patrols.length, villages.length * 2)
+  r.x = patrols[0].x
+  r.z = patrols[0].z
+  const paths = patrols.map(() => new Set())
+  for (let tick = 0; tick < 1200; tick++) {
+    r.advance(1 / 30, 0, 0)
+    patrols.forEach(({ x, z, enemy }, i) => {
+      const [a, b] = villages[Math.floor(i / 2)]
+      assert.equal(enemy, i % 2 === 1)
+      assert.ok(Math.hypot(x - a, z - b) < 10)
+      assert.ok(Math.hypot(x - r.x, z - r.z) > 1.14)
+      assert.ok(!solids.some(([u, v, w, d]) => Math.abs(x - u) < w + 0.3 && Math.abs(z - v) < d + 0.3))
+      paths[i].add(Math.floor(x))
+    })
+  }
+  assert.ok(paths.every((path) => path.size > 4))
+})
+
+test('both sides vary their movement and plant their feet for each gesture', () => {
+  const b = new Run().battle
+  // Exercise the complete animation cycles without losing the actors mid-test.
+  b.strike = () => {}
+  const states = b.troops.map(() => new Set())
+  for (let tick = 0; tick < 80 * 30; tick++) {
+    const before = b.troops.map(({ x, z }) => [x, z])
+    b.advance(1 / 30, { x: 0, z: 0 })
+    b.troops.forEach(({ x, z, action }, i) => {
+      states[i].add(action)
+      assert.equal(x !== before[i][0] || z !== before[i][1], action === 'Walk' || action === 'Run')
+    })
+  }
+  for (const enemy of [false, true]) {
+    const side = states.filter((_, i) => b.troops[i].enemy === enemy)
+    assert.deepEqual(new Set(side.flatMap((s) => [...s])), new Set(['Walk', 'Run', 'Crouch', 'Idle', 'Throw', 'Aim', 'Rifle', 'Burst']))
+    assert.ok(side.every((s) => s.size >= 5))
+  }
+})
+
+for (const file of ['public/ranger.glb', 'public/local/defender.glb'])
+test(file + ' clips keep the planted boot grounded while blending', { skip: !existsSync(file) }, async (t) => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const { createCast } = await server.ssrLoadModule('/src/cast.ts')
+  const data = readFileSync(file)
+  const end = 20 + data.readUInt32LE(12)
+  const json = JSON.parse(data.subarray(20, end))
+  json.materials = json.materials.map(() => ({}))
+  data.fill(32, 20, end)
+  data.write(JSON.stringify(json), 20)
+  const { scene, animations } = await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')
+  const pose = createCast(scene, animations)
+  const body = scene.getObjectsByProperty('isSkinnedMesh', true).find((mesh) => mesh.name.startsWith('DrawCall_0'))
+  const vertex = new Vector3()
+  for (const action of ['Run', 'Walk', 'Crouch', 'Aim', 'Rifle', 'Burst', 'Idle', 'Throw']) {
+    assert.ok(animations.some((clip) => clip.name === action), action)
+    for (let tick = 0; tick <= 12; tick++) {
+      pose({ action, phase: tick * 0.1, elapsed: tick / 60 }, 1 / 60)
+      scene.updateMatrixWorld(true)
+      let floor = Infinity
+      for (let i = 0; i < body.geometry.attributes.position.count; i++) {
+        body.getVertexPosition(i, vertex).applyMatrix4(body.matrixWorld)
+        floor = Math.min(floor, vertex.y * 0.252)
+      }
+      assert.ok(Math.abs(floor) < 0.025, action + ' floor ' + floor)
+    }
+  }
+  const root = new Group().add(scene)
+  scene.rotation.y = Math.PI
+  scene.scale.setScalar(0.252)
+  const slope = new Vector3(-0.13, 1, 0.09)
+  for (const action of ['Run', 'Walk', 'Crouch', 'Aim', 'Rifle', 'Burst', 'Idle', 'Throw']) {
+    for (let tick = 0; tick < 48; tick++) {
+      const phase = tick * Math.PI / 24
+      root.rotation.y = phase
+      const feet = pose({ action, phase, elapsed: tick / 60 }, 1 / 60, slope)
+      root.updateMatrixWorld(true)
+      let clearance = Infinity
+      let contact = Infinity
+      const p = body.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) > 0.3) continue
+        body.getVertexPosition(i, vertex).applyMatrix4(body.matrixWorld)
+        const gap = vertex.dot(slope)
+        clearance = Math.min(clearance, gap)
+        if (gap < 0.012) for (const foot of feet)
+          if (foot.y < 0.001) contact = Math.min(contact, Math.hypot(foot.x - vertex.x, foot.z - vertex.z))
+      }
+      assert.ok(Math.abs(clearance) < 0.006, action + ' slope clearance ' + clearance)
+      // Even on a flat sole with only perimeter vertices, the planted tread must
+      // reach the inner 8.5 cm of the contact shadow.
+      assert.ok(contact < 0.085, action + ' shadow misses the planted sole by ' + contact)
+      assert.equal(feet.length, 2)
+      assert.ok(Math.abs(Math.min(...feet.map(f => f.y))) < 1e-5)
+    }
+  }
+})
+
+test('a direct impact stops the actor for the fall and retry restores movement', () => {
+  const run = new Run()
+  for (const t of [run.battle.troops[9], run.battle.troops[27]]) {
+    const {x,z} = t
+    run.battle.strike(x,z)
+    assert.ok(t.down)
+    for(let i=0;i<90;i++) run.advance(1/60,0,0)
+    assert.deepEqual([t.x,t.z],[x,z])
+  }
+  assert.ok(run.retry().battle.troops.every(t => !t.down))
+})

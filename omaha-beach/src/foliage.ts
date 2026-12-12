@@ -1,0 +1,324 @@
+import { oakClearance, oakLeaves } from './inland.js'
+import { clearRocks, registerRock } from './rocks.js'
+import { isLane, trenchDepth } from './inland-layout.js'
+import * as T from 'three'
+import { MeshStandardNodeMaterial } from 'three/webgpu'
+import { bumpMap, float, normalFlat, normalViewGeometry, texture, triplanarTexture, vec3 } from 'three/tsl'
+import { InstancedModel, ScatterField3D } from '@threenative/core'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+
+function reserved(x: number, z: number, grass = false) {
+  if (trenchDepth(x, z) > 0) return true
+  if (z < -96) {
+    const edge = grass ? 0.42 + 0.28 * Math.sin(2.7*x + z) + 0.22 * Math.sin(5*z - x) : 1
+    if (isLane(x, z, edge)) return true
+  }
+  return grass ? Math.abs(x - 42) < 12 && z < -90 && z > -116 : x > 21 && x < 55 && z < -88 && z > -116
+}
+
+// Scan decimation left open edges throughout the surface, including interior seams.
+// Extend each exposed rim into the terrain, sharing its upper normals and discarding buried triangles.
+function stoneBatch(source: T.BufferGeometry, cliff = false) {
+  const p = source.attributes.position
+  const faces = source.index!.array
+  const edges = new Map<number, number>()
+  for (let i = 0; i < faces.length; i++) {
+    const a = faces[i],
+      b = faces[i % 3 === 2 ? i - 2 : i + 1]
+    const key = Math.min(a, b) * p.count + Math.max(a, b)
+    if (!edges.delete(key)) edges.set(key, i)
+  }
+  const positions: number[] = [],
+    indices: number[] = []
+  const points = new Float32Array(p.count * 3),
+    heights = new Float32Array(p.count)
+  const remap = new Int32Array(p.count * 2)
+  function vertex(i: number, layer = 0) {
+    const slot = layer * p.count + i
+    if (remap[slot] < 0) {
+      remap[slot] = positions.length / 3
+      const x = points[3 * i],
+        y = points[3 * i + 1] + (layer === 1 ? -0.6 : heights[i]),
+        z = points[3 * i + 2]
+      positions.push(x, y, layer === 1 && cliff ? z - 1.2 - 0.34 * Math.cos(3 * x) : z)
+    }
+    return remap[slot]
+  }
+  return {
+    add(ground: (x: number, z: number) => number, project: (point: T.Vector3) => void, cutoff = -0.08) {
+      const point = new T.Vector3()
+      remap.fill(-1)
+      for (let i = 0; i < p.count; i++) {
+        project(point.fromBufferAttribute(p, i))
+        heights[i] = point.y
+        point.y = ground(point.x, point.z)
+        point.toArray(points, i * 3)
+      }
+      if (!cliff) registerRock(points, heights)
+      for (let i = 0; i < faces.length; i += 3) {
+        const a = faces[i],
+          b = faces[i + 1],
+          c = faces[i + 2]
+        if (Math.max(heights[a], heights[b], heights[c]) >= cutoff)
+          indices.push(vertex(a), vertex(b), vertex(c))
+      }
+      for (const i of edges.values()) {
+        const a = faces[i],
+          b = faces[i % 3 === 2 ? i - 2 : i + 1]
+        if (Math.max(heights[a], heights[b]) >= cutoff)
+          indices.push(vertex(b), vertex(a), vertex(a, 1), vertex(b), vertex(a, 1), vertex(b, 1))
+      }
+    },
+    build() {
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+      g.setIndex(indices)
+      g.computeVertexNormals()
+      return g
+    },
+  }
+}
+
+export async function scatterCoast(
+  scene: T.Scene,
+  ground: (x: number, z: number) => number,
+  random: () => number,
+  cliffStone: T.Texture,
+) {
+  const loader = new GLTFLoader()
+  const cliff = loader.loadAsync('/coastal_cliff_02.glb')
+  const ids = ['sand_rocks_small_01', 'coast_rocks_05', 'coast_land_rocks_03', 'wild_rooibos_bush']
+  const models = await Promise.all(ids.map((id) => loader.loadAsync('/' + id + '.glb')))
+  // Project in metres so deformed scan faces and their buried rims have the same grain.
+  function stoneSurface(name: string, scale: number, tone: number) {
+    const material = new MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 0.91 })
+    material.name = name
+    const map = texture(cliffStone)
+    const stone = triplanarTexture(map, map, map, float(scale)).rgb
+    material.colorNode = stone.mul(vec3(tone, tone * 1.46, tone * 2))
+    // Folded rims can face away from their triangle winding. Blend toward the face normal at creases.
+    const normal = normalFlat.add(normalViewGeometry.mul(normalViewGeometry.dot(normalFlat).mul(3))).normalize()
+    material.normalNode = bumpMap(stone.r, float(0.54), normal)
+    return material
+  }
+  const details: T.Mesh[] = []
+  clearRocks()
+  models.forEach(({ scene: source }, i) => {
+    const bounds = new T.Box3().setFromObject(source)
+    const center = bounds.getCenter(new T.Vector3())
+    const rock = source.children[0] as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
+    const stones = new Map<number, ReturnType<typeof stoneBatch>>()
+    if (i === 3) source.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.material.color.multiplyScalar(0.41)
+        if (o.material.transparent) {
+          o.material.transparent = false
+          o.material.alphaTest = 0.42
+        }
+      }
+    })
+    source.position.set(-center.x, -bounds.min.y, -center.z)
+    const batch = i === 3 ? new InstancedModel({ source: new T.Group().add(source), cellSize: 115 }) : null
+    const count = [215, 168, 78, 295][i]
+    for (let j = 0; j < count; j++) {
+      let x = (random() - 0.5) * [180, 200, 240, 314][i],
+        z = 0,
+        scale = 1,
+        turn = random() * 6.28
+      switch (i) {
+        case 0:
+          z = -random() * 62
+          scale = 0.1 + 0.5 * random()
+          break
+        case 1:
+          z = -55 - random() * 24
+          scale = 0.45 + random()
+          break
+        case 2:
+          z = -64 - random() * 30
+          scale = 0.59 + random()
+          break
+        case 3:
+          z = -63 - random() * 94
+          scale = 0.7 + random() * 2.6
+          if (z > -98 && Math.sin(x * 0.28 + z * 0.22) + Math.cos(z * 0.51) < 0) continue
+      }
+      if (i > 0 && Math.abs(x) < [0, 4, 8, 4][i]) continue
+      if (i === 1 && j >= 115) {
+        x = (j - 141) * 7.5 + 5 * Math.sin(j * 24)
+        if (Math.abs(x) < 21) continue
+        z = -80 + Math.sin(j * 3.45) * 7
+        scale = 2.5 + random() * 2.1
+      }
+      if (!batch) {
+        // Clear the patrol path along the shingle, allowing for the rotated rock footprint.
+        const radius = (i === 1 ? 2.4 : 5) * scale
+        if (i > 0 && Math.abs(x) < 51 + radius && Math.abs(z + 66.5) < 2.5 + radius) continue
+        const cell = Math.floor(x / 85)
+        if (!stones.has(cell)) stones.set(cell, stoneBatch(rock.geometry))
+        const sin = Math.sin(turn),
+          cos = Math.cos(turn)
+        stones.get(cell)!.add(
+          ground,
+          (p) => {
+            const u = p.x * scale,
+              v = p.z * scale
+            p.set(x + u * cos + v * sin, (p.y - [0.23, 0.54, 0.71][i]) * scale, z - u * sin + v * cos)
+          },
+          -0.03 * scale,
+        )
+        continue
+      }
+      if (reserved(x, z)) continue
+      const d = 0.25
+      const normal = new T.Vector3(
+        ground(x - d, z) - ground(x + d, z),
+        2 * d,
+        ground(x, z - d) - ground(x, z + d),
+      ).normalize()
+      const up = new T.Vector3(0, 1, 0)
+      const orientation = new T.Quaternion()
+        .setFromUnitVectors(up, normal)
+        .multiply(new T.Quaternion().setFromAxisAngle(up, turn))
+      const rot = new T.Euler().setFromQuaternion(orientation)
+      batch.place({
+        position: [x, ground(x, z) - 0.07 * scale, z],
+        rotation: [rot.x, rot.y, rot.z],
+        scale,
+      })
+    }
+    const surface = batch ? null : stoneSurface(rock.material.name, [0.64, 0.29, 0.36][i], [0.49, 0.36, 0.43][i])
+    const meshes = batch
+      ? batch.build()
+      : Array.from(stones.values(), (b) => new T.Mesh(b.build(), surface!))
+    for (const mesh of meshes) {
+      mesh.castShadow = i === 1
+      details.push(mesh)
+      mesh.receiveShadow = true
+      scene.add(mesh)
+    }
+  })
+  const face = (await cliff).scene
+  face.updateMatrixWorld(true)
+  face.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return
+    const source = o.geometry.clone().applyMatrix4(o.matrixWorld).center()
+    const outcrops = stoneBatch(source, true)
+    for (const x of [-185, -151, -121, -91, -70, -49, -29, 35, 71, 106, 138, 173]) {
+      const z = -86 + Math.cos(x * 34) * 2,
+        size = 0.84 + 0.07 * Math.sin(x * 27)
+      outcrops.add(ground, (p) => {
+        const u = p.x,
+          v = p.z
+        const wx = x + u * size,
+          wz = z + v * size + Math.sin(x) * u * 0.09
+        // Sink all open side and back edges into the hill instead of leaving a scan floating above it.
+        const margin = T.MathUtils.smoothstep(Math.abs(u), 12, 20.4)
+        const back = T.MathUtils.smoothstep(-v, 1, 4.3)
+        const height =
+          p.y * size * 0.98 +
+          1.02 +
+          v * 0.12 +
+          0.28 * Math.cos(wx * 0.91) +
+          0.12 * Math.sin(wx * 2.7 + wz) -
+          5.9 * Math.max(margin, back)
+        p.set(wx, height, wz)
+      })
+    }
+    const material = stoneSurface(o.material.name, 0.24, 0.41)
+    const rock = new T.Mesh(outcrops.build(), material)
+    rock.receiveShadow = true
+    details.push(rock)
+    scene.add(rock)
+  })
+  return details
+}
+
+// Ground cover follows the player. The hedgerows stay on the skyline from the surf.
+export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) => number) {
+  const loader = new GLTFLoader()
+  const species = [
+    // preset, first LOD, candidates per m², base scale, leaf tint
+    ['drygrass', 0, 6.8, 0.74, 0xb5b7b0],
+    ['meadowgrass', 0, 10.3, 0.69, 0xc7b9cb],
+    ['tussock', 0, 1.56, 0.7, 0xc9a2c1],
+    ['thornbush', 1, 0.12, 0.63, 0xe4d1d3],
+    ['oak', 2, 0.002, 0.53, 0xe6c3db],
+    ['beech', 2, 0.002, 0.42, 0xdab6d4],
+  ] as const
+  const fields = await Promise.all(
+    species.map(async ([name, first, density, size, tint], i) => {
+      const tree = first === 2,
+        grass = first === 0
+      const levels = await Promise.all(
+        [0, 1, 2].slice(first).map(async (lod) => {
+          const { scene: model } = await loader.loadAsync('/vegetation/' + name + '-1944-lod' + lod + '.glb')
+          const meshes: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] = []
+          model.traverse((o) => {
+            if (o instanceof T.Mesh) meshes.push(o)
+          })
+          return meshes
+        }),
+      )
+      const parts = levels[0].map(({ material }, part) => {
+        if (name === 'oak' && material.name === 'foliage') {
+          return { material: oakLeaves(material), lods: [levels[0][part].geometry] }
+        }
+        if (material.name === 'foliage') {
+          material.color.setHex(tint)
+          // The baked blades have real contours. Only the leafy branches need a cutout.
+          material.alphaTest = grass ? 0 : 0.32
+        }
+        return { material, lods: levels.map((level) => level[part].geometry) }
+      })
+      const field = new ScatterField3D({
+        parts,
+        getHeight: ground,
+        density,
+        seed: 1944 + i,
+        bounds: { minX: -210, maxX: 210, minZ: tree ? -211 : -260, maxZ: tree ? -111 : -65 },
+        chunkSize: tree ? 106 : grass ? 16 : 36,
+        drawDistance: tree ? 226 : grass ? 41 : 62,
+        lodDistances: [8, 19],
+        thinStart: 9,
+        thinEnd: grass ? 39 : 82,
+        farDensity: tree ? 1 : grass ? 0.32 : 0.34,
+        maxSlope: 66,
+        alignToGround: grass,
+        castShadow: false,
+        buildBudgetMs: 0.36,
+        getDensity(x, z) {
+          const patch =
+            Math.sin(0.31 * x + 0.16 * z) + Math.cos(0.53 * z - 0.09 * x) + 0.45 * Math.sin(x * 1.8 + z * 0.7)
+          if (tree) return Math.abs(Math.sin((z - 0.13 * x + patch * 2) * 0.105)) < 0.57 ? 0.45 : 0
+          if (!grass) return patch > 0.6 ? 0.4 : 0
+          return (0.53 + patch * (i === 0 ? -0.22 : 0.19)) * Math.min(1, (-65 - z) * 0.56)
+        },
+        place({ x, z }, out) {
+          if (reserved(x, z, grass)) return false
+          if (!tree && z >= -105) {
+            if (z < -88 && Math.abs(x) < 6.5) return false
+            if (Math.abs(x) < (grass ? 1.1 : 3.5) + 0.38 * Math.sin(z * 0.62)) return false
+            if (!grass && z < -90 && z > -105) return false
+          }
+          out.y = ground(x, z) - (grass ? 0.038 : 0.14)
+          out.yaw = x * 43 + z * 17
+          out.scale = size * (1 + 0.35 * Math.sin(x * 18 - z * 23))
+          if (name === 'oak' && out.scale > oakClearance(x, z)) return false
+          if (grass && z < -105) {
+            const clump = Math.sin(x * 1.8 + z * 0.8) + Math.cos(x * 0.5 - z * 1.6)
+            out.scale *= 0.84 + 0.17 * clump
+            if (isLane(x, z, 1.36)) out.scale *= 0.53
+          }
+          return true
+        },
+      })
+      field.name = name
+      scene.add(field)
+      return field
+    }),
+  )
+  return (camera: T.Camera) => {
+    for (const field of fields) field.update(camera.position)
+  }
+}

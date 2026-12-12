@@ -1,0 +1,307 @@
+import {soundscape} from './sound.js'
+import { loadFlora } from './foliage.js'
+import './style.css'
+import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
+import * as T from 'three'
+import { Run, route, sectors, center } from './run.js'
+import { ledger } from './inland-layout.js'
+import { coast, ground } from './coast.js'
+
+const get = (s: string) => document.querySelector<HTMLElement>(s)!
+function labelText(selector: string, value: string) {
+  const element = get(selector)
+  if (element.textContent !== value) element.textContent = value
+}
+const button = document.querySelector('button')!,
+  brief = get('#brief'),
+  landings = document.querySelector('fieldset')!,
+  mark = get('#mark')
+for (const [i, sector] of sectors.entries()) {
+  const label = document.createElement('label')
+  const radio = document.createElement('input')
+  radio.type = 'radio'
+  radio.name = 'sector'
+  radio.value = String(i - center)
+  radio.checked = i === center
+  const duration = document.createElement('small')
+  duration.textContent = sector.seconds + ' s'
+  label.append(radio, sector.name, duration)
+  get('#landings div').append(label)
+  const pin = document.createElement('span')
+  pin.textContent = sector.name.toUpperCase()
+  if (radio.checked) pin.setAttribute('aria-current', 'true')
+  get('#atlas').append(pin)
+}
+type State = { step: number }
+class Landing extends Scene<State, undefined> {
+  static override readonly initialState = { step: 0 }
+  tick?: Awaited<ReturnType<typeof coast>>
+  run = new Run()
+  medics = this.run.wounded.map(() => {
+    const cross = document.createElement('span')
+    cross.className = 'medic'
+    cross.textContent = '✚'
+    cross.hidden = true
+    get('main').append(cross)
+    return cross
+  })
+  savedUntil = 0
+  focus = 0
+  clock = 0
+  yaw = 0
+  pitch = -0.04
+  playing = false
+  map = false
+  sound!:Awaited<ReturnType<typeof soundscape>>
+  aiding = 0
+  reading = 0
+  lean = 0
+  surveyYaw=0
+  surveyPitch=0
+  checkpointUntil=0
+  bus!: AudioBus
+  override async load(ctx: ICtx<State, undefined>) {
+    const { shadowMap } = ctx.renderer.raw as T.WebGLRenderer
+    shadowMap.enabled = true
+    shadowMap.type = T.PCFShadowMap
+    const bus = (this.bus = new AudioBus({ camera: ctx.camera }))
+    const [tick, sound] = await Promise.all([
+      coast(ctx),
+      soundscape(bus),
+    ])
+    void loadFlora(ctx.scene, ground)
+      .then((update) => ctx.beforeRender(() => update(ctx.camera)))
+      .catch(console.error)
+    this.sound = sound
+    this.tick = tick
+    let started = false
+    const briefing = get('p').textContent
+    const reset = (run: Run) => {
+      this.run = run
+      this.yaw = run.step === 4 ? 1.15 : run.step === 7 ? (run.route === route ? -1.17 : 1.25) : 0
+      this.clock = this.savedUntil = this.checkpointUntil = 0
+      this.aiding = this.reading = this.lean = this.surveyPitch = this.surveyYaw = 0
+      this.pitch = -0.04
+    }
+    landings.disabled = false
+    landings.onchange = (event) => {
+      const flank = Number((event.target as HTMLInputElement).value)
+      reset(new Run(flank))
+      get('#atlas [aria-current]').removeAttribute('aria-current')
+      get('#atlas').children[4 + center + flank].setAttribute('aria-current', 'true')
+      get('h1').textContent = 'Breakwater'
+      get('p').textContent = briefing
+      button.textContent = 'Begin landing  ›'
+    }
+    button.disabled = false
+    button.textContent = 'Begin landing  ›'
+    button.onclick = () => {
+      if (!started) {
+        void bus.unlock()
+        sound.start()
+        started = true
+      }
+      if (this.run.status !== 'Running') reset(this.run.retry())
+      this.playing = true
+      this.map = false
+      brief.hidden = true
+      button.blur()
+      bus.resume()
+      ctx.input.captureMouse()
+    }
+  }
+  exit() {
+    this.bus.dispose()
+  }
+  update(ctx: ICtx<State, undefined>, dt: number) {
+    if (!this.tick) return
+    const { input, camera } = ctx,
+      { keys, pointer } = input.raw
+    const held = (key: string) => Number(keys.has(key))
+    if (input.justPressed('Enter') && !this.playing) button.click()
+    const r = this.run
+    if (this.playing && input.justPressed('KeyM')) this.map = !this.map
+    if (this.playing && input.justPressed('KeyP')) this.playing = false
+    const active = this.playing
+    if (active && input.justPressed('KeyQ')) r.switchRelay()
+    this.focus =
+      active && !this.map ? T.MathUtils.damp(this.focus, input.pressed('focus') ? 1 : 0, 16, dt) : 0
+    const lens = camera as T.PerspectiveCamera
+    const fov = 68 - Math.max(18 * this.focus, this.map ? 0 : Math.max(8 * this.lean, 34 * this.reading))
+    if (Math.abs(lens.fov - fov) > 0.001) {
+      lens.fov = fov
+      lens.updateProjectionMatrix()
+    }
+    let moving = false
+    if (active) {
+      this.clock += dt
+      if (pointer.down && !pointer.captured) input.captureMouse()
+      this.yaw +=
+        (held('ArrowRight') - held('ArrowLeft')) * dt * 1.8 +
+        (pointer.captured ? pointer.relative.x * 0.002 : 0)
+      this.pitch = T.MathUtils.clamp(
+        this.pitch +
+          (held('ArrowUp') - held('ArrowDown')) * dt -
+          (pointer.captured ? pointer.relative.y * 0.002 : 0),
+        -1.2,
+        1.2,
+      )
+      const dx = held('KeyD') - held('KeyA'),
+        dz = held('KeyS') - held('KeyW'),
+        c = Math.cos(this.yaw),
+        s = Math.sin(this.yaw)
+      moving = !!(dx || dz)
+      const saved = r.rescued
+      const gait = r.gait, previous = r.step
+      const reading = r.step === 8
+      const helping = r.needsCourier && r.patient === r.wounded[2]
+      const targetYaw = helping ? this.yaw : reading ? -Math.PI / 2 : r.step === 4 ? 2.615 : Math.atan2(5 - r.x, r.z + 232.1)
+      const targetPitch = helping ? -0.78 : reading ? -Math.atan2(0.7, 0.85) : r.step === 4 ? -.245 : -.29
+      const survey=(r.prompt || helping) && keys.has('KeyE') && !this.map
+      this.aiding = T.MathUtils.damp(this.aiding, survey && helping ? 1 : 0, 9, dt)
+      this.reading = T.MathUtils.damp(this.reading, survey && reading ? 1 : 0, 8, dt)
+      this.lean = T.MathUtils.damp(this.lean, survey && r.step === 4 ? 1 : 0, 8, dt)
+      this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
+      this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?targetPitch-this.pitch:0,9,dt)
+      r.advance(dt, dx * c - dz * s, dx * s + dz * c, keys.has('ShiftLeft'), keys.has('KeyE')&&!this.map)
+      moving = r.gait > gait
+      this.sound.move(gait, r, previous)
+      if(r.step!==previous && r.step===r.checkpoint)this.checkpointUntil=this.clock+3
+      if (r.rescued > saved) this.savedUntil = this.clock + 2
+      if (r.status !== 'Running') {
+        this.playing = false
+        this.map = false
+      }
+    }
+    if (!this.playing && brief.hidden) {
+      input.releaseMouse()
+      brief.hidden = false
+      this.bus.pause()
+      landings.hidden = r.status === 'Running' || (r.status === 'Time expired' && !!r.checkpoint)
+      get('h1').textContent = r.status === 'Running' ? 'Paused' : r.status
+      button.textContent = r.status === 'Running' ? 'Resume' : r.status==='Time expired'&&r.checkpoint?'Retry checkpoint':'Retry landing'
+      get('p').textContent = r.step + ' of '+route.length+' objectives · ' + r.rescued + ' aided'
+    }
+    const [x, z, label] = r.waypoint
+    const choice = get('#relay')
+    const hint = r.step === 5 ? (r.route === route ? 'Q  /  Switch to Vierville' : 'Q  /  Switch to Colleville   ·   Vierville pickup +15 s')
+      : r.step === 9 ? 'CALL SIGN  /  LARK' : ''
+    if (choice.hidden !== !hint) choice.hidden = !hint
+    if (hint) labelText('#relay', hint)
+    const height = ground(r.x, r.z)
+    const climb = T.MathUtils.smoothstep(-r.z, 57, 72) * (1 - T.MathUtils.smoothstep(-r.z, 82, 90))
+    if (r.status === 'Delivered') {
+      camera.position.set(19,41,-205)
+      camera.lookAt(5,24,-242)
+    } else if (this.map) {
+      camera.position.set(0,241,64)
+      camera.lookAt(0, 10, -93)
+    } else {
+      camera.position.set(r.x, height + 1.7 - r.bob * Math.cos(2 * Math.PI * r.gait) * (1 - 0.8 * this.focus), r.z)
+      // Lean toward the window during the survey, keeping the camera behind the sill.
+      camera.position.x += (40.32 - r.x) * this.lean
+      camera.position.z += (-110.07 - r.z) * this.lean
+      camera.position.x += (ledger[0] + 0.85 - r.x) * this.reading
+      camera.position.z += (ledger[1] - r.z) * this.reading
+      camera.rotation.set(
+        this.pitch + this.surveyPitch + 0.45 * climb * Math.cos(this.yaw),
+        -this.yaw-this.surveyYaw,
+        0.017 * r.shock * Math.sin(this.clock * 46) + 0.14 * r.bob * Math.sin(Math.PI * r.gait) * (1 - this.focus),
+        'YXZ',
+      )
+    }
+    camera.updateMatrixWorld()
+    r.wounded.forEach(({ x, z, saved }, i) => {
+      const cross = this.medics[i],
+        d = Math.hypot(x - r.x, z - r.z)
+      const p = new T.Vector3(x, ground(x, z) + 1.1, z).project(camera)
+      cross.hidden = !this.playing || (i === 2 && r.needsCourier) || saved || p.z > 1 || (!this.map && (d > 17 || d < 2.5))
+      if (!cross.hidden) {
+        cross.style.left = 50 + 50 * p.x + '%'
+        cross.style.top = 50 - 50 * p.y + '%'
+      }
+    })
+    const aid = get('#aid')
+    aid.hidden = !this.playing || this.map || (!r.patient && !r.prompt && this.clock >= Math.max(this.savedUntil,this.checkpointUntil))
+    if (!aid.hidden) {
+      aid.classList.toggle('courier', r.needsCourier)
+      aid.textContent = r.prompt ? 'HOLD E  ·  '+r.prompt+(r.interaction?'  '+Math.round(100*r.interaction)+'%':'') : this.clock<this.checkpointUntil?'CHECKPOINT  /  '+(r.step===4?'RADIO POST':'VILLAGE RELAY') :
+        this.clock < this.savedUntil
+          ? '✚  SOLDIER AIDED   +5 S'
+          : r.aid
+            ? 'GIVING AID   ' + Math.round(r.aid * 100) + '%'
+            : 'HOLD E  ·  AID SOLDIER   +5 S'
+    }
+    const player = get('#player')
+    player.hidden = !this.map
+    if (this.map) {
+      const pos = new T.Vector3(r.x, height + 1, r.z).project(camera)
+      player.style.left = 50 + 50 * pos.x + '%'
+      player.style.top = 50 - 50 * pos.y + '%'
+      player.style.transform = 'translate(-50%,-50%) rotate(' + (this.yaw) + 'rad)'
+    }
+    const atlas=get('#atlas')
+    atlas.hidden=!this.map
+    if(this.map){
+      const points=[[-112,-193],[5,-230],[119,-184],[42,-111],[-175,-12],[-125,-12],[-75,-12],[-29,-12],[29,-12],[75,-12],[125,-12],[175,-12]]
+      points.forEach(([a,b],i)=>{
+        const pin=atlas.children[i] as HTMLElement
+        const pos=new T.Vector3(a,ground(a,b)+5,b).project(camera)
+        pin.style.left=50+50*pos.x+'%'
+        const active = i === 3 && a === x && b === z
+        pin.style.top = 'calc(' + (50 - 50 * pos.y) + '% - ' + (active ? 54 : 0) + 'px)'
+      })
+    }
+    const pinHeight = !this.map && (r.step === 8 || (r.step === 9 && x !== 5)) ? 1.45 : r.step === 3 ? 2.15 : 2.65
+    const point = new T.Vector3(+x, ground(+x, +z) + pinHeight, +z).project(camera)
+    const clamp = (a: number) => T.MathUtils.clamp(a, 7, 93)
+    mark.hidden = (!!r.prompt || (r.needsCourier && r.patient === r.wounded[2])) && !this.map
+    mark.style.left = point.z > 1
+      ? (point.x > 0 ? 'max(6%, 82px)' : 'min(94%, 100% - 82px)')
+      : clamp(50 + 50 * point.x) + '%'
+    const maxTop = !this.map && point.x < 0.1 ? 66 : 81
+    mark.style.top = T.MathUtils.clamp(point.z > 1 ? 50 : 50 - 50 * point.y, 17, maxTop) + '%'
+    labelText('strong', (point.z > 1 ? 'TURN · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + ' M')
+    labelText('h2', String(label))
+    labelText('section small', String(Math.min(route.length,r.step+1)).padStart(2,'0') + (r.step<4?'  /  FIELD RUNNER':'  /  INLAND RELAY'))
+    labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
+    const stamina = document.querySelector('progress')!
+    if (stamina.value !== r.energy) stamina.value = r.energy
+    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.00068 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.00685, 0.00305, T.MathUtils.smoothstep(height, 15, 27))
+    this.tick(
+      this.clock,
+      active ? dt : 0,
+      !this.map && r.status !== 'Delivered',
+      moving,
+      keys.has('ShiftLeft') && r.energy > 0,
+      r.z > 4,
+      this.focus,
+      Math.max(this.lean, this.reading, this.aiding),
+      r.battle,
+      r.step,
+      r.route,
+      (x, z) => {
+        const d = Math.hypot(r.x - x, r.z - z)
+        this.sound.boom(x,Math.max(0,ground(x,z))+1,z)
+        r.shock = Math.max(0, 1 - d / 28)
+      },
+    )
+  }
+}
+const game = defineGame<State>({
+  camera: { projection: 'perspective', fov: 68, near: 0.035, far: 1600 },
+  scenes: { landing: Landing },
+  start: 'landing',
+  autoBatch: false,
+  step: 1 / 60,
+  renderer: { projection: false, alphaAntialiasing: true },
+  input: {
+    focus: { mouseButtons: [2] },
+    KeyM: { keys: ['KeyM'] },
+    KeyQ: { keys: ['KeyQ'] },
+    KeyP: { keys: ['KeyP'] },
+    Enter: { keys: ['Enter'] },
+    aim: { pointerRelative: true, captureOnClick: false },
+  },
+})
+void game.start()

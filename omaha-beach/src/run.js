@@ -1,0 +1,252 @@
+import { avoidRocks } from './rocks.js'
+import { bunkers, ledgerRoom, solids as buildings } from './inland-layout.js'
+import { Battle } from './battle.js'
+const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
+const doorZ = houseZ + halfDepth
+const entrance = [houseX, doorZ + 1.25, 'Enter the ledger cottage']
+const exit = [houseX, doorZ + 1.25, 'Return to the square']
+export const route = [
+  [-6, 5, 'Recover the field orders'],
+  [16, -31, 'Collect the signal book'],
+  [-13, -55, 'Recover the courier’s satchel'],
+  [0, -92, 'Deliver to the radio post'],
+  [42, -111, 'Survey the coast'],
+  [90, -150, 'Take the Colleville road'],
+  [119, -184, 'Reach Colleville relay'],
+  [5, -230, 'Reach Saint-Laurent'],
+  [houseX, houseZ, 'Read the cottage ledger'],
+  [5, -230, 'Signal Lark from church'],
+]
+export const westRoute = route.slice()
+westRoute[5] = [-97, -131, 'Take the Vierville road']
+westRoute[6] = [-112, -193, 'Reach Vierville relay']
+const actions = { 4: 'SURVEY COAST', 8: 'READ LEDGER', 9: 'TRANSMIT TO LARK' }
+export const blocks = []
+for (let i = -18; i <= 18; i++)
+  for (let j = 0; j < 6; j++) {
+    const x = i * 10 + 4 * Math.sin(i * 37 + j * 54) + 3,
+      z = 15 - 13 * j + 3 * Math.cos(i * 43 + j * 73)
+    if (route.every(([a, b]) => Math.hypot(a - x, b - z) > 4)) blocks.push([x, z])
+  }
+export const wrecks = [
+  [-1.4, 1.05],
+  [25, -41],
+  [-14, -71],
+  [52, 10],
+  [-85, -4],
+  [101, -38],
+  [-101, -57],
+]
+export const craft = [
+  [0, 32, 0],
+  [-7.75, 15.25, 0.7],
+  [7.15, 16.8, -0.7],
+]
+for (let i = -9; i <= 9; i++) {
+  if (i !== -1 && i !== 0 && i % 5 !== 2)
+    craft.push([i * 21 + 10 + Math.sin(i * 4) * 3, 12 + Math.sin(i * 11) * 5, Math.cos(i * 32) * 0.46])
+}
+const solids = blocks.map(([x, z]) => [x, z, 1.17])
+for (const [x, z, angle] of craft)
+  for (let offset = -4; offset <= 4; offset += 2) {
+    solids.push([x + offset * Math.sin(angle), z + offset * Math.cos(angle), 2.2])
+  }
+// Keep the original collision order within each strip, including its two edges.
+const beachRows = Array.from({ length: 12 }, (_, i) => solids.filter(([,z,r]) =>
+  z+r >= i*10-70 && z-r <= i*10-60))
+function separate(unit, a, b, radius) {
+  const x = unit.x - a,
+    z = unit.z - b
+  if (Math.abs(x) >= radius || Math.abs(z) >= radius) return
+  const d = Math.hypot(x, z)
+  if (d < radius) {
+    unit.x = a + radius * (d ? x / d : 1)
+    unit.z = b + radius * (d ? z / d : 0)
+  }
+}
+function avoid(unit, tanks) {
+  // The imported concrete shell reaches 6.54 m. The central post has its own rectangular walls.
+  if (unit.z < -86 && unit.z > -110)
+    for (const b of bunkers) if (b.i !== 0) separate(unit, b.x, b.z, 6.86)
+  if (unit.z < -90) for(const [x,z,w,h] of buildings){
+    const dx=unit.x-x, dz=unit.z-z
+    const px=w+.31-Math.abs(dx), pz=h+.31-Math.abs(dz)
+    if(px<=0||pz<=0)continue
+    if(px<pz)unit.x+=px*(Math.sign(dx)||1)
+    else unit.z+=pz*(Math.sign(dz)||1)
+  }
+  const row = beachRows[Math.floor((unit.z + 70) / 10)]
+  if (row) for (const s of row) separate(unit, s[0], s[1], s[2])
+  for (const tank of tanks) separate(unit, tank.x, tank.z, 2.45)
+}
+const checkpointTime = step => step === 4 ? 75 : 70
+
+export const aidSites = [[-1,-3], [6,-17], [3,-43], [-100,-12], [-45,-37], [100,-12], [45,-34], [-150,-17], [150,-17],
+  [-60,-56], [-47,-56], [45,-56], [60,-56]]
+
+// Ordered west to east as on the overview. Easy Green keeps the original crossing.
+export const sectors = [
+  { name: 'Charlie', x: -168, signal: -88, seconds: 95, patients: [7,4,9] },
+  { name: 'Dog Green', x: -125, signal: -66, seconds: 80, patients: [3,4,9] },
+  { name: 'Dog White', x: -81, signal: -48, seconds: 75, patients: [3,4,10] },
+  { name: 'Dog Red', x: -27, signal: -21, seconds: 65, patients: [0,4,2] },
+  { name: 'Easy Green', x: 0, signal: 16, seconds: 65, patients: [0,1,2] },
+  { name: 'Easy Red', x: 79, signal: 40, seconds: 75, patients: [5,6,11] },
+  { name: 'Fox Green', x: 125, signal: 66, seconds: 80, patients: [5,6,12] },
+  { name: 'Fox Red', x: 170, signal: 78, seconds: 95, patients: [8,6,12] },
+]
+export const center = sectors.findIndex(s => s.x === 0)
+
+export class Run {
+  battle = new Battle(wrecks)
+  x = 0
+  z = 24
+  gait = 0
+  bob = 0
+  vx = 0
+  vz = 0
+  step = 0
+  status = 'Running'
+  energy = 1
+  shock = 0
+  aid = 0
+  interaction = 0
+  checkpoint = 0
+  route = route
+  constructor(flank = 0) {
+    this.flank = flank
+    const {x, signal, seconds, patients} = sectors[center + flank]
+    this.x = x
+    this.time = seconds
+    this.wounded = patients.map(i => ({ x: aidSites[i][0], z: aidSites[i][1], saved: false }))
+    if (!flank) return
+    this.route = [
+      [this.x, -3, 'Recover the field orders'],
+      [signal, -25, 'Collect the signal book'],
+      ...route.slice(2),
+    ]
+    for (const ally of this.battle.troops.slice(0, 4)) {
+      ally.x += this.x
+      ally.home = ally.x
+    }
+  }
+  switchRelay() {
+    if (this.status === 'Running' && this.step === 5)
+      this.route = this.route === route ? westRoute : route
+  }
+  get needsCourier() {
+    return this.step === 2 && !this.wounded[2].saved
+  }
+  get waypoint() {
+    if (this.needsCourier) {
+      const {x, z} = this.wounded[2]
+      return [x, z, 'Aid the wounded courier']
+    }
+    const inHouse = Math.abs(this.x - houseX) < halfWidth && this.z <= doorZ + 0.55 && this.z > houseZ - halfDepth
+    if (this.step === 8 && !inHouse && (Math.abs(this.x - houseX) > 0.26 || this.z > doorZ + 1.6)) return entrance
+    if (this.step === 9 && inHouse) return exit
+    return this.route[Math.min(this.step, this.route.length - 1)]
+  }
+  retry(){
+    const run=new Run(this.flank)
+    if(this.status==='Time expired' && this.checkpoint){
+      run.checkpoint=run.step=this.checkpoint
+      run.route = this.route
+      run.x=+run.route[run.step-1][0]
+      run.z=+run.route[run.step-1][1]+1.2
+      run.time = checkpointTime(run.step)
+      run.wounded=this.wounded.map(p=>({...p}))
+    }
+    return run
+  }
+  get prompt() {
+    if (this.status !== 'Running' || !actions[this.step]) return ''
+    const [x,z] = this.route[this.step]
+    if (Math.hypot(this.x-x,this.z-z) > (this.step === 9 ? 3 : 1.35)) return ''
+    return actions[this.step]
+  }
+  get patient() {
+    if (this.status !== 'Running') return
+    return this.wounded.find((p) => !p.saved && Math.hypot(p.x - this.x, p.z - this.z) <= 2.5)
+  }
+  get rescued() {
+    return this.wounded.filter((p) => p.saved).length
+  }
+  advance(dt, dx, dz, sprint = false, aidHeld = false) {
+    if (this.status !== 'Running') return
+    this.shock = Math.max(0, this.shock - dt)
+    this.time -= dt
+    if (this.time <= 1e-9) {
+      this.time = 0
+      this.aid = 0
+      this.status = 'Time expired'
+      return
+    }
+    const fast = sprint && this.energy > 0 && !!(dx || dz)
+    this.energy = Math.max(0, Math.min(1, this.energy + dt * (fast ? -0.18 : sprint ? 0 : 0.09)))
+    // Cap the whole velocity change so a diagonal gets the same 100 ms start as a straight run.
+    const speed = (fast ? 7 : 3.8) * (this.z > 6 ? 0.68 : 1)
+    const scale = speed / Math.max(1, Math.hypot(dx, dz))
+    const ax = dx * scale - this.vx, az = dz * scale - this.vz
+    const change = Math.min(1, 10 * dt * speed / Math.max(1e-9, Math.hypot(ax, az)))
+    this.vx += ax * change
+    this.vz += az * change
+    const startX = this.x, startZ = this.z
+    const nextX = this.x + this.vx * dt, nextZ = this.z + this.vz * dt
+    this.x = Math.max(-185, Math.min(185, nextX))
+    this.z = Math.max(-255, Math.min(28, nextZ))
+    this.battle.advance(dt, this)
+    avoid(this, this.battle.tanks)
+    avoidRocks(this)
+    // The separation vector points out of cover. Keep only motion along or away from it.
+    const nx = this.x - nextX, nz = this.z - nextZ
+    const inward = this.vx * nx + this.vz * nz
+    if (inward < 0) {
+      const projection = inward / (nx * nx + nz * nz)
+      this.vx -= projection * nx
+      this.vz -= projection * nz
+    }
+    // Camera and footfalls use accepted travel so pushing into cover stays quiet.
+    const distance = Math.min(speed * dt, Math.hypot(this.x - startX, this.z - startZ))
+    this.gait += distance / (fast ? 1.88 : this.z > 6 ? 1.25 : 1.52)
+    const amplitude = Math.min(1, distance / Math.max(0.001, dt * 3.8)) * (fast ? 0.041 : 0.027)
+    this.bob += (amplitude - this.bob) * (1 - Math.exp(-14 * dt))
+    const patient = aidHeld && this.patient
+    this.aid = patient ? this.aid + dt / 1.2 : 0
+    if (patient && this.aid >= 1 - 1e-9) {
+      patient.saved = true
+      this.aid = 0
+      this.time += 5
+      this.energy = 1
+    }
+    const troops = this.battle.troops
+    for (const [i, t] of troops.entries()) {
+      if (t.down) continue
+      avoid(t, this.battle.tanks)
+      for (let j = 0; j < i; j++) separate(t, troops[j].x, troops[j].z, 0.68)
+      separate(t, this.x, this.z, 1.15)
+      avoidRocks(t)
+    }
+    if (this.needsCourier) return
+    const [x, z] = this.route[this.step]
+    if (actions[this.step]) {
+      this.interaction=this.prompt && aidHeld ? this.interaction+dt/1.2 : 0
+      if(this.interaction < 1-1e-9)return
+      this.interaction=0
+    }else if(Math.hypot(this.x-x,this.z-z)>(this.step===3?1.7:2.5))return
+    // Vierville adds about 95 m of travel. Award the detour once, at pickup.
+    if (this.step === 5 && this.route === westRoute) this.time += 15
+    this.step++
+    if (this.step === 4) this.route = route
+    if(this.step===4 || this.step===7){
+      this.checkpoint=this.step
+      this.energy=1
+      this.time = checkpointTime(this.step)
+    }
+    if(this.step===route.length)this.status='Delivered'
+  }
+}
+
+export function seatHeight(feet, ground) {
+  return Math.min(...feet.map(([x, y, z]) => ground(x, z) - y)) - 0.065
+}

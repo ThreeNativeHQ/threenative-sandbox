@@ -1,0 +1,17 @@
+- ual1__in_place__Jog_Fwd_Loop.glb: Jog_Fwd_Loop by Quaternius (cc0, https://github.com/ThreeNativeHQ/threenative-asset-mcp/releases/download/animation-assets-v0.8.0/ual1__in_place__Jog_Fwd_Loop.glb)
+- explosion02hd.webp: Unity Labs explosion02hd flipbook (5x5, 25 frames) by Unity Labs Paris (cc0, https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks)
+- cloud02.webp: Unity Labs cloud02 flipbook (8x8, 64 frames) by Unity Labs Paris (cc0, https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks)
+- flame02.webp: Unity Labs flame02 flipbook (16x4, 64 frames) by Unity Labs Paris (cc0, https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks)
+- coast_sand_01_nor_gl_1k.jpg: unknown (cc0, https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_nor_gl_1k.jpg)
+- aerial_grass_rock_nor_gl_1k.jpg: unknown (cc0, https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_nor_gl_1k.jpg)
+- coast_sand_rocks_02_nor_gl_1k.jpg: unknown (cc0, https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_rocks_02/coast_sand_rocks_02_nor_gl_1k.jpg)
+- village/roof_slates_03.jpg and roof_slates_03_nor_gl.jpg by Rob Tuytel via Poly Haven (CC0, https://polyhaven.com/a/roof_slates_03)
+- village/plaster_stone_wall_02.jpg and plaster_stone_wall_02_nor_gl.jpg by Charlotte Baglioni via Poly Haven (CC0, https://polyhaven.com/a/plaster_stone_wall_02)
+- village/wood_planks_grey.jpg and wood_planks_grey_nor_gl.jpg by Rob Tuytel via Poly Haven (CC0, https://polyhaven.com/a/wood_planks_grey)
+- village/plastered_wall_03.jpg by Rob Tuytel via Poly Haven (CC0, https://polyhaven.com/a/plastered_wall_03)
+- village/gravel_road.jpg and gravel_road_nor_gl.jpg by Amal Kumar via Poly Haven (CC0, https://polyhaven.com/a/gravel_road)
+- audio/wind.ogg is a crossfaded loop of [ruin wind.wav](https://freesound.org/s/69509/) (CC0).
+- audio/gravel-a.ogg and audio/gravel-b.ogg are trimmed and leveled steps from [Footsteps_On_Rough_Gravel.wav](https://freesound.org/s/267499/) (CC0).
+- Both recordings came from ThreeNative's CC0 audio subset of [FSD50K v1.0](https://zenodo.org/records/4060432) by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra. Dataset labels and curation are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- vegetation/fern.glb is a reduced 512 px variant of [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel and Rico Cilliers via Poly Haven (CC0).
+- dry_river_pebbles.jpg and dry_river_pebbles_nor_gl_1k.jpg by Amal Kumar via [Poly Haven](https://polyhaven.com/a/dry_river_pebbles) (CC0). Recompressed for the beach.

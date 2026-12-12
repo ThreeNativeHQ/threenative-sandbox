@@ -1,0 +1,17 @@
+ThreeNative WaveField supplies wave heights and normals. Foam, shoreline and camera styling in `src/sea.ts` and `src/coast.ts` decide the appearance of this beach. The ordered route and countdown in `src/run.js` are gameplay.
+
+`src/foliage.ts` uses InstancedModel cells for coastal scans and ScatterField3D for vegetation. A separate world-cell manifest would duplicate the procedural height and density rules on this short route. Core 0.3.40 applied the tile origin twice for placed vegetation. The local core pack includes the correction in `packages/core/src/scatter-field.ts` and a nonzero-origin regression test.
+
+The sand stretches nonuniformly along X. A uniform Heightfield cannot reproduce its crater edges exactly. `src/beach.js` interpolates the rendered PlaneGeometry triangles only for placement on this beach. The regression compares the result with real Three.js ray hits on both diagonals.
+
+## Patrols and falling uniforms
+
+`NavigationObstacle3D` needs a Recast navmesh and physics context. This route uses fixed-step movement and the same scan transforms as the render batches. `src/rocks.js` derives the beach-specific avoidance footprints during `src/foliage.ts` placement. `tests/stone.mjs` also probes elevated scan vertices.
+
+`Joint3D` needs a separate physics context. `measureBodyCapsules` and `SoftBody3D` target cloth. The bone layout, ground contact and settling poses in `src/ragdoll.ts` depend on the two local Blender rigs. The game keeps those visual decisions and verifies their limits in `tests/ragdoll.mjs`.
+
+`InstancedModel` partitions repeated props, but the stretched terrain and sea in `src/beach.js` are continuous strips. Their visible index ranges depend on this map's row order. The same camera check uses Three.js boxes for static cliff and hedge meshes whose enclosing spheres include large areas of empty space. `tests/stone.mjs` covers the turn back offshore.
+
+The manifest offers GTAO for scene-wide contact shadows. The window problem also needs an apparent gap between fabric and reflected sky. `src/inland.ts` keeps that projection and the shading under farmhouse trim local to the village materials, avoiding an extra screen pass. `tools/mission.mjs` checks that the shading leaves the depth and shadow buffers alone.
+
+The capability search for terrain occlusion returned no static ridge test. The stretched beach grid and its bluff bounds belong to this level. `src/beach.js` checks continuous rows of that grid before drawing static batches. `tests/stone.mjs` covers gaps in the crest and elevated views.

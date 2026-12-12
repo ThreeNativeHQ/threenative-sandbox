@@ -1,0 +1,421 @@
+# Omaha Beach
+Status: In progress
+
+Play a field runner on 6 June 1944. Cross the surf to collect dispatches and reach the bluff before time runs out.
+
+- [x] Render the beach and its fleet with Poly Haven materials through ThreeNative.
+- [x] Connect movement, objectives, timing, overview and replay to the playable scene.
+- [x] Check both outcomes, build and inspect the landing and bluff views.
+- [x] Compare Ranger, scanned shoreline and bunker frames against both references with an independent visual judge.
+- [x] Verify recovery, rescue reward, camera zoom, AI activity, damage and replay.
+- [ ] Sustain 60 FPS during play and check the slow frames.
+- [ ] Match the new sleeve and bare hand reference and pass the visual quality review.
+
+The headed WebGPU mission passed delivery, timeout, replay, rescue, pause and zoom on capture 42. All 12 simulation and placement tests and the production build passed. The independent visual review improved from 7/10 at capture 34 to 8/10 at capture 42. The cuff and hand stay connected across three tested poses. Palm creases and wet sand detail remain below the supplied references.
+
+Uncapped Chrome WebGPU on an RTX 2080 at 1440 × 810 in a private virtual display. Each camera was sampled for 4.1 seconds, including one moving sprint per run. Other native GPU jobs were active. These are browser callback rates with new renders, not monitor refresh measurements.
+
+|View|FPS with CPU profiling|FPS timing A|FPS timing B|p95 interval B (ms)|
+|---|---:|---:|---:|---:|
+|surf|60.2|55.1|60.5|52.2|
+|sprint|55.8|54.1|62.8|50.7|
+|overview|39.2|56.4|51.5|62.0|
+|hill|34.5|69.9|60.2|57.9|
+|post|44.1|80.7|65.3|51.8|
+
+The initial duplicate scene submitted 21.25 million triangles and 1,549 draws. The latest profiled surf averaged 3.34 million and 433. Distant landing craft dropped from 25,184 to 3,531 triangles each, escorts from 22,887 to 3,743. The 60 FPS target remains open.
+
+## Live camera and expanded map
+
+The first-person root drifted by 113 mm under sprint with draw-time camera interpolation. The frozen test had missed this. Parenting the animated group to the camera and interpolating the carry and socket removed the mismatch. The live profile now checks for drift over 0.1 mm. Capture 45 passed both outcomes, rescue and zoom. All six profile views stayed under 0.000001 mm of drift. Frame times still exceed budget.
+
+- [x] Eliminate hand flicker in live walking and sprinting.
+- [x] Connect the landing, lookout, inland lanes and villages, with checkpoints.
+- [ ] Resolve open scans and floating props, review all supplied assets.
+- [ ] Verify actor animation variety and consistent effects and sound in play.
+
+## Inland relay
+
+Capture 49 passed the eight-objective keyboard route, survey, church signal, timeout, restart and pause on NVIDIA WebGPU. The 17 tests include checkpoints, combat states, rock closure and terrain interpolation. The production build passed with third-party export warnings. Live audio produced a peak of 0.382 with active surf, distant battle, water, boots and radio. The optional local sound set used 121 ElevenLabs credits. The alternate uniform plays its own eight retargeted clips. The first blast revision removed white clipping but the closest flash still forms a circle. Whole-map grounding and sustained frame time remain open.
+
+## Village patrols and smoke
+
+Six patrols now move across the three inland villages. Both local rigs pass boot-height tests through all eight states. The countdown ends on the correct 60 Hz tick, and each checkpoint gives the same deadline on first arrival and retry. All 21 tests and the production build pass. The README lists the 18 supplied sources in use and the reasons for setting 12 aside.
+
+A fresh visual review passed the 23 landing-view blast frames from ticks 858–880. Smoke cuts through the initial flame, and the white disc is gone. Secondary flames now fade in for the first 62.5 ms. Arm drift and scan edge checks do not cover every asset from every viewpoint. The game remains below its frame-pacing target. A control with the scene and HUD hidden and zero draw calls measured 20.4 and 35.1 ms p95 in the same virtual display.
+
+## Interleaved frame timings
+
+Chrome timing-only runs 50, 52, 53, 54 alternated original and reduced shrub bark (524 and 180 triangles). Each column is the mean of two runs, including the per-run p95s. The original-geometry control in 53 used the same browser route with the earlier GLB. The host also ran independent GPU and compiler jobs. The reduced village averaged 619,086 fewer triangles. Large timing variance prevents attributing the FPS changes to geometry. The last of these runs averaged at least 60 FPS in 2 of 9 views. None reached 16.67 ms p95.
+
+| View | Original FPS | Reduced FPS | Original p95 ms | Reduced p95 ms | Original triangles | Reduced triangles |
+|---|---:|---:|---:|---:|---:|---:|
+| surf | 67.3 | 65.6 | 51.7 | 40.1 | 2826122 | 2850844 |
+| walk | 70.0 | 68.6 | 41.8 | 37.1 | 2840114 | 2850546 |
+| sprint | 68.0 | 53.8 | 46.0 | 54.9 | 2708648 | 2782328 |
+| overview | 61.9 | 24.0 | 37.7 | 127.2 | 4501290 | 4266828 |
+| hill | 71.5 | 43.0 | 45.5 | 68.5 | 2676505 | 2797382 |
+| post | 45.1 | 47.4 | 87.0 | 61.9 | 4812726 | 4251802 |
+| lookout | 45.2 | 50.5 | 63.7 | 49.2 | 3856842 | 3751899 |
+| village | 47.5 | 76.6 | 62.5 | 44.9 | 3235142 | 2616056 |
+| church | 49.8 | 60.3 | 89.2 | 59.6 | 2537904 | 2212435 |
+
+## Character interaction
+
+The survey path exceeded a 0.5 grade at x = 19.5. A continuous bank now joins the radio terrace and bluff, tested at three offsets every half metre. Capture 55 passed the mission. Actor avoidance originally failed at the rock vertex (26.34, −57.93). A footprint now uses the elevated part of each rotated and embedded boulder. Probes of high vertices and 60 simulated seconds of patrols pass. The check covers live actors. The ragdoll uses terrain contact, so a falling limb can still enter another prop.
+
+Capture 56 passed keyboard delivery, timeout, restart and pause with the revised movement, camera cadence, initial village textures and falling rigs enabled. The local game references MCP was queried for ground acceleration and camera bob. Movement uses speed-limited changes and the camera now shares a distance-based clock with footsteps. The README credits both pinned cards.
+
+## Village and survey review
+
+The first church roof showed pale bars. The new slate projection and glazing were reviewed from six angles. Street props share movement footprints, including the carts, wells and churchyard. A placement test caught an overlapping woodpile. Four shallow draws, curved field boundaries and clustered houses connect the three settlements. The overview shows eight sectors on a compressed playable map. Its contours use the actual game terrain. It is an interpretation of the references, not a historical survey.
+
+Capture 63 completed the eight-objective keyboard route and saved 37 frames. A separate checkpoint probe reached z −96.97 through the first post. Collision now includes the table and bunker and the probe passes. Removing the normal component of blocked movement allows immediate reversal while retaining sliding, informed by the ThreeNative reference for Descent 3, revision f5ba8c2379dbf955a4d1578a4988e2253221af5e, physics/physics.cpp.
+
+Browser instrumentation saw three running wind sources of 8.392 seconds and three gravel step events of 0.377 seconds in the village. Clip starts verify playback, while subjective balance still needs listening. The local tests passed 32/32 before the last foliage pass.
+
+## Furnished homes and roof fires
+
+Walk through the open doors in Saint-Laurent and Colleville to inspect the furnished ground floors. The two burning roofs belong to separate, closed houses. Broken slate, scorched rafters and fallen masonry share the existing village batches. The oaks retain 1,946 triangles each. Their 827 leaf clusters now meet the bark. The village lighting uses sky fill, shadows and local contact shading.
+
+The 33 game tests and typed production build passed. Capture 71 completed all eight objectives and checked timeout, restart, pause, aid and the map in 37 frames. Later revisions adjusted the mantel decorations and reduced the density of overlapping smoke at the lookout. The keyboard run preceded those cosmetic changes. Claude Code Opus 5.5 High reviewed material consistency. Its findings led to changes in puddle highlights, vegetation, ambient light and contact shade.
+
+## Frame timing
+
+Chrome DevTools identified collision processing among the CPU costs. Beach obstacles now use ten-metre strips. In six interleaved 1,600-tick simulation runs, median elapsed time went from 149 to 88 ms with matching final player position and aggregate troop coordinates. This isolates simulation cost. It cannot predict live frame rate.
+
+Run 73 used a headed NVIDIA WebGPU virtual display at 1440 × 810. Use `tools/capture-lock.sh node tools/profile.mjs --timing-only --control` to repeat. The hidden scene retains game updates. Controls recorded zero or two draws at the end of each phase. CPU load varied substantially across runs. All views and controls missed the 16.67 ms p95 target. Frame pacing remains open.
+
+| View | FPS | Frame p95 ms | Hidden p95 ms | Mean triangles | Mean draws |
+|---|---:|---:|---:|---:|---:|
+| surf | 25.6 | 85.6 | 25.6 | 3,095,420 | 429 |
+| walk | 16.2 | 100.7 | 35.5 | 3,230,856 | 431 |
+| sprint | 44.1 | 57.2 | 22.9 | 2,942,691 | 373 |
+| overview | 43.2 | 46.8 | 21.0 | 4,376,207 | 557 |
+| hill | 54.7 | 48.2 | 21.2 | 2,852,281 | 219 |
+| post | 27.3 | 74.2 | 34.0 | 4,825,821 | 301 |
+| lookout | 44.5 | 53.6 | 19.9 | 4,326,530 | 439 |
+| village | 60.9 | 48.8 | 21.3 | 2,830,047 | 190 |
+| church | 56.8 | 55.8 | 20.1 | 2,265,485 | 132 |
+
+## Geometry and frame timing
+
+The water mesh skips rows beyond the camera. Heavy beach props use 64 m cells. Corner masonry, trim and joinery can be culled per village. Fallen figures receive scene shadows and use pose-specific contact shading on the sand. The visual review caught a loss of shading beneath the arms in the first version. A terrain check of 20 figures measured hand gaps up to 48 mm before the pose correction and 2 mm after. Some boots still penetrate the uneven sand by up to 77 mm.
+
+The table compares two headed NVIDIA WebGPU runs at 1440 × 810 using the same nine views. Run 79 loaded the previous game modules. Run 82 added a hidden scene after each phase while keeping the simulation active. These are separate runs on a busy shared host, so the triangle counts are more useful than the FPS difference. The frame budget at 60 FPS is 16.67 ms. Repeat with `tools/capture-lock.sh node tools/profile.mjs --timing-only --control`.
+
+| View | Prior triangles | Current triangles | Draws | FPS | Frame p95 ms | Hidden p95 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| surf | 3,018,632 | 2,683,135 | 431 | 22.8 | 129.5 | 39.5 |
+| walk | 2,930,804 | 2,782,381 | 450 | 12.5 | 217.6 | 103.9 |
+| sprint | 2,781,898 | 2,738,775 | 418 | 9.7 | 331.2 | 65.5 |
+| overview | 4,279,776 | 4,052,723 | 593 | 44.4 | 56.3 | 20.8 |
+| hill | 2,845,903 | 2,389,993 | 205 | 74.0 | 43.5 | 19.4 |
+| post | 4,971,683 | 3,609,808 | 272 | 73.4 | 43.4 | 19.4 |
+| lookout | 4,706,050 | 3,943,620 | 469 | 48.0 | 41.9 | 20.8 |
+| village | 2,914,409 | 2,360,559 | 188 | 73.4 | 45.4 | 20.3 |
+| church | 2,290,826 | 1,630,536 | 127 | 78.5 | 47.6 | 19.6 |
+
+Run 81 completed all eight objectives, rescue, timeout, pause and restart. All 34 tests and the typed production build passed. The capture used the first contact shade strength. Two fixed-tick shots at tick 120 compared the original and final shadow after toning down the bake. The gallery decoded 24 stills and all 10 explosion frames. Frame pacing is open. All nine hidden controls also missed the 16.67 ms p95 target.
+
+## Cottage lighting and decoration
+
+Saint-Laurent has a ledger and a single place setting. Colleville has two settings and blue curtains. The windows frame gathered linen panels. Warm light on the chimney, cooler window spill, ceramic reflections and contact shadows use local materials. The engine lightmap pass needs a self-contained GLB with a punctual light. These rooms are procedural instances, so their lighting stays in the game.
+
+Capture 84 measured a 61.5 mm gap below the rug and reported a WebGPU device loss. Fresh sessions 85, 86 and 88 rendered both cottages and verified floor contact. Keyboard run 87 passed the two-room clearance assertion at 3 mm tolerance and completed the eight objectives with 37 frames, including timeout, restart and pause checks. The subsequent material pass revised clock trim, crockery and contact shading. Its nine camera checks passed on NVIDIA WebGPU. All 34 tests and the typed production build passed. The gallery loaded 28 stills and ten explosion frames. Frame timings above predate the cottage changes.
+
+## Lookout and coastal effects
+
+The survey window now frames field glasses, a case and notes. Nine escorts and 19 offshore boats share a single foam mesh. The escorts sit lower in the water according to hull scale. Two offshore fires without supporting models became intermittent spray. Wind, plume height and light vary by source. The existing atlas handles the new smoke so the renderer can keep a single smoke draw across the fires.
+
+The first follow-up ran out of GPU memory and a second lost the device. The shared 8 GiB GPU had 15 MiB free after the first failure. The six bunker maps now use 1024 px textures and the three offshore maps use 512 px. This reduces their estimated RGBA8 footprint from 144 to 27 MiB before mipmaps. Geometry attributes and indices match the original bytes. Material extension sets are unchanged. Checks at matching ticks found less than 0.01% normalized mean absolute pixel difference in the surf, beach, hill and lookout frames.
+
+All 35 tests and the typed build passed. The new regression test caught an unsupported offshore fire before the correction. Run 93 on NVIDIA WebGPU passed delivery, timeout, restart, pause and both room clearances with no captured browser errors. It included the regular 37 mission frames and nine additional views for the window, fleet and smoke. The passing run does not establish a fix for device loss under concurrent GPU load.
+
+## Coastal frame timing
+
+Runs 89 and 94 used NVIDIA WebGPU at 1440 × 810 with the same nine cameras. Run 89 included the updated interiors. Run 94 added the coastal pass. After each view, the control hid the scene while keeping simulation active. Other workloads shared the host. The runs do not isolate the impact of the graphics changes. The target is 60 FPS with p95 frame time at or below 16.67 ms. Repeat with `tools/capture-lock.sh node tools/profile.mjs --timing-only --control`.
+
+| View | Prior p95 ms | Prior hidden ms | FPS | Current p95 ms | Current hidden ms | Mean triangles | Draws |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| surf | 71.7 | 22.5 | 59.2 | 48.1 | 20.0 | 2,543,124 | 416 |
+| walk | 69.0 | 24.8 | 50.2 | 62.8 | 20.8 | 2,575,789 | 414 |
+| sprint | 70.6 | 22.4 | 46.9 | 59.2 | 21.6 | 2,458,660 | 368 |
+| overview | 68.6 | 21.7 | 42.6 | 47.9 | 20.9 | 4,137,790 | 599 |
+| hill | 73.1 | 22.4 | 51.0 | 63.8 | 21.0 | 2,486,414 | 224 |
+| post | 68.6 | 22.9 | 49.8 | 63.9 | 22.0 | 3,739,982 | 288 |
+| lookout | 55.3 | 24.0 | 41.7 | 59.9 | 24.6 | 4,055,070 | 471 |
+| village | 123.6 | 36.7 | 18.2 | 128.0 | 70.9 | 2,585,431 | 216 |
+| church | 235.3 | 91.2 | 20.6 | 141.9 | 34.2 | 1,844,978 | 154 |
+
+Gameplay missed the p95 budget in all nine views. Hidden controls missed in all nine views.
+
+The gallery loaded 34 stills and ten explosion frames. Independent review passed the smoke and wakes. The lookout still needs a longer diagonal view of activity along the shore.
+
+## Looking along the beach
+
+The survey leans toward the sill and narrows the vertical field of view from 68° to 50°. It faces east along the shore. A new mission assertion caught the original straight offshore view. From high ground, ten groups of eight figures cross the beach. These are distant visual stand-ins. They reuse the running pose and do not change the battle simulation. They use three instanced draws and a simplified 30-triangle sphere for each rounded part.
+
+The first crowd capture reported 2,240 instances for 1,120 buffer slots. Fixed offsets now keep the per-part writes within the allocated capacity. All 36 tests passed, including route clearance, foot height and buffer capacity. The typed production build passed with the existing dependency export warning.
+
+NVIDIA WebGPU run 98 captured 49 frames without browser errors. The keyboard replay passed survey, delivery, pause, timeout, restart and both room clearance checks. Separate holds from 1.26 m either side stayed inside the shelter. The side views are free-look captures. The 80 distant figures are visible only from elevated positions looking toward the beach.
+
+## Survey framing
+
+The final survey uses a 60° vertical field of view. Moving the viewpoint 62 cm back from the earlier 50° version restores the overhead concrete and both sides of the opening. The regression projects the right jamb and upper lintel into screen space. A draft check used the middle of the concrete wall and rejected a frame where the visible edge was inside the screen. The corrected check tests the edge. Run 104 passed live holds from the center and both sides with captures at 72% and 94%. The typed build passed.
+
+The full performance pass stopped at the overview with no main-camera renders recorded. Before it stopped, Chrome recorded 41.5 FPS at the surf, 26.3 walking and 15.4 sprinting. These partial results from run 99 precede the final framing.
+
+The independent reviewer passed the lookout framing at 72% and 94% survey progress. The concrete still lacks some detail compared with the reference. Run 105 passed the eight-objective keyboard route, both room clearances, pause, timeout and restart with 49 captures and no browser errors.
+
+The gallery loaded 36 stills and all ten blast frames. It retains the earlier complete nine-view timing result from run 94.
+
+The targeted Chrome DevTools CPU profile used 1440 × 810 NVIDIA WebGPU with a hidden-scene control after each view. The lookout sampled the new position and heading at normal gameplay FOV. These figures include CPU profiling overhead and shared GPU load.
+
+| View | FPS | p95 ms | Hidden p95 ms | Triangles | Draws |
+|---|---:|---:|---:|---:|---:|
+| lookout | 64.1 | 46.1 | 21.1 | 3,386,175 | 371 |
+| village | 41.4 | 52.5 | 21.7 | 2,485,350 | 205 |
+| church | 53.0 | 63.3 | 19.3 | 1,711,856 | 140 |
+
+All three gameplay samples and hidden controls missed 16.67 ms p95. The 60 FPS target remains open.
+
+## Ground and hedgerow visibility
+
+The terrain and water now share one camera check that trims complete rows outside the view. Static cliffs and hedgerows use box bounds. Shadow casters keep their own visibility checks. Hedge cells measure 84 m. Medium beach prop batches use 128 m cells. The same asset files and placement seeds are used throughout.
+
+The table counts unique submissions observed over 12 browser frames per view, including shadow passes. A repeated mesh in the same pass counts once. These totals differ from the renderer's per-frame mean.
+
+| View | Prior triangles | Current triangles | Reduction | Prior draws | Current draws |
+|---|---:|---:|---:|---:|---:|
+| village | 2,646,940 | 1,985,373 | 25.0% | 223 | 223 |
+| church | 1,927,123 | 1,374,878 | 28.7% | 161 | 163 |
+| lookout | 3,777,349 | 3,573,975 | 5.4% | 415 | 422 |
+| beach | 2,367,780 | 2,253,005 | 4.8% | 255 | 259 |
+
+All eight 1440 × 810 fixed-camera comparisons between 108 and 110 matched pixel for pixel. The visual reviewer agreed. A dark mark on one soldier's shoulder remains. The new row test initially failed to import the missing helper. All 36 tests and the typed build passed after implementation. Run 111 captured 49 frames and passed the full keyboard mission with pause, timeout, restart and both cottage floor checks.
+
+Chrome DevTools CPU profiling and two successive timing samples used the same three views with hidden-scene controls. The first profile encountered texture upload work at the lookout. The figures include shared machine load.
+
+| View | CPU profile FPS | Profile p95 ms | Timing FPS | Timing p95 ms | Hidden p95 ms |
+|---|---:|---:|---:|---:|---:|
+| lookout 1 | 14.3 | 79.8 | 31.4 | 62.6 | 19.5 |
+| village 1 | 56.9 | 57.3 | 94.1 | 40.1 | 18.9 |
+| church 1 | 106.3 | 41.8 | 70.7 | 45.6 | 19.0 |
+| lookout 2 | 14.3 | 79.8 | 68.3 | 59.2 | 19.6 |
+| village 2 | 56.9 | 57.3 | 59.5 | 57.4 | 19.0 |
+| church 2 | 106.3 | 41.8 | 76.7 | 46.3 | 18.9 |
+
+The 60 FPS target remains open. The geometry reduction is repeatable. Timing samples vary with load.
+
+## Village roads
+
+Two curved wheel tracks now follow each road into the squares. The existing field texture stores both coverage and tread depth. The road material uses that depth to shape wet margins and broken reflections. A first attempt filled entire tracks with water. Grain variation and less water in the grooves leave exposed gravel between puddles. The last pass places 5,170 small stones in three instanced batches using the existing pebble mesh. Their centers sit below the sampled terrain. The final version adds 32,850 triangles across three village meshes for uneven 3D banks. Ridge crests rise up to 77 mm and the outer vertices sit 26 mm under the sampled road. The banks cast shadows and share the ground texture. Gameplay still uses the original road height.
+
+The new regression first reported a missing tread two metres from the Colleville junction. It checks both sides at 25 points along the approach and checks that stones in all three villages occupy track margins. All 37 tests passed. The typed production build passed with the dependency export warning. Compared with the pre-road version, normalized mean absolute pixel difference on the beach was below 0.00001%.
+
+The independent road review passed the market and alley relief and reflections. The reviewer still saw repeated elongated clumps at the bend and crossroads.
+
+The first bank render lacked surface coordinates for gravel normals. That left the sunlit side smooth and shiny. The revised mesh uses world-aligned texture coordinates. The regression checks the UV count, buried edges, crest heights on a slope and a per-village geometry budget. Run 124 passed the eight-objective route, both interior floor checks, timeout, restart and pause. The gallery loaded 44 stills and all ten blast frames.
+
+The same timing harness used two visits to each location. Run 112 had the visibility changes and the old road surface. Run 125 used the new tracks, gravel and banks. These separate runs share a GPU with other workloads.
+
+| View | Prior triangles | Current triangles | FPS | p95 ms | Hidden p95 ms |
+|---|---:|---:|---:|---:|---:|
+| lookout 1 | 3,361,517 | 3,157,057 | 65.5 | 44.1 | 20.2 |
+| village 1 | 1,757,861 | 1,992,746 | 27.4 | 123.1 | 21.9 |
+| church 1 | 1,171,146 | 1,206,850 | 82.1 | 45.9 | 19.0 |
+| lookout 2 | 3,109,213 | 3,087,190 | 86.6 | 29.7 | 19.7 |
+| village 2 | 1,801,197 | 1,856,882 | 99.2 | 41.1 | 18.6 |
+| church 2 | 1,164,722 | 1,202,991 | 88.2 | 44.9 | 19.0 |
+
+The 60 FPS target remains open.
+
+## Village and character pass
+
+Two accessible ground floors now have hanging copper cookware, lidded jars and paneled cupboards. The burning homes in Vierville and Saint-Laurent remain closed. Timber, masonry and broken slate collect under the damaged bays. The glow behind each broken frame follows the simulation clock.
+
+Blender renders and in-game comparisons exposed two separate sleeve intersections. The raised pose and idle pose now clear the visible sleeve in the church and side fixtures. The game fits the lower sole to a local terrain plane within 20 metres and batches body and boot shadows. This approximates the ground beneath each stride. It does not pin both feet independently on uneven rocks.
+
+The slope test failed on both local models before the fix. Both passed across eight actions and 48 phases per action with a 6 mm tolerance in the isolated pose test. In play, the root retains its 14 mm terrain inset. The private model exports remain local.
+
+Chrome DevTools run 133 sampled six views at 1440 × 810 with CPU profiling enabled before the final window lighting pass. Surf, walk, sprint, lookout, village and church averaged 66.0, 55.3, 70.0, 47.7, 84.2 and 79.9 FPS respectively. Frame times at p95 were 42.6–47.4 ms against a 16.67 ms target. Hidden controls were 19.1–20.2 ms. Performance remains open.
+
+The reviewer rejected the first pass on the broken windows for black interiors. The second pass showed readable framing under firelight. Soot now spreads up the surrounding masonry toward the eaves. Run 136 completed the keyboard route, timeout, pause and retry before the final masonry change. Run 137 checked the two damaged homes, church square and market after that change. All 37 tests and the typed production build passed. The full visual target remains open.
+
+## Bluff visibility and collision
+
+Static batches are now checked against the player and the directional light independently. Objects outside the camera can still cast shadows. Lookout detailing occupies a separate cell from the houses. Beyond 80 m inland, the sea uses every other sample in both directions and returns to full density within 68 m.
+
+During 12 frames per view, counting unique submissions per pass, the lookout fell from 3,592,447 triangles to 3,224,655 and from 407 draws to 395. Village submissions fell from 2,111,069 triangles to 1,910,155 and from 229 draws to 217. An independent review of nine matched views found no obvious loss in the shadows or geometry. Minor changes were visible in distant foam. These comparisons preceded the rock material change.
+
+Interleaved WebGPU timings at 1440 × 810, two visits per version, follow below.
+
+| View | Prior FPS | Revised FPS | Prior p95 ms | Revised p95 ms |
+|---|---|---|---|---|
+| Surf | 69.2 / 74.6 | 77.1 / 66.3 | 43.6 / 42.4 | 42.9 / 45.5 |
+| Lookout | 75.8 / 81.7 | 81.3 / 78.9 | 43.5 / 42.2 | 42.2 / 41.9 |
+| Village | 54.6 / 60.1 | 60.5 / 60.2 | 57.7 / 56.8 | 56.6 / 55.6 |
+| Church | 49.2 / 59.0 | 57.5 / 59.4 | 66.5 / 59.8 | 59.2 / 59.0 |
+
+A close view at the back of the bluff exposed texture stretching on a generated edge. Remapping the edge alone left a sharp crease. The final material projects Poly Haven rock_face_03 over the whole scan, sharing normals at the rim. An independent reviewer cleared the streaks and the crest seam. Pale facets at the skyline remain a concern.
+
+Eight closed outer structures now share their placements between the renderer and simulation. The visual test at (35, −95) previously put the camera 7 cm from concrete. The corrected view sees the beach. A test exercises every approach and checks the route beyond the central wall. The overlap fallback also cleared probes across both large boulder scans where repeated radial pushback left actors inside neighboring rocks.
+
+Run 150 after the material and collision changes used Chrome DevTools CPU profiling. Mean FPS was 59.3 in the surf, 81.7 in the lookout, 97.9 in the village and 98.7 at the church. Render p95 was 54.2, 42.4, 40.5 and 43.5 ms respectively. Zero-draw controls measured 18.9–19.6 ms p95. Stable 60 FPS is still unverified. Run 151 completed the eight objectives, pause, timeout and restart.
+
+The last material revision blends smooth and geometric normals on folded scan edges. The five ridge views and eight further coast views rendered without errors. Small angular highlights remain. The last shader revision is covered by the visual checks, 39 passing tests and the typed build. The mission replay and timing figures above predate that revision.
+
+## Offshore spray
+
+The original columns tilted inward when looking back at the fleet. At a half turn the regression test measured zero outward jets. The new spray projects radial offsets onto the camera right vector and staggers the collapse. Nearby droplets share the hull and wading batch with its existing 1,600 instance cap. The engine Billboard3D capability orients individual objects. This effect uses the existing instanced atlas and its custom per-cell animation.
+
+The first review passed the direction change. A second reviewer found that the drops disappeared above the water. At 1.82 seconds the test found zero drops at least 4 cm wide. Holding their width through descent fixed the failure. A fresh review of the third sequence confirmed the visible descent. Some streaks near the edges can still resemble rain. The test covers three yaw angles, the descent and expiration. All 40 tests and the typed production build passed.
+
+Chrome DevTools profile 159 at 1440 × 810 measured 75.8 FPS in the surf, 79.2 at the lookout, 94.0 in the village and 80.9 at the church. Their respective p95 render intervals were 42.4, 42.8, 41.6 and 46.0 ms. Hidden controls reported 0–2 draws. This profile preceded the final size change. An earlier profile dipped to 44.9 FPS at the church. Results vary and the sustained 60 FPS target remains open.
+
+Run 160 passed the eight-objective route, pause, timeout and restart. Its 37 frames include the landing, overview, lookout and church. The local gallery decoded 76 stills, 10 blast frames and 14 spray frames.
+
+## Field boundaries and overview
+
+At the lowest resolution the thornbush foliage texture averages 33/255 alpha. The previous threshold of 0.32 removed the entire canopy from distant views. The existing instanced shrub material now retains that mip. The engine terrain authoring capability supplies terrain data. These field colours, garden plantings and map contours stay with the game art.
+
+The old colour bake failed the boundary check with 226 versus 192 in the clamped final row. A second check found zero joined plots. The field survey now joins strips into larger parcels, shares those boundaries between soil and vegetation, turns furrows in alternating plots and leaves worn yards around the farmhouses. Tree crowns clear the eaves. A verifier checks planting beside roads and the triangle budget. A matched survey camera submitted 3,852,019 triangles before and 3,767,821 after adding the gardens. This is a geometry comparison, without a timing claim.
+
+The sky seam remained when particles were disabled. Hiding individual geometry isolated the sky dome. Sampling the longitude wrap at a fixed mip level removed all 184 high-contrast pixels in the affected strip. The separate smoke streak was a capture error. Moving the camera before the simulation step keeps the particle billboards facing the lens. The visual review passed the corrected fields view.
+
+Chrome DevTools profile 172 measured 85.6, 86.6, 93.7 and 89.0 FPS in the surf, at the lookout, in the village and at the church. The respective p95 render intervals were 42.4, 42.5, 41.2 and 42.9 ms. The 16.67 ms target remains open. The profile predates the final sector label adjustment.
+
+The landing map initially failed both clearance checks. The labels covered roofs and a casualty marker crossed the objective. A scan of all eight route markers then exposed an overlap with Easy Green. The sector names now sit nearer the water. Run 173 showed that the scripted map toggle skipped a key release and left the overview open. The replay now checks both the release and the return to first person. Run 174 passed the eight objectives, rescue, interior floor checks, pause, timeout and restart. All 41 tests and the typed production build passed with existing bundle and dependency warnings. The villages still have regular building footprints, and the far tree line needs more variation.
+
+## Vierville and the ledger
+
+The ten-objective route branches at the lookout. Q changes the destination until the first road pickup. The western route added about 95 m and left only nine seconds before the relay at walking speed. Its pickup now adds 15 seconds once. Both branches lead through the Saint-Laurent cottage. Holding E brings the ledger into view and reveals the call sign used at the church.
+
+The first inspection test caught the closed book. The reviewer could read the replacement but flagged identical façades. Cart doors, loft shutters and offset entrances now vary the frontage. A follow-up review found a wall blocking the edge of the cart doors. The gate clearance test failed at x = −14 before moving the wall and passed afterward.
+
+Chrome DevTools run 183 at 1440 × 810 on NVIDIA Turing averaged 80.9 FPS at the surf, 78.7 at the lookout, 100.4 in the village and 90.9 at the church. The four views drew 1.02–2.81 million triangles and 130–399 calls per frame. Frame times at the 95th percentile were 39.6–42.6 ms. The low-draw control measured 18.6–19.4 ms. Both exceeded 16.67 ms.
+
+The western playtest 182 and eastern playtest 184 completed the route, timeout, restart and pause checks. The reviewer confirmed both jambs were clear in 184. All 45 tests passed. The production build passed with bundler warnings. The local gallery decoded 96 stills plus 24 effect frames.
+
+## Saint-Laurent street views
+
+Selected closed farmhouses now show gathered linen behind reflected clouds. The curtain projection accounts for a 17 cm gap behind the glass. The two walkable interiors keep their actual window openings. Gable windows now have sills and frames. Local contact shading sits behind closed shutters, doors and eaves.
+
+The first shadow pass extended beyond the roof. Trimming the shading to the masonry restored the 500 × 72 sky and chimney crop pixel for pixel against the original view. Independent review passed shadow attachment and the change in curtain position across three angles. After refining the hem, a 25-frame lateral sweep moved the tracked fabric edge by 27–28 pixels at each 10 cm step.
+
+Before the final hem refinement, Chrome profile 190 averaged 85.1 FPS at the surf, 83.6 at the lookout, 99.5 in the village and 94.5 at the church. The 95th percentile took 38.9–42.0 ms. Low-draw control frames took 18.3–18.7 ms at the same percentile. The village drew 189 calls per frame, up from 187 in profile 183.
+
+The western keyboard route, delivery, pause, timeout and restart passed on run 192. All 45 tests and the production build passed with the existing bundler warnings. The local gallery played the sweep and decoded all 104 stills, ten blast frames and 14 spray frames.
+
+## Beach visibility and village footfalls
+
+The three villages’ gravel and mud ridges now share the same visibility boundary as the villages. Six beach cameras each dropped 136,250 triangles. All 17 fixed views matched pixel for pixel between 195 and 196. The reviewer confirmed identical surf, bluff, transition and village pairs. The comparison preceded the boot shading change.
+
+The same review flagged a Colleville soldier. His planted sole was 14 mm into the road, but the shadow followed the boot center through the heel-to-toe roll. The updated contact follows the weighted sole vertices within 12 mm of the lowest point. Across 32 matched frames the median horizontal distance from the lowest vertex to the nearest foot shadow fell from 138 mm to 3 mm. The reviewer passed the visible footfalls. The foreground obscures part of the stride. The regression test requires planted tread within 85 mm of the shadow center because the sole mesh has perimeter vertices. The old clip code missed by 125 mm and 118 mm on the two rigs.
+
+## Browser pacing at 1440 × 810
+
+The profiler now records the adapter, canvas size and distinct resolved GPU timestamps. Run 197 used uncapped Chromium with DevTools CPU profiling. Run 203 used browser pacing without CPU sampling after the boot corrections. Both used a private virtual display and NVIDIA Turing. These are separate diagnostics. They cannot isolate the effect of one change. GPU timestamps measure execution only. The render interval also includes waits. Neither measures a physical display.
+
+| Phase | 197 FPS | 197 render p95 ms | 197 GPU p95 ms | 203 FPS | 203 render p95 ms | 203 GPU p95 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| surf | 75.1 | 43.8 | 5.9 | 23.2 | 55.5 | 23.0 |
+| walk | 78.3 | 44.9 | 5.3 | 22.9 | 49.6 | 25.5 |
+| sprint | 60.7 | 53.6 | 6.8 | 22.9 | 53.6 | 10.7 |
+| overview | 69.8 | 47.1 | 6.9 | 21.7 | 50.8 | 11.8 |
+| hill | 73.6 | 41.5 | 4.2 | 22.0 | 51.6 | 12.7 |
+| post | 83.2 | 41.4 | 4.9 | 24.1 | 50.4 | 18.1 |
+| lookout | 72.7 | 43.5 | 4.2 | 21.5 | 60.2 | 9.5 |
+| village | 79.1 | 42.8 | 7.7 | 24.3 | 45.0 | 22.1 |
+| church | 78.8 | 44.5 | 5.2 | 23.4 | 54.6 | 20.6 |
+
+Run 197 had 27–41 unique GPU samples per phase. With the scene hidden, animation callback p95 ranged from 18.9 to 20.0 ms.
+
+Run 203 had 11–13 unique GPU samples per phase. With the scene hidden, animation callback p95 ranged from 39.6 to 52.2 ms.
+
+The mission browser flags reproduced the slowdown in run 204. The surf averaged 22.4 FPS and the lookout 24.4 FPS. The hidden controls still took 46.9 ms and 41.7 ms at p95. These runs do not establish a steady 60 FPS.
+
+All 46 tests and the production build passed with existing bundler warnings. Eastern mission 202 passed delivery, timeout, pause and restart. The gallery decoded 112 stills and 24 effect frames and played both videos.
+
+## Sand to bluff
+
+Replaced the repeated stone photo with Poly Haven’s dry river pebbles and matching relief. Grain and soil pockets break up the margins. A single terrain material failed WebGPU validation with 17 samplers against a limit of 16. Splitting the shader at the existing 66 m grid boundary kept road maps off the beach and shingle maps off the inland terrain. The five-view rerun passed, as did the visual review and 36-frame walking capture across the boundary. All 46 tests and the typed production build passed with existing bundler warnings.
+
+On the private X11 display at 1440 × 810, an isolated page without gameplay averaged 60 FPS on blank animation callbacks and 30.2–31.4 FPS while clearing a WebGPU canvas. Disabling GPU vsync alone yielded 27.6–28.9 FPS for the clear. The browser-paced DevTools profile of the game recorded 21.2 FPS in the surf and 23.3 at the lookout, with p95 render intervals of 63.1 and 47.4 ms. Sustained 60 FPS remains open.
+
+The western playtest finished all ten objectives and passed timeout, restart and pause. The gallery decoded 120 stills, 24 effect frames and all three videos.
+
+## Bluff approaches and trench floor
+
+The timber row crossed the climb to the lookout. Two recessed stretches now follow the western banks, with clear ground between them and the concrete foundations. The earthwork, grass exclusion and compacted dirt share a depth function. The road shader limits standing water on steep grades. The first depth check measured only 0.03 m at the first section. All eleven sections now clear the 0.75 m minimum. The close camera exposed triangular tips where corrugated metal met the floor. Flattening the lower folds removed the visible tips.
+
+The eastern mission passed delivery, timeout, restart and pause in run 222. After the last mesh adjustment, seven WebGPU viewpoints, 47 tests, the typed production build and gallery playback passed. The gallery contains 128 stills, 24 effect frames and three videos. No new frame-rate result in this pass.
+
+## Three landing sectors
+
+The briefing offers Dog Green, Easy Green and Fox Green. The two new starts sit 250 m apart, with their own first two dispatches and squad positions. Repositioning four existing casualty models kept the figure count unchanged in the local build. Each run offers three rescues and both inland relay choices. The 80-second flank deadlines allow for the longer crossings. Easy Green retains 65 seconds. In direct simulation the new routes took 16–20 seconds longer than the equivalent central run. The map footer now leaves the player triangle clear at the western edge.
+
+The flank tests originally spawned at x = 0. The first Dog Green browser run failed the new player clearance check. The corrected build passed 55 tests including all six landing and relay combinations, rescue timing and retries. The production build passed with existing bundler warnings.
+
+Headed WebGPU completed Dog Green via Vierville, Fox Green via Colleville and Easy Green via Colleville. Each passed delivery, timeout, restart and pause. The Dog Green briefing and map passed independent visual review. The gallery decoded 140 stills, 24 effect frames and three videos.
+
+Browser-paced DevTools run 230 on NVIDIA Turing at 1440 × 810 used the central run and moved the camera between the three start positions. Easy, Dog and Fox averaged 24.3, 26.7 and 26.2 FPS, with p95 render intervals of 49.1, 45.9 and 46.2 ms. These are viewpoint comparisons with the same squad simulation. Sustained 60 FPS remains open.
+
+## Damaged roofs and bluff visibility
+
+The two burning farmhouses have hollow lofts, exposed rafters and darkened slate around the openings. Both occupied cottages remain accessible. The blast debris and damaged roofs use separate placements, so the lane stays clear.
+
+At the foot of the bluff, the fixed climb frame went from 3,513,651 to 2,629,453 triangles with identical pixels. The new ridge test leaves batches visible through dips and keeps shadow casting separate. Of 17 matched captures, 15 were identical. Differences were confined to three moving soldiers in the surf and five left-edge pixels in the near view.
+
+Two interleaved pairs of browser-paced Chrome DevTools samples on NVIDIA Turing at 1440 × 810 reduced climb draw calls from 406–407 to 304 and upper slope calls from 371 to 256–257. Post-change samples ranged from 22.5 to 28.4 FPS with p95 render intervals of 43.3–61.5 ms. Timing results overlap and do not establish a consistent speedup. The 60 FPS gate remains open.
+
+All 56 tests passed. The build completed with warnings. The headed WebGPU route through Colleville passed delivery, timeout, restart and pause. Independent still review passed for the roof openings. The church angle shows less depth than the western street.
+
+## Eight playable landing sectors
+
+Charlie, Dog White, Dog Red, Easy Red and Fox Red join the three green sectors. The extreme starts are 338 game metres apart. This remains a compressed game map. All starts share the missing courier and radio post, with a choice of either inland relay. The 65–95 second initial deadlines reflect crossing distance. The overview marks the selected sector in red.
+
+Simulation caught Fox Red’s long third leg and a squad member inside a boat at Dog White. Adjusting the second dispatch and moving the squad cleared both. The first Fox Red screenshots showed detached sections of hull. Near craft now use the more detailed transport, with lighter models offshore. Review confirmed the hull repair. Repositioning two casualties cleared label overlaps at Charlie and Fox Red. Chrome checked all eight selections and overview markers at 1440 × 810.
+
+The display control submitted only a changing colour clear to a WebGPU canvas. The NVIDIA Vulkan compositor averaged 29.6 FPS at 1440 × 810 and 27.7 FPS at 480 × 270 on the private display. The idle page ran at about 60 callbacks per second. Reducing game resolution would not resolve that control result.
+
+77 tests passed including all 16 landing and relay combinations. The typed build passed with warnings. Headed WebGPU runs passed delivery, pause, timeout and restart from Charlie via Vierville, Fox Red via Colleville and Easy Green via Colleville. Charlie preceded the near-boat swap. Both extreme runs preceded the map label adjustment. The final overview pass checked all eight sectors.
+
+DevTools sampled the actual squads on NVIDIA Turing at 1440 × 810 with browser pacing. Charlie, Easy Green and Fox Red averaged 26.8, 23.2 and 26.6 FPS. P95 render intervals were 44, 71.8 and 52.4 ms. GPU p95 was 6.8, 24.7 and 11.9 ms over 12–13 samples per view. The central start still exceeds the GPU budget on slower frames.
+
+## Surf across eight landings
+
+The old shader checked three landing craft and five obstacles per fragment. A 3328 × 384 two-channel texture now covers all 18 nearshore craft and the submerged supports across the beach. The waterline uses mean swash height, with animated distortion over the stored distances. The first review found foam filling the gap between supports. The follow-up passed after sampling each leg.
+
+The full sea grid fell from 189,696 to 163,840 triangles. Spacing along the coast is now two thirds of a metre throughout the playable strip. The old grid was finer in the centre but stretched to several metres at the outer starts. The sky draws after opaque scenery.
+
+Two interleaved Easy Green profile pairs at 1440 × 810 on NVIDIA Turing averaged 22.7 and 26.0 FPS before, 25.9 and 26.2 FPS after. Median sampled GPU times moved from 2.66 and 2.38 ms to 2.42 and 2.31 ms. GPU p95 moved from 9.21 and 7.14 ms to 6.95 and 7.86 ms. The 45.2–47.4 ms p95 render intervals remain over budget. No sustained 60 FPS claim.
+
+The 78 tests and typed build passed with existing build warnings. The surf test checks all hulls, a three-leg fixture, four texture boundaries, triangle budget and wave spacing. The gallery includes two 24-frame clips sampled at 10 Hz, one near the steel supports and one at Fox Red.
+
+Headed WebGPU completed the central mission via Colleville, including timeout, restart and pause. The gallery now checks 174 stills, five videos and both effect sequences.
+
+## Sleeve folds
+
+The first-person sleeve had a hard step on the forearm. The Blender bake now welds split seams, relaxes the forearm away from the wrist and subdivides once. Maximum edge length fell from 20.0 to 7.9 cm. Sleeve cost rose from 700 to 3,944 triangles and the asset grew by 108,556 bytes. The embedded texture bytes and palm attributes match the previous asset. Independent review passed for both close-ups.
+
+79 tests and the typed build passed with existing warnings. Chrome checked the shared hand and sleeve transforms during zoom. Browser-paced walking and sprinting covered 10.6 and 25.3 metres with measured first-person root drift below 0.001 mm. The runs averaged 25.6 and 25.8 FPS. The 60 FPS target remains open.
+
+## Vierville study and Colleville fire
+
+Each village now has a furnished ground floor and a separate burning house. The Vierville study has schoolbooks and chalk. The Saint-Laurent ledger retains its mission marker. A shared list drives roof damage and soot, and window light reaches the scattered debris.
+
+The Vierville walking check first failed at x = -95. All 79 tests and the build passed after the change. The first review found unreadable timber. A second review passed the same camera angle with the new light. Chrome WebGPU on NVIDIA Turing at 1440 × 810 measured 26.4 FPS in the study and 24.7 FPS facing the fire. Frame p95 was 44.4 and 49.1 ms respectively. The 60 FPS target remains open.
+
+## Coast visibility from inland
+
+The crest now hides complete static batches from both sides and keeps openings and tall silhouettes. The reverse test failed before the fix. The 15 stone checks and build passed. All 12 matched camera pairs were byte-identical. Excluding streamed scatter, the west, centre and east approaches saved 928,224, 897,023 and 908,049 triangles per frame. Two interleaved browser-paced Chrome runs per version at 1440 × 810 confirmed fewer draws in each view. FPS ranged from 21.4–26.1 before and 22.1–26.1 after. The western and central views averaged fewer frames per second despite lighter geometry. No overall frame rate improvement established.
+
+## Recovering the courier’s satchel
+
+The third beach objective now has two stages. After collecting the signal book, hold E beside the wounded courier for 1.2 seconds. The objective then points to the missing satchel. The eight landings lead to five possible courier positions. Early aid counts and the other two rescues remain optional.
+
+The original marker skipped the courier. The new tests cover interrupted aid, early aid, pickup order and all 16 landing and relay combinations. A frame inspection found a triangle between the knees. The mesh check failed before the pose began using the shin joint for leg assignment. All 82 tests and the typed build passed. Easy Green completed the browser route, pause, timeout and restart. The earlier playtest still expected two cottages. It now checks all three floor and rug clearances.
+
+The seven other landing sectors reached the checkpoint in headed Chrome. The independent review confirmed separate legs and clear foreground. The aid label then moved above the courier to clear a cuff. Only Easy Green was played through to delivery in this pass. The courier uses a stationary pose and the rescue does not animate a recovery.

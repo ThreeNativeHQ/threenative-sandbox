@@ -1,0 +1,21 @@
+{
+  "name": "omaha-beach",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "node --test tests/*.mjs"
+  },
+  "dependencies": {
+    "@threenative/core": "file:../.packages/threenative-core-0.3.40-scatter-a4e409a8614f.tgz",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "playwright": "1.62.1",
+    "typescript": "5.9.3",
+    "vite": "8.2.0"
+  }
+}
