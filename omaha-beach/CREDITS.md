@@ -12,6 +12,8 @@
 - village/gravel_road.jpg and gravel_road_nor_gl.jpg by Amal Kumar via Poly Haven (CC0, https://polyhaven.com/a/gravel_road)
 - audio/wind.ogg is a crossfaded loop of [ruin wind.wav](https://freesound.org/s/69509/) (CC0).
 - audio/gravel-a.ogg and audio/gravel-b.ogg are trimmed and leveled steps from [Footsteps_On_Rough_Gravel.wav](https://freesound.org/s/267499/) (CC0).
-- Both recordings came from ThreeNative's CC0 audio subset of [FSD50K v1.0](https://zenodo.org/records/4060432) by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra. Dataset labels and curation are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- The paired footfalls use [wood](https://freesound.org/s/407450/), [sand](https://freesound.org/s/244591/), [water](https://freesound.org/s/249911/) and [grass](https://freesound.org/s/362249/) recordings trimmed and leveled for the game (CC0).
+- The roof loop uses [Fire Crackle and Flames 002](https://freesound.org/s/363092/) and pickups use [paper rustle](https://freesound.org/s/426815/) (CC0).
+- These recordings came from ThreeNative's CC0 audio subset of [FSD50K v1.0](https://zenodo.org/records/4060432) by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra. Dataset labels and curation are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - vegetation/fern.glb is a reduced 512 px variant of [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel and Rico Cilliers via Poly Haven (CC0).
 - dry_river_pebbles.jpg and dry_river_pebbles_nor_gl_1k.jpg by Amal Kumar via [Poly Haven](https://polyhaven.com/a/dry_river_pebbles) (CC0). Recompressed for the beach.

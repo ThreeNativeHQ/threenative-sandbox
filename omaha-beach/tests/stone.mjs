@@ -573,3 +573,15 @@ test('the landing craft keeps a detailed open hull with a lighter fleet view', a
     assert.ok(chain.counts[0] < full * .65, 'first level should save at least 35%')
   }
 })
+
+test('burned slate edges vary by house and keep a supported course at the eaves', async () => {
+  const { missingSlate } = await import('../src/inland-layout.js')
+  const shapes = [-123,22,137].map(x => {
+    const cuts = Array.from({length:21},(_,i)=>missingSlate(x, (i-10)*.2-1.6, 3.3))
+    assert.ok(cuts.every(d=>d>=0 && d<=3))
+    assert.ok(cuts[10]>2 && cuts[0]===0 && cuts[20]===0)
+    assert.ok(new Set(cuts).size>=8)
+    return cuts.join()
+  })
+  assert.equal(new Set(shapes).size,3)
+})

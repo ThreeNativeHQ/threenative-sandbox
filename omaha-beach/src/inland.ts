@@ -22,7 +22,7 @@ import {
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { InstancedModel } from '@threenative/core'
-import { rooms, ledgerRoom, ledger, houses, church, churchyard, graves, market, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
+import { missingSlate, rooms, ledgerRoom, ledger, houses, church, churchyard, graves, market, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
 const bendEast = (v: number) => Math.sin(v * 0.031) * 7
@@ -350,6 +350,8 @@ export async function inland(
     }
     // Keep the seeded village variations independent of removed hedge segments.
     if (joined || (!tree && isLane(x, z, scale * 1.6))) return
+    // Trim field thorns where their rows run through the village gardens.
+    if (!tree && villages.some(([a,b]) => Math.hypot(x-a,z-b) < 34)) scale *= 0.53
     ;(tree ? trees : shrubs).place({
       position: [x, ground(x, z) - 0.2, z],
       rotation: [0, yaw, 0],
@@ -799,7 +801,8 @@ export async function inland(
       piece(hx,y+0.35,hz-0.14+0.096*side,0.18,0.99,0.18,0x49372b,Math.PI/2,round,Math.PI/2)
     }
     const rug = x < 0 ? 0x69382d : 0x3d504b
-    piece(x + 0.41, floor + 0.0085, z + 0.29, 2.92, 0.017, 2.29, rug, 0, carpet)
+    const [rx, rz, rw, rd] = room.rugBounds
+    piece(rx, floor + 0.0085, rz, rw * 2, 0.017, rd * 2, rug, 0, carpet)
     for (const sign of [-1, 1]) {
       piece(x + 0.41 + sign * 1.35, floor + 0.02, z + 0.29, 0.055, 0.009, 2.14, sill)
       piece(x + 0.41, floor + 0.02, z + 0.29 + sign * 1.04, 2.64, 0.009, 0.055, sill)
@@ -862,18 +865,30 @@ export async function inland(
     for (const sign of [-1, 1]) {
       const edge = z + sign * d
       if (burning && sign === 1) {
-        // Torn slate strips expose the blackened rafters beneath the plume.
-        const width = (2 * length + 0.6) / 18
         const angle = Math.atan(rise / span)
-        for (let i = 0; i < 18; i++) {
-          const offset = (i - 8.5) * width
-          const cut = Math.abs(offset + 1.6) < 1.83
-          const lost = cut ? 2.56 + 0.65 * Math.sin(i * 23) : 0
-          const at = (span + lost) * 0.5
+        const slope = Math.cos(angle)
+        const strips = Math.round((2 * length + 0.6) / 0.23)
+        const width = (2 * length + 0.6) / strips
+        for (let i = 0; i < strips; i++) {
+          const offset = (i + 0.5 - strips / 2) * width
+          const cut = missingSlate(x, offset, span)
+          const at = (span + cut) / 2
           piece(x + offset, y + h + rise * (1 - at/span), z + at, width,
-            0.23, (span - lost) / Math.cos(angle) + 0.75, tile, angle, roof)
-          if (cut) piece(x + offset, y + h + rise * 0.5 - 0.11, z + span * 0.5,
-            0.14, 0.19, Math.hypot(span, rise), 0x38271c, angle, joinery)
+            0.23, (span - cut) / slope + 0.75, tile, angle, roof)
+          if (!cut) continue
+          // Loose slates tilt into the breach, overlapping the last intact course.
+          const wear = Math.sin(i * 71 + x)
+          const lip = cut - 0.27
+          piece(x + offset, y + h + rise * (1 - lip/span) + 0.16, z + lip,
+            width * 1.08, 0.055, 0.42, tile, angle + wear * 0.42, roof, wear * 0.26)
+          if (i % 3) continue
+          // Vary the snapped ends, anchoring each timber under the eaves.
+          const end = Math.max(0, cut * (0.36 + wear * 0.42))
+          const mid = (end + span) / 2
+          piece(x + offset, y + h + rise * (1 - mid/span) - 0.15, z + mid,
+            0.13, 0.17, (span - end) / slope, 0x38271c, angle, joinery)
+          piece(x + offset + 0.03, y + h + rise * (1 - end/span) - 0.16, z + end,
+            0.045, 0.09, 0.36, 0x70462c, angle + wear * 0.23, joinery, wear * 0.18)
         }
       } else piece(
         nave ? x + (sign * w) / 2 : x,

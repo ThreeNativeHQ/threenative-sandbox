@@ -443,3 +443,11 @@ The original shore layout failed a hull clearance check at the boat near x = −
 The final frozen overview drew 3,682,061 triangles in 592 draws, down from 4,052,933 and 613 at the start of the fleet pass. The new four-second camera move switches from 8,720 to 17,792 hull triangles at frame 55 of 60. The replay uses fixed steps at 15 frames per second and does not measure gameplay speed. All 87 tests and the production build passed.
 
 After the layout change, all eight starts reached the bluff checkpoint in headed Chrome with the courier rescued. The full delivery replay ran before the clearance edit. The updated gallery passed with 210 stills, six videos and both effect sequences.
+
+## From surf to cottage
+
+The map camera used to move the Web Audio listener to (197, 152, 201). The listener now follows the runner. Chrome reported the same position (−10.7, 23.7, −232.7) in the ledger cottage with the map open and closed. Outdoor gain fades over 1.3 m at the doorway. The roof loops measured 0.42 outside and 0.12 indoors. Each loop shares its position with the flames.
+
+Ten CC0 clips add paired footfalls on water, sand, grass and boards, a paper cue and a crossfaded fire bed. Gravel stays on roads and shingle. The cottage rug shares its footprint with the sound mix. A staged Chrome recording with private audio disabled loaded all 15 public sounds and measured −26.9 dB mean and −0.8 dB peak across 15.5 seconds.
+
+The village review flagged straight cuts in the burning roofs. The three holes now have different outlines with lifted slate edges and snapped rafters. The new tests first failed on missing fire placement and missing roof geometry. The keyboard mission passed delivery, timeout, restart and pause after the audio change.

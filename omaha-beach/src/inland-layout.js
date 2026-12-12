@@ -90,7 +90,8 @@ export const rooms = homes.map((home) => {
       [x + side * (w + jamb) / 2, z + d - wall / 2, (w - jamb) / 2, wall / 2],
     ]),
   ]
-  return { home, jamb, wall, table, hearth, cupboard, solids: [...walls, ...furniture] }
+  const rugBounds = [x + 0.41, z + 0.29, 1.46, 1.145]
+  return { home, rugBounds, jamb, wall, table, hearth, cupboard, solids: [...walls, ...furniture] }
 })
 export const ledgerRoom = rooms.find(room => room.home[0] === -10.7)
 const { table } = ledgerRoom
@@ -189,6 +190,9 @@ export function inlandHeight(x, z, height) {
 export function isLane(x, z, margin = 1) {
   if (homes.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin)) return true
   if (solids.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin)) return true
+  return isRoad(x, z, margin)
+}
+export function isRoad(x, z, margin = 0) {
   if (villages.some(([a, b]) => (x - a) ** 2 + (z - b) ** 2 < (9.72 + margin) ** 2)) return true
   for (const road of roads) {
     for (let i = 1; i < road.length; i++) {
@@ -200,4 +204,12 @@ export function isLane(x, z, margin = 1) {
     }
   }
   return false
+}
+
+// Distance down the front slope from the ridge to the first surviving slate.
+export function missingSlate(x, offset, span) {
+  const radius = Math.abs(offset + 1.6)
+  if (radius >= 1.94) return 0
+  const ragged = 0.44 * Math.sin(offset * 43 + x) + 0.23 * Math.cos(offset * 17 - x)
+  return Math.max(0, Math.min(span - 0.3, span * 0.84 - radius ** 2 * 0.74 + ragged))
 }

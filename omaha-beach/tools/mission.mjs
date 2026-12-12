@@ -134,6 +134,11 @@ try {
   await shot('stride')
   await hold('m', 1)
   await shot('map')
+  assert.ok(await page.evaluate(() => {
+    const {bus,run} = window.landing
+    const p = bus.listener.matrixWorld.elements
+    return Math.hypot(p[12]-run.x,p[14]-run.z)<0.1
+  }), 'overview moved the audio listener away from the player')
   const mapTriangles = await page.evaluate(() => window.gameCtx.renderer.raw.info.render.triangles)
   assert.ok(mapTriangles > 0 && mapTriangles < 3_850_000, 'frozen overview geometry budget exceeded ' + mapTriangles)
   await hold('', 1)

@@ -59,12 +59,14 @@ class Landing extends Scene<State, undefined> {
   surveyYaw=0
   surveyPitch=0
   checkpointUntil=0
+  readonly ears = new T.Object3D()
   bus!: AudioBus
   override async load(ctx: ICtx<State, undefined>) {
     const { shadowMap } = ctx.renderer.raw as T.WebGLRenderer
     shadowMap.enabled = true
     shadowMap.type = T.PCFShadowMap
-    const bus = (this.bus = new AudioBus({ camera: ctx.camera }))
+    ctx.scene.add(this.ears)
+    const bus = (this.bus = new AudioBus({ camera: this.ears }))
     const [tick, sound] = await Promise.all([
       coast(ctx),
       soundscape(bus),
@@ -106,12 +108,13 @@ class Landing extends Scene<State, undefined> {
       this.map = false
       brief.hidden = true
       button.blur()
-      bus.resume()
+      sound.resume()
       ctx.input.captureMouse()
     }
   }
   exit() {
     this.bus.dispose()
+    this.ears.removeFromParent()
   }
   update(ctx: ICtx<State, undefined>, dt: number) {
     if (!this.tick) return
@@ -189,6 +192,9 @@ class Landing extends Scene<State, undefined> {
     if (choice.hidden !== !hint) choice.hidden = !hint
     if (hint) labelText('#relay', hint)
     const height = ground(r.x, r.z)
+    // Keep spatial audio with the runner during the aerial overview.
+    this.ears.position.set(r.x, height + 1.7, r.z)
+    this.ears.rotation.set(this.pitch + this.surveyPitch, -this.yaw - this.surveyYaw, 0, 'YXZ')
     const climb = T.MathUtils.smoothstep(-r.z, 57, 72) * (1 - T.MathUtils.smoothstep(-r.z, 82, 90))
     if (r.status === 'Delivered') {
       camera.position.set(19,41,-205)
