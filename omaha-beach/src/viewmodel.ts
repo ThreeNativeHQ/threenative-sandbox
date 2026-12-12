@@ -1,6 +1,8 @@
 import { AnimationComposer, type ICtx } from '@threenative/core'
 import {
   DataTexture,
+  DirectionalLight,
+  HemisphereLight,
   Group,
   LinearMipmapLinearFilter,
   LinearFilter,
@@ -13,6 +15,8 @@ import {
   type MeshStandardMaterial,
 } from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshStandardNodeMaterial } from 'three/webgpu'
+import { lights } from 'three/tsl'
 import type { effects } from './effects.js'
 
 type ViewMesh = Mesh<BufferGeometry, MeshStandardMaterial>
@@ -93,6 +97,21 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
   material.roughness = 0.72
   material.envMap = scene.environment
   material.envMapIntensity = 2.2
+  // Own light rig for the rifle and hands, outside the scene graph so it lights nothing else:
+  // a key that follows the camera, so the handguard top and the knuckles always catch light.
+  const key = new DirectionalLight(0xf2eef0, 2.4)
+  const fill = new HemisphereLight(0xcbd1ef, 0x9c9193, 0.75)
+  fill.updateMatrixWorld()
+  const rigLights = lights([key, fill])
+  const relight = (part: ViewMesh) => {
+    const lit = new MeshStandardNodeMaterial()
+    for (const k in part.material) (lit as any)[k] = (part.material as any)[k] // same copy three's renderer uses
+    lit.lightsNode = rigLights
+    ;(part as Mesh).material = lit
+    return lit
+  }
+  const gun = relight(mesh)
+  for (const name of ['Palm', 'Cuff']) relight(mesh.getObjectByName(name) as ViewMesh)
   const view = new Group()
   view.name = 'FirstPerson'
   // The engine interpolates the camera after simulation. Inherit that exact draw pose.
@@ -121,8 +140,8 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
   const drift = new Vector3()
   const particle = new Vector3()
   let pattern = 0
-  material.emissive.setRGB(1, 0.29, 0.06)
-  material.emissiveIntensity = 0
+  gun.emissive.setRGB(1, 0.29, 0.06)
+  gun.emissiveIntensity = 0
   let walk = 0,
     run = 0,
     surf = 0,
@@ -138,6 +157,8 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     shotAge: number,
   ): DrawView => {
     view.visible = first
+    key.position.set(-0.45, 1, 0.35).transformDirection(camera.matrixWorld) // above-left, a little behind the eye
+    key.updateMatrixWorld()
     const walking = moving && shotAge > 0.35
     const raise = shotAge < 0.1 ? 75 : 18
     walk = MathUtils.damp(walk, walking ? 1 : 0, walking ? 9 : raise, dt)
@@ -165,7 +186,7 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
       blend(-0.263 + run * 0.012, -0.29) + kick * blend(0.045, 0.026),
     )
     const heat = Math.max(0, 1 - shotAge / 0.065) ** 2
-    material.emissiveIntensity = heat * 0.022
+    gun.emissiveIntensity = heat * 0.022
     if (!first || shotAge >= 0.48) return
     // Release the particles in world space so the smoke stays behind during recoil and turns.
     if (dt > 0 && shotAge === 0) {
