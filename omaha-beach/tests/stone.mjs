@@ -88,6 +88,16 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
   const scene = new T.Scene()
   let seed = 556
   await scatterCoast(scene, ground, () => (seed = (seed * 16807) % 2147483647) / 2147483647, new T.Texture())
+  // Sample the Colleville exit across the full width of the lane.
+  for (let d = 60; d <= 99; d++) {
+    for (const offset of [-2, 0, 2]) {
+      const x = 159 + (d - 96) * .72 + offset
+      const y = ground(x, -d)
+      assert.ok(Math.abs(ground(x + .72, -d - 1) - y) < .48, 'steep Colleville exit at ' + d)
+      const down = new T.Raycaster(new T.Vector3(x,y+15,-d),new T.Vector3(0,-1,0),0,14.9)
+      assert.ok(!down.intersectObjects(scene.children).some(h => h.object.material?.name?.startsWith('/coast')), 'blocked exit at ' + d)
+    }
+  }
   // The inland side of the scanned cliff used to sample a thin strip of atlas padding.
   const camera = new T.PerspectiveCamera(68, 16 / 9, 0.035, 1600)
   camera.position.set(-11, ground(-11, -95) + 1.7, -95)
@@ -528,5 +538,23 @@ test('the close-up sleeve keeps folds under 9 cm per edge within its triangle bu
     a.fromBufferAttribute(g.attributes.position, g.index.getX(i))
     b.fromBufferAttribute(g.attributes.position, g.index.getX(i % 3 === 2 ? i - 2 : i + 1))
     assert.ok(a.distanceTo(b) < 0.09, 'long sleeve facet ' + a.distanceTo(b))
+  }
+})
+
+test('rocky headlands taper into open water beyond the landing beaches', async t => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const { ground } = await server.ssrLoadModule('/src/coast.ts')
+  for (const side of [-1,1]) {
+    for (let x = 0; x <= 190; x += 5) assert.ok(ground(side*x, 10) < -0.3)
+    assert.ok(ground(side*280, -20) > 10, 'missing headland')
+    if (side < 0) assert.ok(ground(-365, -28) < 0, 'bay behind Charlie')
+    for (let x = 205; x < 865; x += 5) {
+      assert.ok(ground(side*x, 38) < -0.5, 'blocked boat approach')
+      assert.ok(ground(side*x, 45) < -1, 'exposed grid edge')
+    }
   }
 })

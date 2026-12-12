@@ -805,6 +805,8 @@ export async function inland(
       piece(x + 0.41, floor + 0.02, z + 0.29 + sign * 1.04, 2.64, 0.009, 0.055, sill)
     }
   }
+  // Keep the existing house styles independent of hedge gaps cut by new roads.
+  seed = 1782866001
   roofFires.length = 0
   for (const house of [...houses, church]) {
     const [x, z, width, depth] = house

@@ -57,6 +57,19 @@ function elevation(x: number, z: number) {
       (3 - 2 * slope) *
       (14 + 3 * sin(0.084 * x + 0.035 * z) + 1.2 * cos(0.32 * x + 0.057 * z)) +
     (0.24 * sin(x * 0.38 + z * 0.21) + 0.15 * sin(x * 0.88) * sin(z * 0.75)) * clamp((-z + 4) / 24)
+  // The bluff turns out to sea beyond the two outer landings. Keep the fleet channel clear.
+  if (Math.abs(x) > 195 && z > -89) {
+    // A recessed bay beyond Charlie, with a second point behind it.
+    const inlet = T.MathUtils.smoothstep(-x, 263, 354) * T.MathUtils.smoothstep(x, -552, -390)
+    const reach = 8 + 11 * sin(0.039*x) + 6 * cos(0.11*x) + 3 * sin(0.19*x)
+    const cape = T.MathUtils.smoothstep(Math.abs(x), 195, 262) *
+      T.MathUtils.smoothstep(z, -89, -64) * T.MathUtils.smoothstep(reach - z, -4, 23)
+    const ridge = height + cape * (19 + 4 * cos(0.055*x + 0.11*z) + 1.8 * sin(0.16*x - 0.28*z) - height)
+    if (!inlet || z <= -86) return ridge
+    const edge = -58 + 8 * cos(0.067*x) + 3 * sin(0.16*x)
+    const bank = T.MathUtils.smoothstep(edge - z, -6, 19)
+    return T.MathUtils.lerp(ridge, bank * 25 - 4, inlet * T.MathUtils.smoothstep(z, -86, -77))
+  }
   // The post and bunker share a level earthwork, blended back into the bluff.
   const terrace = clamp((15 - Math.abs(x)) / 8) * clamp((-z - 77) / 14) * clamp((z + 119) / 12)
   return inlandHeight(x,z,height + (17 - height) * terrace * terrace * (3 - 2 * terrace))
@@ -489,7 +502,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
   const buildings = hinterland.children.filter((o): o is T.Mesh => o instanceof T.Mesh)
   const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...buildings, ...staticMeshes], sun, terrainGrids[2])
   ctx.beforeRender(() => {
-    sea.setDistance(-camera.position.z)
+    sea.setDistance(Math.max(camera.position.y, -camera.position.z))
     cull(camera)
   })
   fallen(scene, ground, ranger)

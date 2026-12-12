@@ -193,8 +193,10 @@ export class Run {
     this.vz += az * change
     const startX = this.x, startZ = this.z
     const nextX = this.x + this.vx * dt, nextZ = this.z + this.vz * dt
-    this.x = Math.max(-185, Math.min(185, nextX))
-    this.z = Math.max(-255, Math.min(28, nextZ))
+    // The back road and the eastern crossroads extend past the landing frontage.
+    const edge = 185 + Math.min(35, Math.max(0, -nextZ - 106))
+    this.x = Math.max(-edge, Math.min(edge, nextX))
+    this.z = Math.max(-301, Math.min(28, nextZ))
     this.battle.advance(dt, this)
     avoid(this, this.battle.tanks)
     avoidRocks(this)

@@ -50,3 +50,34 @@ test('the Saint-Laurent cart entrance clears both gateposts', () => {
       assert.ok(Math.abs(a - center) - u >= 1.6, 'cart entrance blocked at ' + a)
   }
 })
+
+test('the back road crosses the farmland behind all three villages without a boundary or wall stopping the runner', async () => {
+  const { backRoad, roads } = await import('../src/inland-layout.js')
+  const run = new Run()
+  run.time = 160
+  run.x = -153
+  run.z = -194
+  assert.ok(roads.includes(backRoad))
+  assert.ok(backRoad.some(([,z]) => z < -270))
+  for (const [x,z] of backRoad) {
+    for (let tick = 0; tick < 1800; tick++) {
+      const d = Math.hypot(x-run.x,z-run.z)
+      if (d < 0.3) break
+      run.advance(1/60,(x-run.x)/d,(z-run.z)/d)
+    }
+    assert.ok(Math.hypot(x-run.x,z-run.z) < .3, 'blocked at ' + [run.x,run.z])
+  }
+  assert.ok(run.x > 185)
+})
+
+test('the eastern beach exit stays clear of collision volumes up to the crest', async () => {
+  const { exitAxis } = await import('../src/inland-layout.js')
+  const run = new Run()
+  run.z = -51
+  run.x = exitAxis(run.z)
+  for (let tick = 0; tick < 1300 && run.z > -103; tick++) {
+    run.advance(1/60, .72/1.232, -1/1.232)
+    assert.ok(Math.abs(run.x - exitAxis(run.z)) < .3, 'collision at ' + [run.x,run.z])
+  }
+  assert.ok(run.z <= -103)
+})

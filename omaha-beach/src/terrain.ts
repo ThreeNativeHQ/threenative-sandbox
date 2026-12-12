@@ -50,7 +50,8 @@ export async function terrainMaterial(
   const band = p.y.add(pockets.mul(4)).add(grit.r.mul(5))
   const gravel = band.smoothstep(57, 66)
   const bluff = band.smoothstep(66, 74)
-  const wet = band.smoothstep(9, 24).oneMinus()
+  const lowland = positionWorld.y.smoothstep(2, 4).oneMinus()
+  const wet = band.smoothstep(9, 24).oneMinus().mul(lowland)
   const dune = mix(texture(sand, p.mul(0.121)).rgb, grit, pockets.mul(0.52).add(0.34))
   const beachColor = dune.mul(color(0xd0c9bf)).mul(pockets.mul(0.36).add(0.81))
   const bank = vec2(p.x.mul(0.57).sub(p.y.mul(0.31)), p.y.mul(0.57).add(p.x.mul(0.31)))
@@ -64,13 +65,18 @@ export async function terrainMaterial(
   const grain = texture(beach, p.mul(0.81)).rgb
   const sandTone = beachColor.mul(grain.mul(4.08).add(0.4)).mul(color(0xd8e2f7))
   // Split at the existing grid seam to stay within 16 WebGPU samplers.
-  const slopeMix = bluff.max(p.y.smoothstep(62, 66))
+  const slopeMix = bluff.max(p.y.smoothstep(62, 66)).max(positionWorld.y.smoothstep(3, 6))
   const shore = mix(mix(sandTone, pebbles, cover), hill, slopeMix)
   function surfaceMaterial(inland: boolean) {
     const mat = new MeshStandardNodeMaterial({ vertexColors: true })
     const { tint, lane, wheel } = inland ? farmland(hill, road, parcels)
       : { tint: shore, lane: float(0), wheel: float(0) }
-    const flat = band.smoothstep(59, 66).oneMinus().max(lane)
+    // Extend the Colleville lane through the cut to the shingle, following exitAxis.
+    const across = p.x.sub(p.y.sub(96).mul(.72).add(159)).abs()
+    const exit = across.add(pockets.mul(1.2)).smoothstep(3.4, 5.5).oneMinus()
+      .mul(p.y.smoothstep(48, 61)).mul(p.y.smoothstep(95, 102).oneMinus())
+    const worn = mix(tint, sandTone.mul(1.18), exit)
+    const flat = band.smoothstep(59, 66).oneMinus().mul(lowland).max(lane)
     const track = wheel.add(grain.r.sub(0.18).mul(1.05)).smoothstep(0.17, 0.81).mul(lane)
     const impressions = inland ? lane.mul(p.y.smoothstep(104, 109)) : flat
     const rut = marks.b.mul(impressions).max(track.mul(0.82))
@@ -79,12 +85,12 @@ export async function terrainMaterial(
       .add(track.mul(0.21)).sub(grain.r.sub(0.17).mul(lane).mul(1.35))
     const damp = water.smoothstep(0.12, 0.62).mul(flat)
     // A graded lane can stay damp, but standing water drains off the incline.
-    const retention = inland ? normalWorldGeometry.y.smoothstep(0.981, 0.999) : float(1)
+    const retention = normalWorldGeometry.y.smoothstep(0.981, 0.999)
     const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.max(lane).mul(0.36).add(0.64)).mul(retention)
     // Leave a broken gravel ridge on each side of the compressed mud.
     const edge = wheel.add(grain.r.sub(0.18).mul(0.48))
     const lip = edge.smoothstep(0.025, 0.2).mul(edge.smoothstep(0.2, 0.46).oneMinus()).mul(lane)
-    const surface = tint.mul(rut.mul(-0.64).add(1)).mul(damp.mul(-0.39).add(1))
+    const surface = worn.mul(rut.mul(-0.64).add(1)).mul(damp.mul(-0.39).add(1))
       .mul(lip.mul(grain.r.sub(0.19).mul(6).clamp(-0.59, 0.52)).add(1))
     // Draw actual five-metre contours only from the overview camera.
     const aerial = cameraPosition.y.greaterThan(100)
@@ -95,8 +101,8 @@ export async function terrainMaterial(
       .mul(elevation.fwidth().smoothstep(0.005, 0.03))
       .mul(p.y.smoothstep(231, 270).oneMinus()).mul(p.x.abs().smoothstep(180, 220).oneMinus())
     const paper = mix(color(0xe9cf99), color(0xb4b679), elevation.smoothstep(1, 4))
-    const chart = mix(tint.mul(1.9), paper, p.y.smoothstep(104, 138).mul(-0.3).add(0.38))
-      .mul(line.mul(-0.63).add(1))
+    const chart = mix(worn.mul(1.75), paper, p.y.smoothstep(75, 138).mul(-0.12).add(0.19))
+      .mul(line.mul(-0.35).add(1))
     mat.colorNode = aerial.select(chart, surface)
     const ray = positionWorld.sub(cameraPosition).normalize()
     const reflected = reflect(ray, vec3(grit.r.sub(0.22).mul(0.36), 1, grit.g.sub(0.17).mul(0.4)).normalize())

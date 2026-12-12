@@ -87,7 +87,7 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
     }
   }
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 43; i++) {
+    for (let i = 0; i < (side > 0 ? 40 : 43); i++) {
       const x = side * (5.15 + i * 3.1),
         z = -63 + Math.sin(i * 0.5) * 0.66
       wood(x, ground(x, z) - 1.33, z, (side * Math.PI) / 2)

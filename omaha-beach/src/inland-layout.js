@@ -4,6 +4,10 @@ export const villages = [
   [5, -230],
   [119, -184],
 ]
+export const backRoad = [
+  [-153,-194], [-169,-213], [-164,-231], [-121,-239], [-73,-257],
+  [-42,-274], [6,-281], [44,-269], [95,-241], [151,-226], [187,-204],
+]
 export const roads = [
   [[-318, -179], [-192, -174], [-153, -194], ...villages, [187, -204], [240, -239], [318, -242]],
   [[0, -95], [42, -111], [90, -150], villages[2]],
@@ -21,13 +25,14 @@ export const roads = [
   [[-62, -95], [-78, -115], [-97, -131], villages[0]],
   [[0, -95], [-9, -153], villages[1]],
   [[68, -95], [78, -115], [90, -150]],
+  backRoad,
   [[159, -96], [187, -133], [147, -177], villages[2]],
 ]
 
 // Half-extents shared by the renderer and movement.
 export const bunkers = Array.from({ length: 9 }, (_, index) => {
   const i = index - 4
-  return { i, x: i * 42 + Math.sin(i * 23) * 9, z: -98 - 5 * Math.sin(i * 42), angle: Math.sin(i * 8) * 0.56 }
+  return { i, x: i === 4 ? 176 : i * 42 + Math.sin(i * 23) * 9, z: -98 - 5 * Math.sin(i * 42), angle: Math.sin(i * 8) * 0.56 }
 })
 export const lookout = [
   [42.4, -108.15, 3.1, 0.38],
@@ -151,15 +156,20 @@ export function trenchDepth(x, z) {
   return 0
 }
 
+export const exitAxis = z => 159 + .72 * (-z - 96)
+
 export function inlandHeight(x, z, height) {
-  if (z >= -89) return height
-  // The four side lanes climb through shallow valleys on either side of the radio post.
-  if (z > -137) {
+  if (z < -89 && z > -137) {
     const depth = -z - 95
     const axis = x < -104 ? -133 - 0.76 * depth : x < 0 ? -62 - 0.8 * depth :
-      x < 115 ? 68 + 0.5 * depth : 159 + 0.72 * depth
+      x < 115 ? 68 + 0.5 * depth : exitAxis(z)
     height -= 5.4 * blend((14 - Math.abs(x - axis)) / 12) * blend((-89 - z) / 14) * blend((Math.abs(x) - 54) / 6)
   }
+  if (x > 110 && z < -51 && z > -115) {
+    const cut = blend((14 - Math.abs(x - exitAxis(z))) / 9) * blend((-z - 51) / 9) * blend((z + 115) / 14)
+    height += (2.25 + .26 * (-z - 55) - height) * cut
+  }
+  if (z >= -89) return height
   const country = 22 + 2.6 * Math.sin(x * 0.043 + z * 0.017) + 1.7 * Math.cos(z * 0.067)
   height += (country - height) * blend((-z - 104) / 33)
   for (const [a, b] of villages) {

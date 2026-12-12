@@ -126,9 +126,10 @@ progress::-webkit-progress-value {
   background: #ffdc92;
 }
 #player {
+  line-height: 1;
   position: absolute;
   color: #9ee9ff;
-  font-size: 27px;
+  font-size: clamp(14px, 1.875vw, 27px);
   z-index: 2;
   text-shadow: 0 1px 4px black;
 }
@@ -183,18 +184,27 @@ main:has(#atlas:not([hidden])) {
   font-size: 13px;
 }
 #atlas:not([hidden]) ~ #mark i {
-  width: 11px;
-  height: 11px;
+  width: clamp(7px, .77vw, 11px);
+  height: clamp(7px, .77vw, 11px);
   margin: 0;
 }
 #atlas:not([hidden]) ~ #mark strong {
   position: absolute;
-  top: 0;
+  top: -9px;
   right: calc(100% + 10px);
 }
 #atlas:not([hidden]) ~ .medic {
+  margin-top: -18px;
   font-size: 15px;
   line-height: 1;
+}
+#atlas:not([hidden]) ~ .medic::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  height: 10px;
+  border-left: 1px solid #d2f6e6;
 }
 #atlas span:nth-child(-n+3) {
   transform: translate(-50%, calc(-100% - 6.6vh));
@@ -209,6 +219,7 @@ main:has(#atlas:not([hidden])) {
   left: 50%;
 }
 #atlas span:nth-child(n+5) {
+  margin-top: max(23px, 3vh);
   font-size: clamp(8px, .8vw, 14px);
   letter-spacing: .06em;
   color: #321b13;

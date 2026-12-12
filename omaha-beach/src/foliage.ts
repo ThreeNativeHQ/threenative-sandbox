@@ -1,6 +1,6 @@
 import { oakClearance, oakLeaves } from './inland.js'
 import { clearRocks, registerRock } from './rocks.js'
-import { isLane, trenchDepth } from './inland-layout.js'
+import { exitAxis, isLane, trenchDepth } from './inland-layout.js'
 import * as T from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { bumpMap, float, normalFlat, normalViewGeometry, texture, triplanarTexture, vec3 } from 'three/tsl'
@@ -8,6 +8,7 @@ import { InstancedModel, ScatterField3D } from '@threenative/core'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 function reserved(x: number, z: number, grass = false) {
+  if (z < -51 && z > -99 && Math.abs(x - exitAxis(z)) < 3.6 + .4 * Math.sin(z)) return true
   if (trenchDepth(x, z) > 0) return true
   if (z < -96) {
     const edge = grass ? 0.42 + 0.28 * Math.sin(2.7*x + z) + 0.22 * Math.sin(5*z - x) : 1
@@ -150,6 +151,7 @@ export async function scatterCoast(
         z = -80 + Math.sin(j * 3.45) * 7
         scale = 2.5 + random() * 2.1
       }
+      if (z < -48 && z > -106 && Math.abs(x - exitAxis(z)) < 5 + scale * (batch ? 1 : 3)) continue
       if (!batch) {
         // Clear the patrol path along the shingle, allowing for the rotated rock footprint.
         const radius = (i === 1 ? 2.4 : 5) * scale
@@ -221,7 +223,7 @@ export async function scatterCoast(
           v * 0.12 +
           0.28 * Math.cos(wx * 0.91) +
           0.12 * Math.sin(wx * 2.7 + wz) -
-          5.9 * Math.max(margin, back)
+          5.9 * Math.max(margin, back, 1 - T.MathUtils.smoothstep(Math.abs(wx - exitAxis(wz)), 4, 10))
         p.set(wx, height, wz)
       })
     }
@@ -276,7 +278,7 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
         getHeight: ground,
         density,
         seed: 1944 + i,
-        bounds: { minX: -210, maxX: 210, minZ: tree ? -211 : -260, maxZ: tree ? -111 : -65 },
+        bounds: { minX: -226, maxX: 226, minZ: tree ? -211 : -310, maxZ: tree ? -111 : -65 },
         chunkSize: tree ? 106 : grass ? 16 : 36,
         drawDistance: tree ? 226 : grass ? 41 : 62,
         lodDistances: [8, 19],

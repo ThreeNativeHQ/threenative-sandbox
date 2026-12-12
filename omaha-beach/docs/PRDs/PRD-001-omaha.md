@@ -419,3 +419,13 @@ The third beach objective now has two stages. After collecting the signal book, 
 The original marker skipped the courier. The new tests cover interrupted aid, early aid, pickup order and all 16 landing and relay combinations. A frame inspection found a triangle between the knees. The mesh check failed before the pose began using the shin joint for leg assignment. All 82 tests and the typed build passed. Easy Green completed the browser route, pause, timeout and restart. The earlier playtest still expected two cottages. It now checks all three floor and rug clearances.
 
 The seven other landing sectors reached the checkpoint in headed Chrome. The independent review confirmed separate legs and clear foreground. The aid label then moved above the courier to clear a cuff. Only Easy Green was played through to delivery in this pass. The courier uses a stationary pose and the rescue does not animate a recovery.
+
+## Coastal overview and village back road
+
+M now shows an oblique view across all eight landings. The player arrow follows the projected heading. The new headlands and the western bay frame the coast. The revised movement bounds add about 29,445 m² before obstacles. A 421 m back road connects the junctions behind the villages. This is a compressed fictional map.
+
+The first visual review lost the Colleville road at the bluff. A grade test caught a steep section 69 m inland. A movement test then caught the runner hitting the eastern bunker near z = -90.4. The new track crosses a graded cut with room between the rock scans, timber and bunker. A second visual review could trace the route. The collision test now reads all eight closed bunker positions from the layout.
+
+85 tests passed and the typed production build completed with warnings. The eight landing starts passed heading checks and the HUD overlap scan at 1440×810 and 960×540 during iteration. The browser-paced WebGPU overview sample on NVIDIA Turing at 1440×810 averaged 22.8 FPS, with p95 frame time of 49.5 ms and GPU p95 of 12.8 ms. The 60 FPS target remains open.
+
+The final Easy Green keyboard replay passed delivery, timeout, restart and pause. In the ground-level captures the next stretch of road is clear from the crest. The rise hides the junction until the next bend. The local gallery loaded 206 stills, five videos, ten blast frames and fourteen spray frames.

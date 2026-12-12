@@ -65,14 +65,15 @@ export function channel(
   })
   // Keep two-thirds of a metre between samples out to ±192 m. Stretch beyond the playable coast.
   const halfWidth = 640 / 3
-  const geo = new T.PlaneGeometry(2, 2, 640, 128).rotateX(-Math.PI / 2)
+  const geo = new T.PlaneGeometry(2, 2, 640, 138).rotateX(-Math.PI / 2)
   const p = geo.attributes.position
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i),
-      v = (p.getZ(i) + 1) * 0.5
+      v = (Math.floor(i / (geo.parameters.widthSegments + 1)) - 10) / 128
     const edge = Math.max(0, Math.abs(u) - 0.9) * 10
     const x = halfWidth * u + Math.sign(u) * (936 - halfWidth) * edge ** 3,
-      z = shoreZ + 54 * v + 863 * v ** 11
+      // Ten coarse rows fill the inlet beyond the western headland.
+      z = shoreZ + (v < 0 ? v * 1024 : 54 * v + 863 * v ** 11)
     p.setXYZ(i, x, ground(x, z), z)
   }
   // From the bluff, sample every second vertex of the same wave field.
@@ -110,7 +111,7 @@ export function channel(
     .add(x.mul(3.24).add(sea.time.mul(0.76)).sin().mul(0.18))
     .add(2.24)
   const swash = bed.add(z.add(reach).mul(0.033))
-  water.positionNode = vec3(x, mix(swash, h, z.smoothstep(2, 10)), z)
+  water.positionNode = vec3(x, mix(swash, h, z.smoothstep(2, 10).max(x.abs().smoothstep(192, 195))), z)
   const pt = positionWorld.xz
   const eye = cameraPosition.sub(positionWorld)
   const near = eye.length().smoothstep(28, 163).oneMinus()
@@ -168,13 +169,13 @@ export function channel(
     },
     heightAt(x: number, z: number, t: number) {
       const h = sea.heightAt(x, z, t)
-      if (z >= 10) return h
+      if (z >= 10 || Math.abs(x) >= 195) return h
       const reach =
         2.24 +
         1.45 * Math.sin(0.26 * x + 1.32 * t) +
         0.42 * Math.sin(1.22 * x - 0.93 * t) +
         0.18 * Math.sin(3.24 * x + 0.76 * t)
-      return T.MathUtils.lerp(ground(x, z) + (z + reach) * 0.033, h, T.MathUtils.smoothstep(z, 2, 10))
+      return T.MathUtils.lerp(ground(x, z) + (z + reach) * 0.033, h, Math.max(T.MathUtils.smoothstep(z, 2, 10), T.MathUtils.smoothstep(Math.abs(x), 192, 195)))
     },
   }
 }

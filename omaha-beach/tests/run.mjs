@@ -1,3 +1,4 @@
+import { bunkers } from "../src/inland-layout.js"
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Run, route, craft, blocks } from '../src/run.js'
@@ -219,9 +220,9 @@ test('the bluff radio and bunker stop forward travel from the checkpoint', () =>
 
 test('the runner stays outside the eight closed bluff structures without blocking the lookout path', () => {
   const r = new Run()
-  for (let i = -4; i <= 4; i++) {
+  assert.equal(bunkers.filter(b => b.i !== 0).length, 8)
+  for (const { i, x, z } of bunkers) {
     if (!i) continue
-    const x = i * 42 + Math.sin(i * 23) * 9, z = -98 - 5 * Math.sin(i * 42)
     r.x = x
     r.z = z + 9
     r.vx = r.vz = 0

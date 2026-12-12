@@ -163,7 +163,7 @@ export async function effects(
   ) => {
     for (const layer of layers) layer.reset()
     // At the bluff several overlapping plumes used to blot out the entire fleet.
-    const haze = 1 - 0.52 * T.MathUtils.smoothstep(camera.position.y, 18, 29)
+    const haze = camera.position.y > 100 ? 1 : 1 - 0.52 * T.MathUtils.smoothstep(camera.position.y, 18, 29)
     const distance = (i: number) => {
       const { x, z } = battle.tanks[i]
       return (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2

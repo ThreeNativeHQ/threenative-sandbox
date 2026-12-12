@@ -127,7 +127,7 @@ class Landing extends Scene<State, undefined> {
     this.focus =
       active && !this.map ? T.MathUtils.damp(this.focus, input.pressed('focus') ? 1 : 0, 16, dt) : 0
     const lens = camera as T.PerspectiveCamera
-    const fov = 68 - Math.max(18 * this.focus, this.map ? 0 : Math.max(8 * this.lean, 34 * this.reading))
+    const fov = this.map ? 52 : 68 - Math.max(18 * this.focus, 8 * this.lean, 34 * this.reading)
     if (Math.abs(lens.fov - fov) > 0.001) {
       lens.fov = fov
       lens.updateProjectionMatrix()
@@ -194,8 +194,8 @@ class Landing extends Scene<State, undefined> {
       camera.position.set(19,41,-205)
       camera.lookAt(5,24,-242)
     } else if (this.map) {
-      camera.position.set(0,241,64)
-      camera.lookAt(0, 10, -93)
+      camera.position.set(197,152,201)
+      camera.lookAt(47, 10, -29)
     } else {
       camera.position.set(r.x, height + 1.7 - r.bob * Math.cos(2 * Math.PI * r.gait) * (1 - 0.8 * this.focus), r.z)
       // Lean toward the window during the survey, keeping the camera behind the sill.
@@ -238,17 +238,19 @@ class Landing extends Scene<State, undefined> {
       const pos = new T.Vector3(r.x, height + 1, r.z).project(camera)
       player.style.left = 50 + 50 * pos.x + '%'
       player.style.top = 50 - 50 * pos.y + '%'
-      player.style.transform = 'translate(-50%,-50%) rotate(' + (this.yaw) + 'rad)'
+      const ahead = new T.Vector3(r.x + Math.sin(this.yaw), height + 1, r.z - Math.cos(this.yaw)).project(camera)
+      const angle = Math.atan2((ahead.x - pos.x) * lens.aspect, ahead.y - pos.y)
+      player.style.transform = 'translate(-50%,-50%) rotate(' + angle + 'rad)'
     }
     const atlas=get('#atlas')
     atlas.hidden=!this.map
     if(this.map){
-      const points=[[-112,-193],[5,-230],[119,-184],[42,-111],[-175,-12],[-125,-12],[-75,-12],[-29,-12],[29,-12],[75,-12],[125,-12],[175,-12]]
+      const points=[[-112,-193],[5,-230],[119,-184],[42,-111],...[-175,-125,-75,-29,29,75,125,175].map(a => [a,48])]
       points.forEach(([a,b],i)=>{
         const pin=atlas.children[i] as HTMLElement
         const pos=new T.Vector3(a,ground(a,b)+5,b).project(camera)
         pin.style.left=50+50*pos.x+'%'
-        const active = i === 3 && a === x && b === z
+        const active = i === 3 && ((a === x && b === z) || Math.hypot(a-r.x,b-r.z) < 18)
         pin.style.top = 'calc(' + (50 - 50 * pos.y) + '% - ' + (active ? 54 : 0) + 'px)'
       })
     }
@@ -267,7 +269,7 @@ class Landing extends Scene<State, undefined> {
     labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
     const stamina = document.querySelector('progress')!
     if (stamina.value !== r.energy) stamina.value = r.energy
-    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.00068 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.00685, 0.00305, T.MathUtils.smoothstep(height, 15, 27))
+    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.0015 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.00685, 0.00305, T.MathUtils.smoothstep(height, 15, 27))
     this.tick(
       this.clock,
       active ? dt : 0,

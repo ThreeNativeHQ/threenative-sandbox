@@ -136,13 +136,30 @@ try {
   await shot('map')
   await hold('', 1)
   assert.equal(await page.textContent('#atlas [aria-current]'), sectorName)
+  const heading = await page.evaluate(() => {
+    const { camera } = window.gameCtx
+    const { run, yaw } = window.landing
+    const a = camera.position.clone().set(run.x, 1, run.z)
+    const b = a.clone()
+    b.x += Math.sin(yaw)
+    b.z -= Math.cos(yaw)
+    a.project(camera)
+    b.project(camera)
+    return [Math.atan2((b.x-a.x)*camera.aspect, b.y-a.y),
+      parseFloat(document.querySelector('#player').style.transform.split('rotate(')[1])]
+  })
+  assert.ok(Math.abs(heading[0]) > .2, 'oblique coast view')
+  assert.ok(Math.abs(heading[0]-heading[1]) < .02, 'map arrow follows player heading')
   const mapClear = await page.evaluate(() => {
     const labels = [...document.querySelectorAll('#atlas span')].slice(0,3)
     const marker = document.querySelector('#mark i').getBoundingClientRect()
     const player = document.querySelector('#player').getBoundingClientRect()
     const title = document.querySelector('h2').getBoundingClientRect()
     return {
-      player: player.bottom < title.top || player.left > title.right,
+      player: (player.bottom < title.top || player.left > title.right) && [...document.querySelectorAll("#atlas span")].slice(4).every(el => {
+        const r = el.getBoundingClientRect()
+        return player.bottom < r.top || player.right < r.left || player.left > r.right
+      }),
       roofs: labels.every(el => el.getBoundingClientRect().bottom < el.offsetTop - innerHeight * 0.05),
       aid: [...document.querySelectorAll('.medic:not([hidden])')].every(el => {
         const r = el.getBoundingClientRect()
