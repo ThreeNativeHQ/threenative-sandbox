@@ -1,0 +1,1 @@
+- ual1__in_place__Jog_Fwd_Loop.glb: Jog_Fwd_Loop by Quaternius (cc0, https://github.com/ThreeNativeHQ/threenative-asset-mcp/releases/download/animation-assets-v0.8.0/ual1__in_place__Jog_Fwd_Loop.glb)

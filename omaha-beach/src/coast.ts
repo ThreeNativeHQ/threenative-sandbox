@@ -1,3 +1,5 @@
+import {scatterCoast} from './foliage.js'
+import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {effects} from './effects.js'
 import * as T from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
@@ -15,6 +17,7 @@ export function ground(x:number,z:number){
 }
 export async function coast(scene:T.Scene,camera:T.Camera){
  const gltf=new GLTFLoader(),loader=new T.TextureLoader()
+ const ranger=import.meta.env.HAS_RANGERS?await gltf.loadAsync('/ranger.glb'):null
  const [hedge,arms,prop]=await Promise.all(['hedge','arms','prop'].map(n=>gltf.loadAsync('/'+n+'.glb')))
  const [sky,ripples,sand,grass,rust,wall,stone]=await Promise.all([
  ...['sky','ripples','coast_sand_01','aerial_grass_rock','rusty_metal_02','cracked_concrete_wall','coast_sand_rocks_02'].map(n=>loader.loadAsync('/'+n+'.jpg'))
@@ -26,13 +29,18 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  if(t!==ripples)t.colorSpace=T.SRGBColorSpace
  }
  sky.mapping=T.EquirectangularReflectionMapping
- scene.background=sky;scene.backgroundIntensity=.94
+ scene.background=sky;scene.backgroundIntensity=1.15
  scene.fog=new T.FogExp2(0x939da9,.008)
  scene.add(new T.HemisphereLight(0xd6e5fa,0xada193,1.95))
  const sun=new T.DirectionalLight(0xffedd5,1.75)
- sun.position.set(35,37,-47);scene.add(sun)
+ sun.position.set(46,89,-78);sun.target.position.set(0,0,-40);scene.add(sun,sun.target)
+ sun.castShadow=true
+ sun.shadow.mapSize.set(2048,2048)
+ Object.assign(sun.shadow.camera,{left:-80,right:80,top:80,bottom:-80,near:1,far:210})
+ sun.shadow.normalBias=.05;sun.shadow.bias=-.00018;sun.shadow.radius=3
+ const scans=scatterCoast(scene,ground,rand)
  const surface=(map:T.Texture|null,c:number)=>new T.MeshStandardMaterial({map,color:c,roughness:.87})
- const concrete=surface(wall,0x918b80),steel=surface(rust,0x514f49),grey=surface(null,0x434c50),dark=surface(null,0x20272c),khaki=surface(null,0x565742),rock=surface(stone,0x706961)
+ const concrete=surface(wall,0x787878),steel=surface(rust,0x514f49),grey=surface(null,0x434c50),dark=surface(null,0x20272c),khaki=surface(null,0x565742),rock=surface(stone,0x706961)
  const hull=surface(wall,0x59636c)
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,10,8)
  function piece(parent:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,geo:T.BufferGeometry=cube){
@@ -50,7 +58,7 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  }
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
  const mat=surface(map,tint);mat.vertexColors=true
- scene.add(new T.Mesh(g,mat))
+ const terrain=new T.Mesh(g,mat);terrain.receiveShadow=true;scene.add(terrain)
  }
  const sea=new WaveField({waves:[{direction:[.12,1],wavelength:8,amplitude:.19,speed:2},{direction:[-.37,1],wavelength:3.4,amplitude:.085,speed:1.5},{direction:[.7,.5],wavelength:1.8,amplitude:.04,speed:1}]})
  const water=new MeshBasicNodeMaterial()
@@ -65,7 +73,10 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  scene.add(new T.Mesh(new T.PlaneGeometry(700,500,500,400).rotateX(-Math.PI/2).translate(0,0,239),water))
  // Combine static details by material so a whole row of landing craft shares draw calls.
  const batches=new T.Group()
- const shadowMat=new T.MeshBasicMaterial({color:0x16151a,transparent:true,opacity:.36,depthWrite:false})
+ const falloff=new Uint8Array(64*64*4)
+ for(let i=0;i<4096;i++)falloff.set([255,255,255,255*max(0,1-((i%64-32)**2+((i>>6)-32)**2)/1024)**2],i*4)
+ const soft=new T.DataTexture(falloff,64,64);soft.needsUpdate=true
+ const shadowMat=new T.MeshBasicMaterial({map:soft,color:0x16151a,transparent:true,opacity:.85,depthWrite:false})
  const disc=new T.CircleGeometry(1,16).rotateX(-Math.PI/2)
  function shadow(x:number,z:number,r:number){
  const s=piece(batches,shadowMat,x,ground(x,z)+.062,z,r,1,r*.6,disc)
@@ -82,18 +93,28 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  }
  })
  for(let i=0;i<1250;i++){
- const x=rand()*360-180,z=-rand()*95,r=.06+rand()**5*(z<-60?1.6:.32)
+ const x=rand()*360-180,z=-rand()*95,r=.035+rand()**5*.19
  piece(batches,rock,x,ground(x,z),z,r,r*.65,r*.77,ball).rotation.y=x
  }
- for(let i=0;i<540;i++){
- const x=rand()*330-165,z=-66-rand()*39,r=.35+rand()*1.28
- if(Math.abs(x)>3)piece(batches,khaki,x,ground(x,z),z,r,.66*r,r,ball)
+ const grassTuft=new T.BufferGeometry()
+ const blades=[]
+ for(let j=0;j<42;j++){
+ const x=rand()*1.7-.85,z=rand()*1.3-.65,h=.29+rand()*.65
+ blades.push(x-.055,-.36,z,x+.055,-.36,z,x+rand()*.42,h,z+.15)
+ }
+ grassTuft.setAttribute('position',new T.Float32BufferAttribute(blades,3))
+ grassTuft.computeVertexNormals()
+ const straw=[0x504d34,0x625e42,0x49472c].map(color=>new T.MeshLambertMaterial({color,side:T.DoubleSide}))
+ for(let i=0;i<4100;i++){
+ const x=rand()*260-130,z=-66-rand()*42,r=.42+rand()*.8
+ if(Math.abs(x)>3.5 && sin(x*.63+z*.3)+cos(z*.83)>.1)
+ piece(batches,straw[i%3],x,ground(x,z),z,r,r,r,grassTuft).rotation.y=x
  }
  for(let i=-4;i<=4;i++){
- const x=i*42,z=-98,y=ground(x,z)
+ const x=i*42+sin(i*23)*9,z=-98-5*sin(i*42),y=ground(x,z)
  piece(batches,concrete,x,y-.4,z,12,2.4,7)
  for(let j=0;j<11;j++){
- const bag=piece(batches,khaki,x+j*.9-4.5,y+.85,z+3.1,.56,.155,.34,ball)
+ const bag=piece(batches,khaki,x+j*.9-4.5,y+.85,z+3.1,.54,.115,.34,ball)
  bag.rotation.y=.25*sin(j)
  }
  piece(batches,dark,x,y+1.45,z-2.5,10,1.5,.3)
@@ -123,11 +144,16 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  }
  piece(b,hull,0,1,4,3.8,2,3)
  piece(b,grey,1,2,4,1.4,1.6,2)
+ piece(b,dark,1,2.49,3,1.15,.32,.12)
+ for(const side of [-1,1]){
+ piece(b,steel,side*1.9,1.44,0,.17,.12,11.1)
+ piece(b,grey,side*1.88,1.66,3.8,.16,.54,2)
+ }
  piece(b,dark,1.3,3,4,.07,3,.07)
  piece(b,steel,0,.13,-6.8,3.7,.16,2.8).rotation.x=-.12
  }
  for(let i=-9;i<=9;i++){
- boat(i*21+10,14+rand()*6,rand()*.7-.35)
+ boat(i*21+10+sin(i*7)*4,13+rand()*9,rand()*.7-.35)
  boat(i*27+8,54+rand()*43,rand()-.5)
  boat(i*46,135+rand()*120,rand()-.5,true)
  }
@@ -140,12 +166,12 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  }})
  for(const list of groups.values()){
  const inst=new T.InstancedMesh(list[0].geometry,list[0].material,list.length)
- list.forEach((m,i)=>inst.setMatrixAt(i,m.matrixWorld));scene.add(inst)
+ list.forEach((m,i)=>inst.setMatrixAt(i,m.matrixWorld));inst.castShadow=list[0].material!==shadowMat;inst.receiveShadow=true;scene.add(inst)
  }
- const animateEffects=effects(scene,rand,ground)
+ await scans
+ const animateEffects=effects(scene,ground,steel,grey)
  const fabric=surface(wall,0x747158),canvas=surface(stone,0x797254),leather=surface(rust,0x3a3329)
- const squad=Array.from({length:46},(_,i)=>{
- const b=new T.Group();scene.add(b)
+ function standIn(b:T.Group,i:number){
  const torso=new T.Group();torso.position.y=.85;b.add(torso)
  const cloth=i%2?fabric:khaki
  piece(torso,cloth,0,.32,0,.275,.435,.18,ball)
@@ -170,12 +196,44 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  piece(knee,leather,0,-.33,0,.091,.14,.093,ball)
  piece(knee,dark,0,-.426,-.049,.087,.074,.152,ball)
  return {leg,knee}})
- const shade=piece(scene,shadowMat,0,0,0,.58,1,.38,disc)
- return {b,legs,torso,shade,x:i<4?[-2.4,3.6,-6,6][i]:rand()*190-95,z:i<4?19-i*2:rand()*76-55}
+ return (a:number,phase:number)=>{
+ torso.rotation.set(-.32+.06*a,.15*a,0)
+ legs.forEach(({leg,knee},i)=>{
+ leg.rotation.x=.21+(i?1:-1)*.65*a
+ knee.rotation.x=-.31-.71*max(0,(i?1:-1)*cos(phase))
  })
- const markers=route.map(([x,z])=>{
- const bag=piece(scene,khaki,+x,ground(+x,+z)+.27,+z,.86,.54,.58)
- for(const s of [-.3,.3])piece(bag,steel,s,0,0,.09,1.05,1.04)
+ }
+ }
+ const squad=Array.from({length:39},(_,i)=>{
+ const b=new T.Group();scene.add(b)
+ const shade=piece(scene,shadowMat,0,0,0,.85,1,.64,disc)
+ const wake=new T.Sprite(new T.SpriteMaterial({map:soft,color:0xe3ecef,opacity:.69,depthWrite:false}))
+ scene.add(wake)
+ let run
+ if(ranger){
+ const figure=clone(ranger.scene)
+ figure.rotation.y=Math.PI;figure.scale.setScalar(.252)
+ b.add(figure)
+ figure.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}})
+ const mixer=new T.AnimationMixer(figure)
+ mixer.clipAction(ranger.animations[0]).play()
+ run=(_:number,phase:number)=>mixer.setTime((phase+200)*.8/(2*Math.PI))
+ }else run=standIn(b,i)
+ return {b,run,shade,wake,x:i<4?[-1.06,1.7,-4.4,5][i]:rand()*190-95,z:i<4?[21.65,21,16,13][i]:rand()*76-55}
+ })
+ function shadeGround(x:number,z:number){
+ piece(scene,shadowMat,x,ground(x,z)+.04,z,.76,1,.46,disc).rotation.x=.05
+ }
+ const markers=route.slice(0,3).map(([x,z])=>{
+ const bag=piece(scene,canvas,+x,ground(+x,+z)+.27,+z,.86,.54,.58)
+ for(const s of [-.3,.3]){
+ piece(bag,leather,s,0,0,.09,1.05,1.04)
+ piece(bag,grey,s,.13,.53,.13,.12,.03)
+ }
+ piece(bag,canvas,0,.34,.51,1,.29,.07)
+ piece(bag,leather,0,.59,0,.28,.055,.06)
+ for(const s of [-1,1])piece(bag,leather,s*.13,.55,0,.047,.13,.06)
+ shadeGround(bag.position.x,bag.position.z)
  return bag
  })
  const mixer=new T.AnimationMixer(arms.scene)
@@ -193,15 +251,18 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  markers.forEach((o,i)=>o.visible=i>=step)
  view.visible=first;view.position.copy(camera.position);view.quaternion.copy(camera.quaternion)
  walk.weight=T.MathUtils.damp(walk.weight,moving?1:0,10,dt);idle.weight=1-walk.weight;mixer.update(dt)
- for(const {b,legs,torso,shade,x,z} of squad){
- const a=sin(t*9+x),p=25-((25-z+t*2.6)%84)
- b.position.set(x+sin(t+x)*.55,ground(x,p)+.05*Math.abs(a),p)
- torso.rotation.set(-.32+.06*a,.15*a,0)
- shade.position.copy(b.position);shade.position.y+=.06
- legs.forEach(({leg,knee},i)=>{
- leg.rotation.x=.21+(i?1:-1)*.65*a
- knee.rotation.x=-.31-.71*Math.max(0,(i?1:-1)*Math.cos(t*9+x))
- })
+ for(const {b,run,shade,wake,x,z} of squad){
+ const phase=t*8+x,a=sin(phase),p=25-((25-z+t*2.45)%84)
+ b.position.set(x+sin(t+x)*.42,ground(x,p)-.014,p)
+ run(a,phase)
+ wake.visible=p>0
+ if(wake.visible){
+ wake.position.set(b.position.x+a*.19,sea.heightAt(b.position.x,p+.24,t)+.03,p+.24)
+ wake.scale.set(1.35+.36*Math.abs(a),.19+.38*Math.abs(a),1)
+ }
+ shade.position.copy(b.position);shade.position.y=ground(b.position.x,p)+.05
+ shade.rotation.x=Math.atan((ground(b.position.x,p-.25)-ground(b.position.x,p+.25))*2)
+ shade.rotation.z=Math.atan((ground(b.position.x+.25,p)-ground(b.position.x-.25,p))*2)
  }
  }
 }

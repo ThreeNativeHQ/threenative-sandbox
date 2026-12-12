@@ -20,6 +20,7 @@ class Landing extends Scene<State,undefined>{
  bus!:AudioBus
  enter(ctx:ICtx<State,undefined>){void this.load(ctx).catch(e=>{console.error(e);button.textContent="Landing failed — refresh"})}
  async load(ctx:ICtx<State,undefined>){
+ const {shadowMap}=ctx.renderer.raw as T.WebGLRenderer;shadowMap.enabled=true;shadowMap.type=T.PCFShadowMap
  const bus=this.bus=new AudioBus({camera:ctx.camera})
  const [tick,sound,boom]=await Promise.all([coast(ctx.scene,ctx.camera),new T.AudioLoader().loadAsync('/surf.ogg'),new T.AudioLoader().loadAsync('/boom.ogg')])
  this.boom=boom;this.tick=tick
@@ -63,9 +64,9 @@ class Landing extends Scene<State,undefined>{
  const height=ground(r.x,r.z)
  const climb=T.MathUtils.smoothstep(-r.z,57,72)*(1-T.MathUtils.smoothstep(-r.z,85,97))
  if(r.status==='Delivered'){
- camera.position.set(0,ground(0,-98)+1.48,-97.5);camera.lookAt(-42,1,8)
+ camera.position.set(0,ground(0,-98)+1.63,-95.95);camera.lookAt(-60,-7,7)
  }else if(this.map){
- camera.position.set(48,99,27);camera.lookAt(0,0,-36)
+ camera.position.set(115,87,5);camera.lookAt(0,0,-34)
  }else{
  camera.position.set(r.x,height+1.7+(moving?.049*Math.sin(this.clock*14):0),r.z)
  camera.rotation.set(this.pitch+.45*climb*Math.cos(this.yaw),-this.yaw,.017*r.shock*Math.sin(this.clock*46),'YXZ')
@@ -80,15 +81,15 @@ class Landing extends Scene<State,undefined>{
  player.style.transform='translate(-50%,-50%) rotate('+(this.yaw-.65)+'rad)'
  }
  const point=new T.Vector3(+x,ground(+x,+z)+2.65,+z).project(camera)
- const clamp=(a:number)=>T.MathUtils.clamp(a,6,94)
+ const clamp=(a:number)=>T.MathUtils.clamp(a,7,93)
  mark.style.left=(point.z>1?(point.x>0?6:94):clamp(50+50*point.x))+'%'
- mark.style.top=clamp(point.z>1?50:50-50*point.y)+'%'
+ mark.style.top=T.MathUtils.clamp(point.z>1?50:50-50*point.y,17,81)+'%'
  get('strong').textContent=(point.z>1?'TURN · ':'')+Math.ceil(Math.hypot(+x-r.x,+z-r.z))+' M'
  get('h2').textContent=String(label)
  get('section small').textContent='0'+(r.step+1)+'  /  FIELD RUNNER'
- get('#timer').textContent=active?Math.ceil(r.time)+' s':''
+ get('#timer').textContent=this.playing?Math.ceil(r.time)+' s':''
  document.querySelector('progress')!.value=r.energy;
- (ctx.scene.fog as T.FogExp2).density=this.map?.0039:.0078;
+ (ctx.scene.fog as T.FogExp2).density=this.map?.0039:r.status==="Delivered"?.0047:.0078;
  this.tick(this.clock,active?dt:0,!this.map&&r.status!=='Delivered',moving,r.step,(x,z)=>{const d=Math.hypot(r.x-x,r.z-z);this.bus.play(this.boom,{volume:Math.min(.8,12/d)});r.shock=Math.max(0,1-d/28)})
  }
 }

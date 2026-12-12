@@ -11,3 +11,11 @@ Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 - [Hedgehog Tank Trap and Barbed Wire Obstacles](https://sketchfab.com/3d-models/hedgehog-tank-trap-and-barbed-wire-obstacles-ab5417c63f29402b865016afd2ed2891) by flw_ftw. The isolated, centered obstacle and its retextured form remain under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [Poly Haven](https://polyhaven.com/) CC0 coast_sand_01, coast_sand_rocks_02, aerial_grass_rock, cracked_concrete_wall, rusty_metal_02, kloofendal_overcast_puresky.
 - [Three.js water normals](https://github.com/mrdoob/three.js/blob/dev/examples/textures/waternormals.jpg) and Anton (see public/OFL.txt).
+
+## Local Ranger cast
+
+With the user-supplied [Ranger lineup](https://sketchfab.com/3d-models/us-ranger-infantry-call-of-duty-2-hd-fb2e52e95ed341929ccfdfc0f6cae9b6) by Nazar Okruzhko in the original Downloads folder, run `blender -b --python-exit-code 1 -P tools/ranger.py` before starting Vite. It skins the first figure and retargets Quaternius's CC0 Jog_Fwd_Loop in Blender. The generated figure is local only. Without the source, the game uses its own articulated squad. Keep the local build private until third-party game asset rights are cleared.
+
+The Poly Haven scans sand_rocks_small_01, coast_rocks_05, coastal_cliff_02, coast_land_rocks_03 and wild_rooibos_bush are reduced for real-time rendering and scattered with ThreeNative InstancedModel.
+
+With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs check` for headed WebGPU keyboard tests and screenshots in ~/Downloads/Omaha.

@@ -5,8 +5,8 @@ const browser=await chromium.launch({headless:false,args:['--enable-unsafe-webgp
 try{
 const page=await browser.newPage({viewport:{width:1440,height:810}})
 const errors=[]
-page.on('pageerror',e=>errors.push(e.message))
-page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
+page.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(0,400));errors.push(m.text())}})
 await page.route('**/src/main.ts*',async route=>{
  const response=await route.fetch()
  const body=(await response.text()).replace('autoBatch: false','autoBatch:false,plugins:[{setup(ctx,api){window.clock=api}}]')
@@ -26,6 +26,7 @@ async function hold(key,n){
  await page.evaluate(n=>window.clock.fixedStep(n,{render:false}),n)
  if(key)await page.keyboard.up(key)
 }
+await shot('brief')
 await page.click('button')
 await hold('',65)
 await shot('surf')
