@@ -81,7 +81,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       'rusty_metal_02',
       import.meta.env.HAS_SAND ? 'local/german-concrete-bunker' : 'cracked_concrete_wall',
       'coast_sand_rocks_02',
-      import.meta.env.HAS_SAND ? 'local/stones' : 'coast_sand_rocks_02',
+      'dry_river_pebbles',
       'rock_face_03',
     ].map((n) => loader.loadAsync('/' + n + '.jpg')),
   ])
@@ -149,7 +149,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     return obj
   }
   const parcels = farmMap()
-  const groundMaterial = await terrainMaterial(sand, grass, stone, shingle, sky, parcels)
+  const { shoreMaterial, groundMaterial } = await terrainMaterial(sand, grass, stone, shingle, sky, parcels)
   const strips: T.Mesh[] = []
   terrainGrids.length = 0
   for (const [lo, hi] of [
@@ -184,7 +184,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     g.computeVertexNormals()
 
-    const terrain = new T.Mesh(g, groundMaterial)
+    const terrain = new T.Mesh(g, hi <= -66 ? groundMaterial : shoreMaterial)
     terrain.receiveShadow = true
     strips.push(terrain)
     scene.add(terrain)

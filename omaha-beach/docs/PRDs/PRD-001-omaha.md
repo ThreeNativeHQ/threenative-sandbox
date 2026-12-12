@@ -337,3 +337,11 @@ Run 203 had 11–13 unique GPU samples per phase. With the scene hidden, animati
 The mission browser flags reproduced the slowdown in run 204. The surf averaged 22.4 FPS and the lookout 24.4 FPS. The hidden controls still took 46.9 ms and 41.7 ms at p95. These runs do not establish a steady 60 FPS.
 
 All 46 tests and the production build passed with existing bundler warnings. Eastern mission 202 passed delivery, timeout, pause and restart. The gallery decoded 112 stills and 24 effect frames and played both videos.
+
+## Sand to bluff
+
+Replaced the repeated stone photo with Poly Haven’s dry river pebbles and matching relief. Grain and soil pockets break up the margins. A single terrain material failed WebGPU validation with 17 samplers against a limit of 16. Splitting the shader at the existing 66 m grid boundary kept road maps off the beach and shingle maps off the inland terrain. The five-view rerun passed, as did the visual review and 36-frame walking capture across the boundary. All 46 tests and the typed production build passed with existing bundler warnings.
+
+On the private X11 display at 1440 × 810, an isolated page without gameplay averaged 60 FPS on blank animation callbacks and 30.2–31.4 FPS while clearing a WebGPU canvas. Disabling GPU vsync alone yielded 27.6–28.9 FPS for the clear. The browser-paced DevTools profile of the game recorded 21.2 FPS in the surf and 23.3 at the lookout, with p95 render intervals of 63.1 and 47.4 ms. Sustained 60 FPS remains open.
+
+The western playtest finished all ten objectives and passed timeout, restart and pause. The gallery decoded 120 stills, 24 effect frames and all three videos.

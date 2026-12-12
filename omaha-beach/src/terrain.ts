@@ -6,6 +6,7 @@ import {
   bumpMap,
   color,
   equirectUV,
+  float,
   mix,
   normalMap,
   positionWorld,
@@ -24,8 +25,8 @@ export async function terrainMaterial(
   parcels: DataTexture,
 ) {
   const loader = new TextureLoader()
-  const [beachN, grassN, rockN, beach, tracks, road, roadN] = await Promise.all([
-    ...['coast_sand_01', 'aerial_grass_rock', 'coast_sand_rocks_02'].map((id) =>
+  const [beachN, grassN, rockN, shingleN, beach, tracks, road, roadN] = await Promise.all([
+    ...['coast_sand_01', 'aerial_grass_rock', 'coast_sand_rocks_02', 'dry_river_pebbles'].map((id) =>
       loader.loadAsync('/' + id + '_nor_gl_1k.jpg'),
     ),
     import.meta.env.HAS_SAND ? loader.loadAsync('/coast_sand_01.jpg') : sand,
@@ -33,12 +34,11 @@ export async function terrainMaterial(
     loader.loadAsync('/village/gravel_road.jpg'),
     loader.loadAsync('/village/gravel_road_nor_gl.jpg'),
   ])
-  for (const map of [beachN, grassN, rockN, beach, tracks, road, roadN]) {
+  for (const map of [beachN, grassN, rockN, shingleN, beach, tracks, road, roadN]) {
     map.wrapS = map.wrapT = RepeatWrapping
     map.anisotropy = 4
   }
   road.colorSpace = beach.colorSpace = SRGBColorSpace
-  const mat = new MeshStandardNodeMaterial({ vertexColors: true })
   const p = vec2(positionWorld.x, positionWorld.z.negate())
   const coarse = p.mul(0.24),
     rock = p.mul(0.16),
@@ -52,7 +52,9 @@ export async function terrainMaterial(
   const wet = band.smoothstep(9, 24).oneMinus()
   const dune = mix(texture(sand, p.mul(0.121)).rgb, grit, pockets.mul(0.52).add(0.34))
   const beachColor = dune.mul(color(0xd0c9bf)).mul(pockets.mul(0.36).add(0.81))
-  const pebbles = texture(shingle, p.mul(0.41)).rgb.mul(color(0x8b8279))
+  const bank = vec2(p.x.mul(0.57).sub(p.y.mul(0.31)), p.y.mul(0.57).add(p.x.mul(0.31)))
+  const cover = gravel.mul(pockets.mul(0.48).add(grit.r.mul(2.3)).smoothstep(0.14, 0.79))
+  const pebbles = texture(shingle, bank).rgb.mul(color(0xb6bcca))
   const outcrop = texture(stone, rock).rgb.mul(color(0xc7bcae))
   const hill = mix(texture(grass, turf).rgb.mul(color(0x96948d)), outcrop, pockets.mul(0.69).add(0.11))
   // Packed tile in metres. RG holds tread and footprint relief, B compaction, A pooled water.
@@ -60,42 +62,55 @@ export async function terrainMaterial(
   const drift = texture(tracks, vec2(p.x.mul(0.61).sub(p.y.mul(0.27)), p.y.mul(1.31)).div(19))
   const grain = texture(beach, p.mul(0.81)).rgb
   const sandTone = beachColor.mul(grain.mul(4.08).add(0.4)).mul(color(0xd8e2f7))
-  const { tint, lane, wheel } = farmland(mix(mix(sandTone, pebbles, gravel), hill, bluff), road, parcels)
-  const flat = band.smoothstep(59, 66).oneMinus().max(lane)
-  const track = wheel.add(grain.r.sub(0.18).mul(1.05)).smoothstep(0.17, 0.81).mul(lane)
-  const rut = marks.b.mul(flat).max(track.mul(0.82))
-  const water = marks.a.max(drift.a.mul(0.89)).sub(0.5).mul(2)
-    .add(grit.r.sub(0.22).mul(1.7)).add(pockets.mul(0.12)).add(rut.mul(0.37)).add(lane.mul(0.11))
-    .add(track.mul(0.21)).sub(grain.r.sub(0.17).mul(lane).mul(1.35))
-  const damp = water.smoothstep(0.12, 0.62).mul(flat)
-  const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.max(lane).mul(0.36).add(0.64))
-  // Leave a broken gravel ridge on each side of the compressed mud.
-  const edge = wheel.add(grain.r.sub(0.18).mul(0.48))
-  const lip = edge.smoothstep(0.025, 0.2).mul(edge.smoothstep(0.2, 0.46).oneMinus()).mul(lane)
-  const surface = tint.mul(rut.mul(-0.64).add(1)).mul(damp.mul(-0.39).add(1))
-    .mul(lip.mul(grain.r.sub(0.19).mul(6).clamp(-0.59, 0.52)).add(1))
-  // Draw actual five-metre contours only from the overview camera.
-  const aerial = cameraPosition.y.greaterThan(100)
-  const elevation = positionWorld.y.div(5)
-  const interval = elevation.fract().sub(0.5).abs().negate().add(0.5)
-  const width = elevation.fwidth().clamp(0.002, 0.22)
-  const line = interval.div(width).smoothstep(0.17, 1.15).oneMinus()
-    .mul(elevation.fwidth().smoothstep(0.005, 0.03))
-    .mul(p.y.smoothstep(231, 270).oneMinus()).mul(p.x.abs().smoothstep(180, 220).oneMinus())
-  const paper = mix(color(0xe9cf99), color(0xb4b679), elevation.smoothstep(1, 4))
-  const chart = mix(tint.mul(1.9), paper, p.y.smoothstep(104, 138).mul(-0.3).add(0.38))
-    .mul(line.mul(-0.63).add(1))
-  mat.colorNode = aerial.select(chart, surface)
-  const ray = positionWorld.sub(cameraPosition).normalize()
-  const reflected = reflect(ray, vec3(grit.r.sub(0.22).mul(0.36), 1, grit.g.sub(0.17).mul(0.4)).normalize())
-  const skyLight = texture(sky, equirectUV(vec3(reflected.x, reflected.y.abs(), reflected.z))).rgb
-  mat.emissiveNode = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.43).add(0.065))
-  const hillNormal = mix(texture(grassN, turf).rgb, texture(rockN, rock).rgb, pockets)
-  const detail = mix(mix(texture(beachN, coarse).rgb, hillNormal, gravel),
-    texture(roadN, p.mul(0.34)).rgb, lane)
-  const relief = detail.add(vec3(marks.rg.sub(0.502).mul(flat).mul(1.27), 0))
-  const base = normalMap(relief, vec2(wet.mul(-0.48).add(1.72).mul(pool.mul(-0.9).add(1))))
-  mat.normalNode = bumpMap(wheel.smoothstep(0.025, 0.24).mul(0.60).sub(wheel.mul(1.6)), pool.oneMinus().mul(3.8), base)
-  mat.roughnessNode = mix(wet.max(lane.mul(0.64)).mul(-0.38).add(0.82).sub(damp.mul(0.23)), grit.r.mul(0.28).add(0.17), pool)
-  return mat
+  // Split at the existing grid seam to stay within 16 WebGPU samplers.
+  const slopeMix = bluff.max(p.y.smoothstep(62, 66))
+  const shore = mix(mix(sandTone, pebbles, cover), hill, slopeMix)
+  function surfaceMaterial(inland: boolean) {
+    const mat = new MeshStandardNodeMaterial({ vertexColors: true })
+    const { tint, lane, wheel } = inland ? farmland(hill, road, parcels)
+      : { tint: shore, lane: float(0), wheel: float(0) }
+    const flat = band.smoothstep(59, 66).oneMinus().max(lane)
+    const track = wheel.add(grain.r.sub(0.18).mul(1.05)).smoothstep(0.17, 0.81).mul(lane)
+    const rut = marks.b.mul(flat).max(track.mul(0.82))
+    const water = marks.a.max(drift.a.mul(0.89)).sub(0.5).mul(2)
+      .add(grit.r.sub(0.22).mul(1.7)).add(pockets.mul(0.12)).add(rut.mul(0.37)).add(lane.mul(0.11))
+      .add(track.mul(0.21)).sub(grain.r.sub(0.17).mul(lane).mul(1.35))
+    const damp = water.smoothstep(0.12, 0.62).mul(flat)
+    const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.max(lane).mul(0.36).add(0.64))
+    // Leave a broken gravel ridge on each side of the compressed mud.
+    const edge = wheel.add(grain.r.sub(0.18).mul(0.48))
+    const lip = edge.smoothstep(0.025, 0.2).mul(edge.smoothstep(0.2, 0.46).oneMinus()).mul(lane)
+    const surface = tint.mul(rut.mul(-0.64).add(1)).mul(damp.mul(-0.39).add(1))
+      .mul(lip.mul(grain.r.sub(0.19).mul(6).clamp(-0.59, 0.52)).add(1))
+    // Draw actual five-metre contours only from the overview camera.
+    const aerial = cameraPosition.y.greaterThan(100)
+    const elevation = positionWorld.y.div(5)
+    const interval = elevation.fract().sub(0.5).abs().negate().add(0.5)
+    const width = elevation.fwidth().clamp(0.002, 0.22)
+    const line = interval.div(width).smoothstep(0.17, 1.15).oneMinus()
+      .mul(elevation.fwidth().smoothstep(0.005, 0.03))
+      .mul(p.y.smoothstep(231, 270).oneMinus()).mul(p.x.abs().smoothstep(180, 220).oneMinus())
+    const paper = mix(color(0xe9cf99), color(0xb4b679), elevation.smoothstep(1, 4))
+    const chart = mix(tint.mul(1.9), paper, p.y.smoothstep(104, 138).mul(-0.3).add(0.38))
+      .mul(line.mul(-0.63).add(1))
+    mat.colorNode = aerial.select(chart, surface)
+    const ray = positionWorld.sub(cameraPosition).normalize()
+    const reflected = reflect(ray, vec3(grit.r.sub(0.22).mul(0.36), 1, grit.g.sub(0.17).mul(0.4)).normalize())
+    const skyLight = texture(sky, equirectUV(vec3(reflected.x, reflected.y.abs(), reflected.z))).rgb
+    mat.emissiveNode = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.43).add(0.065))
+    const hillNormal = mix(texture(grassN, turf).rgb, texture(rockN, rock).rgb, pockets)
+    const stones = texture(shingleN, bank).rgb
+    // Rotate tangent-space relief back into the beach grid.
+    const slope = stones.xy.sub(0.5)
+    const bankNormal = vec3(slope.x.mul(0.8785).add(slope.y.mul(0.4778)).add(0.5),
+      slope.y.mul(0.8785).sub(slope.x.mul(0.4778)).add(0.5), stones.z)
+    const detail = inland ? mix(hillNormal, texture(roadN, p.mul(0.34)).rgb, lane)
+      : mix(mix(texture(beachN, coarse).rgb, bankNormal, cover), hillNormal, slopeMix)
+    const relief = detail.add(vec3(marks.rg.sub(0.502).mul(flat).mul(1.27), 0))
+    const base = normalMap(relief, vec2(wet.mul(-0.48).add(1.72).mul(pool.mul(-0.9).add(1))))
+    mat.normalNode = inland ? bumpMap(wheel.smoothstep(0.025, 0.24).mul(0.60).sub(wheel.mul(1.6)), pool.oneMinus().mul(3.8), base) : base
+    mat.roughnessNode = mix(wet.max(lane.mul(0.64)).mul(-0.38).add(0.82).sub(damp.mul(0.23)), grit.r.mul(0.28).add(0.17), pool)
+    return mat
+  }
+  return { shoreMaterial: surfaceMaterial(false), groundMaterial: surfaceMaterial(true) }
 }

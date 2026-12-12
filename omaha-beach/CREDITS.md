@@ -14,3 +14,4 @@
 - audio/gravel-a.ogg and audio/gravel-b.ogg are trimmed and leveled steps from [Footsteps_On_Rough_Gravel.wav](https://freesound.org/s/267499/) (CC0).
 - Both recordings came from ThreeNative's CC0 audio subset of [FSD50K v1.0](https://zenodo.org/records/4060432) by Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font and Xavier Serra. Dataset labels and curation are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - vegetation/fern.glb is a reduced 512 px variant of [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel and Rico Cilliers via Poly Haven (CC0).
+- dry_river_pebbles.jpg and dry_river_pebbles_nor_gl_1k.jpg by Amal Kumar via [Poly Haven](https://polyhaven.com/a/dry_river_pebbles) (CC0). Recompressed for the beach.

@@ -19,7 +19,7 @@ Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 - Poly Haven CC0 scans sand_rocks_small_01, coast_rocks_05, coastal_cliff_02, coast_land_rocks_03 and wild_rooibos_bush are reduced for real-time rendering and scattered with ThreeNative InstancedModel.
 - [M4A3 Sherman DD](https://sketchfab.com/3d-models/m4a3-sherman-dd-d6c852a6a6d84783b445d9b95d08f587) by 42manako, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scaled and shaded for moving vehicles and wrecks.
 - [Normandy bunker](https://sketchfab.com/3d-models/normandy-landing-nazi-artillery-bunker-ww2-8a079581f69440c89ed0d48fa04c21a6) by 3_COSMO_D, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The six bunker maps use 1024 px textures.
-- The local build uses the supplied concrete, sand and stone JPEGs in public/local. The published source defaults to Poly Haven equivalents.
+- The local build uses the supplied concrete and sand JPEGs in public/local. The published source defaults to Poly Haven equivalents.
 - The background escort is the sandbox's existing Tripo model from midway-open-pacific/assets/destroyer.hammann.glb. Its three offshore maps use 512 px textures. See that game's docs/asset-provenance.md for the source inventory.
 - [WW2 German Transceiver](https://sketchfab.com/3d-models/ww2-german-transceiver-la6nca-95fd31f16cdd4bc484306cce8cf5dbf2) by patroo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), simplified for the handoff.
 - Local-only [Wooden Crate](https://sketchfab.com/3d-models/wooden-crate-70d7a6a685d04ce7ace7092b2461e1fa) by Be-Ru, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Keep the local build noncommercial.
@@ -44,7 +44,7 @@ Sources under `~/Downloads/ww2-game/`. A built asset is a processed derivative i
 | `normandy_landing_nazi_artillery_bunker_ww2.glb`, `hedgehog_tank_trap_and_barbed_wire_obstacles.glb` | Built as `bunker.glb` and `hedge.glb`. |
 | `trench_set.glb`, `war_props.glb` | Built as `trench.glb` and `props.glb`. One shared set of timbers, bags, drums, fencing, wire and crates. |
 | `ww2_german_transceiver__la6nca.glb`, `wooden_crate.glb` | Built `radio.glb` on a local `crate.glb` at the radio post and church. |
-| `textures/german-concrete-bunker.jpeg`, `textures/sand.jpeg`, `textures/stones.jpeg` | Local concrete, sand and stone surface maps. |
+| `textures/german-concrete-bunker.jpeg`, `textures/sand.jpeg`, `textures/stones.jpeg` | Local concrete and sand. The stone photo lacks matching relief and repeats visibly, so both builds use the same scanned shingle. |
 | `sand_bags.glb`, `sandbag.glb`, `sandbags_-_defense_line.glb` | Omitted to keep a single sandbag material and scale across the defenses. |
 | `pzkpfw_vi_tiger_1.glb` | Omitted as a larger, noncommercial duplicate of the selected model. |
 | `wehrmacht_ofizier.glb`, `zil-130.glb` | No officer role in this mission. The truck is postwar. |
@@ -57,7 +57,7 @@ Run these steps in the game folder before starting Vite. Restart Vite after addi
 
 1. Keep the supplied GLBs in `~/Downloads/ww2-game/`. Put the four in-place clips from [ThreeNative’s Quaternius release](https://github.com/ThreeNativeHQ/threenative-asset-mcp/releases/tag/animation-assets-v0.8.0) in `public/local/ual/`. Remove the `ual1__in_place__` prefix from `Walk_Loop.glb`, `Idle_Loop.glb` and `Crouch_Idle_Loop.glb`, and the `ual2__in_place__` prefix from `OverhandThrow.glb`. The jog donor lives under `assets/acquisitions/`.
 2. Run `blender -b --python-exit-code 1 -P tools/ranger.py` followed by `blender -b --python-exit-code 1 -P tools/defender.py`. The second bake needs `public/ranger.glb`. It writes `public/local/defender.glb`. Both share eight actions. Without local figures the game uses articulated stand-ins.
-3. For local surfaces, place all three supplied JPEGs together in `public/local/`, changing each extension to `.jpg`. The presence of `sand.jpg` selects the entire set. The optional processed `public/local/crate.glb` replaces a simple stand.
+3. For local surfaces, place the supplied concrete and sand JPEGs together in `public/local/`, changing each extension to `.jpg`. The presence of `sand.jpg` selects the entire set. The optional processed `public/local/crate.glb` replaces a simple stand.
 4. Restore the local ElevenLabs audio as a set under `public/local/`. Use a seamless 16-second `distant.ogg` loop, individual `steps.ogg` and `wade.ogg` footfalls (0.37 and 0.51 seconds), and a 2-second `wireless.ogg` cue. If any is absent, surf and impacts still play. No API key is needed at runtime.
 
 The first-person arm ships prebuilt. Rebuilding requires Blender, `@gltf-transform/core` v4, `@gltf-transform/functions` v4 and `sharp`. Run `blender -b --python-exit-code 1 -P tools/hand.py` followed by `node tools/hand.mjs`. The posed palm and cuff share the animation socket through idle, walk and zoom. Individual fingers keep their pose.
