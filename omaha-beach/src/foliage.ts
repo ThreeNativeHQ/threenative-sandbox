@@ -1,4 +1,4 @@
-import { oakLeaves } from './inland.js'
+import { oakClearance, oakLeaves } from './inland.js'
 import { clearRocks, registerRock } from './rocks.js'
 import { isLane } from './inland-layout.js'
 import * as T from 'three'
@@ -293,6 +293,7 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
           out.y = ground(x, z) - (grass ? 0.038 : 0.14)
           out.yaw = x * 43 + z * 17
           out.scale = size * (1 + 0.35 * Math.sin(x * 18 - z * 23))
+          if (name === 'oak' && out.scale > oakClearance(x, z)) return false
           if (grass && z < -105) {
             const clump = Math.sin(x * 1.8 + z * 0.8) + Math.cos(x * 0.5 - z * 1.6)
             out.scale *= 0.84 + 0.17 * clump

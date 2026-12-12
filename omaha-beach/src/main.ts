@@ -212,7 +212,8 @@ class Landing extends Scene<State, undefined> {
     mark.style.left = point.z > 1
       ? (point.x > 0 ? 'max(6%, 82px)' : 'min(94%, 100% - 82px)')
       : clamp(50 + 50 * point.x) + '%'
-    mark.style.top = T.MathUtils.clamp(point.z > 1 ? 50 : 50 - 50 * point.y, 17, 81) + '%'
+    const maxTop = !this.map && point.x < 0.1 ? 66 : 81
+    mark.style.top = T.MathUtils.clamp(point.z > 1 ? 50 : 50 - 50 * point.y, 17, maxTop) + '%'
     labelText('strong', (point.z > 1 ? 'TURN · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + ' M')
     labelText('h2', String(label))
     labelText('section small', '0' + Math.min(route.length,r.step+1) + (r.step<4?'  /  FIELD RUNNER':'  /  INLAND RELAY'))

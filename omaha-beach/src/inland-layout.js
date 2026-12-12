@@ -65,6 +65,24 @@ export const houses = villages.flatMap(([x, z], i) => [
   [22.2, -253.4, 4.8, 3],
   [-7, -253.8, 4.7, 3.6],
 ])
+// Leave the two open cottages free of foliage. Only their masonry and furnishings collide.
+export const homes = houses.filter(([x, z]) => (x === -10.7 && z === -232.7) || (x === 108 && z === -198))
+export const rooms = homes.map((home) => {
+  const [x, z, w, d] = home
+  const jamb = 0.6, wall = 0.32
+  const table = [x - 2.45, z, 1.05, 1.02]
+  const hearth = [x, z - d + wall + 0.43, 0.99, 0.43]
+  const cupboard = [x + w - wall - 0.35, z, 0.35, 1.18]
+  const furniture = [table, hearth, cupboard]
+  const walls = [
+    [x, z - d + wall / 2, w, wall / 2],
+    ...[-1, 1].flatMap((side) => [
+      [x + side * (w - wall / 2), z, wall / 2, d - wall],
+      [x + side * (w + jamb) / 2, z + d - wall / 2, (w - jamb) / 2, wall / 2],
+    ]),
+  ]
+  return { home, jamb, wall, table, hearth, cupboard, solids: [...walls, ...furniture] }
+})
 export const church = [5, -248, 4.9, 9]
 export const churchyard = [
   [1.2, -236.1, 1.25, 0.24],
@@ -95,7 +113,8 @@ export const solids = [
   [0, -98, 6, 3.5],
   ...villageSolids,
   ...lookout,
-  ...houses,
+  ...houses.filter((house) => !homes.includes(house)),
+  ...rooms.flatMap((room) => room.solids),
   ...churchyard,
   ...graves,
   church,
@@ -137,6 +156,7 @@ export function inlandHeight(x, z, height) {
 }
 
 export function isLane(x, z, margin = 1) {
+  if (homes.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin)) return true
   if (solids.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin)) return true
   if (villages.some(([a, b]) => (x - a) ** 2 + (z - b) ** 2 < (9.72 + margin) ** 2)) return true
   for (const road of roads) {

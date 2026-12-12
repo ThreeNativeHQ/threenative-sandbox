@@ -44,6 +44,9 @@ for (const [x, z, angle] of craft)
   for (let offset = -4; offset <= 4; offset += 2) {
     solids.push([x + offset * Math.sin(angle), z + offset * Math.cos(angle), 2.2])
   }
+// Keep the original collision order within each strip, including its two edges.
+const beachRows = Array.from({ length: 12 }, (_, i) => solids.filter(([,z,r]) =>
+  z+r >= i*10-70 && z-r <= i*10-60))
 function separate(unit, a, b, radius) {
   const x = unit.x - a,
     z = unit.z - b
@@ -62,7 +65,8 @@ function avoid(unit, tanks) {
     if(px<pz)unit.x+=px*(Math.sign(dx)||1)
     else unit.z+=pz*(Math.sign(dz)||1)
   }
-  for (const s of solids) separate(unit, s[0], s[1], s[2])
+  const row = beachRows[Math.floor((unit.z + 70) / 10)]
+  if (row) for (const s of row) separate(unit, s[0], s[1], s[2])
   for (const tank of tanks) separate(unit, tank.x, tank.z, 2.45)
 }
 const checkpointTime = step => step === 4 ? 75 : 55

@@ -1,4 +1,5 @@
 import { wrecks } from './run.js'
+import { roofFires } from './inland.js'
 import type { Battle } from './battle.js'
 import * as T from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
@@ -146,9 +147,16 @@ export async function effects(
   contacts.frustumCulled = false
   scene.add(contacts)
   const order = models.map((_, i) => i)
+  const village = scene.getObjectByName('Inland')
+  const ridge = [[-69, -77], [-38, -88], [19, -89], [56, -81]]
+    .map(([x, z]) => [x, ground(x, z), z, 1])
+  // Keep the rooftop flames in the existing atlas draw, below the ridge fires in scale.
+  const fires = ridge.concat(roofFires.map(([x, y, z], i) => [x, y, z, i ? 0.63 : 0.81]))
   let last = 0
   return (t: number, impact: (x: number, z: number) => void, battle: Battle) => {
     for (const layer of layers) layer.reset()
+    // At the bluff several overlapping plumes used to blot out the entire fleet.
+    const haze = 1 - 0.52 * T.MathUtils.smoothstep(camera.position.y, 18, 29)
     const distance = (i: number) => {
       const { x, z } = battle.tanks[i]
       return (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2
@@ -209,33 +217,27 @@ export async function effects(
           d * 1.22,
           (t * 9 + j * 19) % 64,
           0.048 + f * 0.22 + 0.048 * Math.sin(j * 14) ** 2,
-          (1 - f) ** 0.93 * (hp ? 0.35 : 0.97),
+          (1 - f) ** 0.93 * (hp ? 0.35 : 0.97) * haze,
           Math.sin(j + t * 0.2) * 0.63,
         )
       }
     }
 
     // Catch the light above the ridge, where the ground hides the distant fires.
-    for (const [x, z] of [
-      [-69, -77],
-      [-38, -88],
-      [19, -89],
-      [56, -81],
-    ]) {
-      const y = ground(x, z)
-      fire.add(x, y + 1.1, z, 3.9, 5.8, (t * 22 + Math.abs(x)) % 64, 1.8, 0.92)
+    for (const [x, y, z, scale] of village?.visible ? fires : ridge) {
+      fire.add(x, y + 1.1 * scale, z, 3.9 * scale, 5.8 * scale, (t * 22 + Math.abs(x)) % 64, 1.8, 0.92)
       for (let j = 0; j < 21; j++) {
         const f = (t * 0.095 + j / 21 + Math.abs(x) * 0.11) % 1
-        const d = (2.6 + f * 11) * (1 + 0.21 * Math.cos(j * 72))
+        const d = (2.6 + f * 11) * (1 + 0.21 * Math.cos(j * 72)) * scale * (scale < 1 ? 1.32 : 1)
         smoke.add(
-          x + f * f * (16 + 5 * Math.cos(x)) + Math.sin(j * 9 + x + t * 0.42) * d * 0.23,
-          y + f * (28 + 6 * Math.sin(x)),
+          x + f * f * (16 + 5 * Math.cos(x)) * scale + Math.sin(j * 9 + x + t * 0.42) * d * 0.23,
+          y + f * (28 + 6 * Math.sin(x)) * scale,
           z,
           d,
           d * 1.26,
           (t * 10 + j * 13) % 64,
           0.08 + 0.17 * f,
-          0.77 * (1 - f),
+          (scale < 1 ? 0.57 : 0.77 * haze) * (1 - f),
           j + t * 0.15,
         )
       }

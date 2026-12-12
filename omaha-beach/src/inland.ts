@@ -1,3 +1,4 @@
+import { villageSolids } from './village-sites.js'
 import { addFerns } from './fern.js'
 import { dressVillage } from './village-props.js'
 import * as T from 'three'
@@ -20,7 +21,7 @@ import {
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { InstancedModel } from '@threenative/core'
-import { houses, church, churchyard, graves, market, lookout, roads, villages, isLane } from './inland-layout.js'
+import { rooms, houses, church, churchyard, graves, market, lookout, roads, villages, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
 const bendEast = (v: number) => Math.sin(v * 0.031) * 7
@@ -57,7 +58,7 @@ export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
       for (let n = 0; n < 3; n++) data[offset + n] = T.MathUtils.lerp(crops[2][n] * 0.62, tint[n] * furrow, bank)
     }
   // Bake contact shade where the building footprints meet the ground.
-  for (const [x, z, w, d] of [...houses, church, market]) {
+  for (const [x, z, w, d] of [...houses, church, market, ...villageSolids, ...churchyard]) {
     const cx = (x + 320) / size,
       cy = (-89 - z) / size
     for (let j = Math.floor(cy - (d + 2) / size); j < cy + (d + 2) / size; j++)
@@ -101,7 +102,8 @@ export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
   const shoulder = mix(stones, turf, 0.58)
   const rut = parcel.a.sub(0.8).abs().smoothstep(0.025, 0.12)
   const churn = texture(gravel, p.mul(0.078)).r
-  const dirt = stones.mul(vec3(0.84, 1.04, 1.19)).mul(rut.mul(0.39).add(0.61))
+  const contact = parcel.g.mul(3).clamp(0.35, 1)
+  const dirt = stones.mul(contact).mul(vec3(0.84, 1.04, 1.19)).mul(rut.mul(0.39).add(0.61))
     .mul(churn.mul(2.9).add(0.52))
   const verge = mix(turf, shoulder, parcel.a.smoothstep(0.05, 0.8))
   const road = parcel.a
@@ -113,17 +115,30 @@ export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
   return { tint: mix(land, mix(verge, dirt, road), inland), lane: road.mul(inland) }
 }
 
+// The oak crown reaches 9.29 m at source scale. Reserve another half metre for eaves.
+const facades = [...houses, church]
+export function oakClearance(x: number, z: number) {
+  let distance = 10
+  for (const [a, b, w, d] of facades) {
+    const dx = Math.max(0, Math.abs(x - a) - w), dz = Math.max(0, Math.abs(z - b) - d)
+    if (dx < distance && dz < distance) distance = Math.min(distance, Math.hypot(dx, dz))
+  }
+  return (distance - 0.5) / 9.3
+}
+
 // The oak has bent canopy normals. Keep the same diffuse light on both sides of each twig.
 export function oakLeaves(source: T.MeshStandardMaterial) {
   const leaves = new MeshLambertNodeMaterial({
     name: 'foliage', map: source.map, vertexColors: true, side: T.DoubleSide,
-    color: 0xd7b7cd, alphaTest: 0.39,
-    emissive: 0x5f535b, emissiveMap: source.map,
+    color: 0xe1acd9, alphaTest: 0.39,
+    emissive: 0x694f66, emissiveMap: source.map,
   })
   const crown = normalWorldGeometry.mul(vec3(0.75, 0.47, 0.75)).add(vec3(0, 0.65, 0))
   leaves.normalNode = crown.transformDirection(cameraViewMatrix)
   return leaves
 }
+
+export const roofFires: number[][] = []
 
 export async function inland(
   scene: T.Scene,
@@ -176,14 +191,29 @@ export async function inland(
   function hedge(u: number, v: number) {
     v += bendSouth(u)
     u += bendEast(v)
-    const x = (u - v * 0.16) / 1.016 + rand() - 0.5,
+    let x = (u - v * 0.16) / 1.016 + rand() - 0.5,
       z = (v + u * 0.1) / 1.016 + rand() - 0.5
     if (z > -116 || z < -333 || Math.abs(x) > 250 || isLane(x, z) || rand() < 0.08) return
     const tree = rand() < 0.095
+    const yaw = rand() * 6.28
+    let scale = tree ? 0.4 + rand() * 0.42 : 0.98 + rand() * 0.73
+    if (tree) {
+      // At a farmstead, try the field side before dropping the tree.
+      if (oakClearance(x, z) < 0.36) {
+        for (const [dx, dz] of [[0, -3.4], [0, 3.4], [3.4, 0], [-3.4, 0]]) {
+          if (isLane(x + dx, z + dz) || oakClearance(x + dx, z + dz) < 0.36) continue
+          x += dx
+          z += dz
+          break
+        }
+      }
+      scale = Math.min(scale, oakClearance(x, z))
+      if (scale < 0.36) return
+    }
     ;(tree ? trees : shrubs).place({
       position: [x, ground(x, z) - 0.2, z],
-      rotation: [0, rand() * 6.28, 0],
-      scale: tree ? 0.4 + rand() * 0.42 : 0.98 + rand() * 0.73,
+      rotation: [0, yaw, 0],
+      scale,
     })
   }
   for (let u = -306; u < 240; u += 51) for (let v = -325; v < -87; v += 2.2) hedge(u, v)
@@ -201,13 +231,17 @@ export async function inland(
   const face = vec2(horizontal, mix(p.y, p.z, n.y.abs()))
   const stoneUV = face.div(2.28)
   const lime = texture(render, face.div(4.3)).rgb
-  const rubble = texture(stone, stoneUV).rgb
+  // Splashback and vertical runoff break up the bright, uniform wall bases.
+  const stain = texture(render, face.mul(vec2(0.67, 0.17))).r
+  const damp = p.y.add(stain.mul(1.35)).smoothstep(22.38, 23.57).mul(0.47).add(0.53)
+  const moss = mix(vec3(0.55,0.61,0.38), vec3(1), damp.mul(2.2).sub(1.2).clamp())
+  const rubble = texture(stone, stoneUV).rgb.mul(moss).mul(damp)
   const masonry = new MeshStandardNodeMaterial({ roughness: 0.92 })
   masonry.colorNode = rubble.mul(lime.r.mul(1.55).add(0.72))
   masonry.normalNode = normalMap(texture(stoneN, stoneUV), vec2(0.9))
   const facade = new MeshStandardNodeMaterial({ roughness: 0.95 })
   const wash = lime.r.smoothstep(0.18, 0.33)
-  facade.colorNode = mix(rubble.mul(0.76), lime.mul(1.48), wash)
+  facade.colorNode = mix(rubble.mul(0.76), lime.mul(1.48).mul(damp), wash)
   facade.normalNode = normalMap(texture(stoneN, stoneUV), vec2(wash.mul(-0.7).add(0.96)))
   const shingles = new MeshStandardNodeMaterial({ roughness: 0.74 })
   const sidePitch = n.x.abs().greaterThan(n.z.abs())
@@ -221,9 +255,13 @@ export async function inland(
   const slateUV = vec2(pitch.x, pitch.y.div(courses).fract().mul(courses).add(71 / 1024))
   const tiles = (map: T.Texture) => texture(map, slateUV).grad(dFdx(pitch), dFdy(pitch))
   const slateTone = tiles(slateMap).rgb
-  shingles.colorNode = slateTone.mul(slateTone.r.mul(2.1).add(0.73))
+  // Fade soot across intact courses, with an irregular edge around each breach.
+  const char = p.xz.sub(vec2(-124.6, -205.66)).length()
+    .min(p.xz.sub(vec2(20.4, -242.66)).length())
+    .add(slateTone.r.mul(3.2)).smoothstep(0.94, 3.5)
+  shingles.colorNode = slateTone.mul(slateTone.r.mul(2.1).add(0.73)).mul(char.mul(0.84).add(0.16))
   shingles.normalNode = normalMap(tiles(slateN), vec2(1.3))
-  shingles.roughnessNode = slateTone.r.smoothstep(0.035, 0.19).mul(-0.31).add(0.86)
+  shingles.roughnessNode = slateTone.r.smoothstep(0.035, 0.19).mul(-0.16).add(0.89)
   const boards = new MeshStandardNodeMaterial({ roughness: 0.82 })
   const grain = face.div(1.08)
   boards.colorNode = texture(wood, grain).rgb.mul(2.36)
@@ -256,6 +294,11 @@ export async function inland(
   const wear = texture(render, face.div(1.68)).r
   cast.colorNode = pour.mul(wear.mul(2.3).add(0.71))
   cast.normalNode = normalMap(texture(stoneN, face.div(1.28)), vec2(0.36))
+  // Chamfer only the exposed vertical edges. Keep planar normals on the broad faces.
+  const corner = new T.ExtrudeGeometry(new T.Shape([
+    [-.5,-.45],[-.45,-.5],[.46,-.5],[.5,-.46],[.5,.44],[.44,.5],[-.45,.5],[-.5,.45],
+  ].map(([a,b]) => new T.Vector2(a,b))), {depth:1, bevelEnabled:false})
+    .translate(0,0,-.5).rotateX(Math.PI/2)
   const gable = new T.ExtrudeGeometry(
     new T.Shape([new T.Vector2(-1, 0), new T.Vector2(0, 1), new T.Vector2(1, 0)]),
     { depth: 1, bevelEnabled: false },
@@ -273,6 +316,7 @@ export async function inland(
     [panes, glazing],
     [foundation, cast],
     [trim, ashlar],
+    [corner, ashlar],
   ])
   let base = trim
   const batches = new Map<T.BufferGeometry, [T.Matrix4, number][]>()
@@ -301,7 +345,125 @@ export async function inland(
     slate = 0xb2b9c4,
     glass = 0x394348
   const shutters = [0x90b3b3, 0xa5886d, 0x9ba886, 0xb9cfd4]
-  for (const [x, z, width, depth] of [...houses, church]) {
+  // Use room UVs for contact shade and diffuse light from the three openings.
+  const floorboards = block.clone(), carpet = block.clone()
+  const floorMat = new MeshStandardNodeMaterial({roughness: 0.87})
+  const along = uv().x.sub(0.5).abs()
+  const opening = along.min(along.sub(0.32).abs()).smoothstep(0.035,0.155).oneMinus()
+  const spill = opening.mul(edge.y.smoothstep(0,0.58).oneMinus())
+  const contactShade = edge.x.min(edge.y).smoothstep(0.025,0.19).mul(0.74).add(0.26)
+  floorMat.colorNode = texture(wood, grain).rgb.mul(contactShade.mul(2.9).add(spill.mul(3.7)))
+  floorMat.normalNode = normalMap(texture(woodN, grain), vec2(0.53))
+  finishes.set(floorboards, floorMat)
+  const wool = new MeshStandardNodeMaterial({roughness: 1})
+  const border = edge.x.min(edge.y)
+  const motif = uv().mul(vec2(9,7)).fract().sub(0.5).abs()
+  const thread = motif.x.add(motif.y).sub(0.38).abs().smoothstep(0.02,0.085).oneMinus()
+  const band = border.sub(0.093).abs().smoothstep(0.008,0.015).oneMinus()
+  const nap = texture(render, uv().mul(3)).r.mul(1.5).add(0.48)
+  wool.colorNode = nap.mul(thread.mul(0.48).add(band.mul(0.9)).add(0.94))
+  finishes.set(carpet, wool)
+  const round = new T.CylinderGeometry(0.5,0.5,1,20)
+  finishes.set(round, new T.MeshStandardMaterial({roughness:0.61}))
+  function furnish(room: (typeof rooms)[number], y: number, h: number, paint: number, wallGeo: T.BufferGeometry) {
+    const { home: [x, z, w, d], jamb, wall, table, cupboard, hearth } = room
+    const oak = 0xa37f5a, dark = 0x6b5240, iron = 0x38312a
+    const ceiling = 2.81
+    // House walls return around real window reveals. The windows keep their exterior joinery.
+    piece(x, y + (h + ceiling) / 2, z, w * 2, h - ceiling, d * 2, paint, 0, wallGeo)
+    piece(x, y + ceiling - 0.04, z, 2 * w - 2 * wall, 0.08, 2 * d - 2 * wall, 0xb8aa93, 0, plaster)
+    piece(x, y - 0.12, z, 2 * w - 0.03, 0.36, 2 * d - 0.03, 0xb39a80, 0, floorboards)
+    for (let i = -3; i <= 3; i++)
+      piece(x + i * 1.27, y + ceiling - 0.17, z, 0.19, 0.21, 2 * (d - wall), dark, 0, joinery)
+    for (const sign of [-1, 1]) {
+      const side = x + sign * (w - wall / 2), edge = z + sign * (d - wall / 2)
+      piece(side, y + ceiling / 2, z, wall, ceiling, 2 * (d - wall), paint, 0, wallGeo)
+      piece(side, y + 0.27, z, wall + 0.09, 0.54, 2 * (d - wall), 0x928879, 0, block)
+      const bay = (a: number, b: number, lo: number, hi: number, tint = paint, geo = wallGeo) =>
+        piece(x + (a + b) / 2, y + (lo + hi) / 2, edge, b - a, hi - lo, wall, tint, 0, geo)
+      bay(-w, w, 2.48, ceiling)
+      bay(-jamb, jamb, sign > 0 ? 2.18 : 0, 2.48)
+      for (const dir of [-1, 1]) {
+        const mid = w * 0.64, cx = x + dir * mid
+        const segment = (a: number, b: number, bottom: number, top: number) =>
+          bay(dir < 0 ? -b : a, dir < 0 ? -a : b, bottom, top)
+        segment(jamb, mid - 0.58, 0, 2.48)
+        segment(mid + 0.58, w, 0, 2.48)
+        segment(mid - 0.58, mid + 0.58, 0, 0.94)
+        piece(cx, y + 0.92, edge - sign * 0.09, 1.36, 0.09, 0.56, sill)
+        piece(x + dir * (w + jamb) / 2, y + 0.27, edge, w - jamb, 0.54, wall + 0.09, 0x928879, 0, block)
+      }
+    }
+
+    const [tx, tz, tw] = table
+    piece(tx, y + 0.9, tz, tw * 2, 0.095, 1.04, oak, 0, joinery)
+    for (const i of [-1, 1]) {
+      piece(tx, y + 0.54, tz + i * 0.84, tw * 1.92, 0.086, 0.34, oak, 0, joinery)
+      for (const j of [-1, 1]) {
+        piece(tx + j * 0.84, y + 0.48, tz + i * 0.36, 0.106, 0.76, 0.106, dark, 0, joinery)
+        piece(tx + j * 0.74, y + 0.31, tz + i * 0.84, 0.12, 0.4, 0.24, dark, 0, joinery)
+      }
+    }
+    // An abandoned ledger and its loose papers.
+    piece(tx + 0.4, y + 0.954, tz, 0.34, 0.011, 0.25, 0xf9ebbe, 0, trim, 0.2)
+    piece(tx + 0.12, y + 0.99, tz - 0.1, 0.25, 0.08, 0.31, 0x653522, 0, joinery, -0.15)
+    const [cx, cz, cw, cd] = cupboard
+    for (const sign of [-1, 1])
+      piece(cx, y + 1.1, cz + sign * (cd - 0.055), cw * 2, 2.12, 0.11, dark, 0, joinery)
+    piece(cx + 0.3, y + 1.1, cz, 0.11, 2.12, cd * 2, dark, 0, joinery)
+    piece(cx, y + 0.5, cz, 0.64, 0.85, cd * 2, oak, 0, joinery)
+    for (let i = 0; i <= 3; i++) {
+      const shelf = y + 0.94 + 0.41 * i
+      piece(cx, shelf, cz, 0.74, 0.07, cd * 2, oak, 0, joinery)
+      if (i === 3) break
+      for (let j = 0; j < 8; j++) {
+        const height = 0.19 + 0.13 * Math.sin(x + 13 * j + 2 * i) ** 2
+        piece(cx - 0.13, shelf + 0.035 + height / 2, cz + (j - 3.5) * 0.098 + 0.48 * (i - 1),
+          0.28, height, 0.092, [0x754435, 0xa18e6b, 0x4b5947, 0x4e4842][(i + j) % 4], 0, joinery)
+      }
+    }
+    const [hx, hz, hw, hd] = hearth
+    piece(hx, y + 0.18, hz, hw * 2, 0.16, hd * 2, 0x8f8270)
+    piece(hx, y + 0.72, hz - 0.37, 1.47, 0.92, 0.12, 0x292320)
+    for (const i of [-1, 1])
+      piece(hx + 0.78 * i, y + 0.73, hz - 0.14, 0.32, 0.96, 0.58, 0x968875, 0, block)
+    piece(hx, y + 1.99, hz - 0.15, 1.88, 1.6, 0.56, 0xb4a794, 0, block)
+    piece(hx, y + 1.27, hz + 0.012, 2.04, 0.14, 0.78, oak, 0, joinery)
+    for (let i = -4; i <= 4; i++)
+      piece(hx + i * 0.13, y + 0.43, hz + 0.11, 0.028, 0.36, 0.028, iron)
+    piece(hx, y + 0.51, hz + 0.11, 1.15, 0.036, 0.036, iron)
+    // A brass mantel clock, two wax tapers and the unburnt logs.
+    const shelfZ = hz + 0.25
+    const clockX = hx + (x < 0 ? -0.29 : 0.32)
+    piece(clockX, y+1.38, shelfZ, 0.54, 0.08, 0.22, dark, 0, joinery)
+    piece(clockX, y+1.59, shelfZ, 0.41, 0.18, 0.41, 0x866038, Math.PI/2, round)
+    piece(clockX, y+1.59, shelfZ+0.091, 0.337, 0.012, 0.337, 0xe9d3a2, Math.PI/2, round)
+    for (let hour = 0; hour < 12; hour++) {
+      const angle = hour * Math.PI/6, size = hour % 3 ? 0.009 : 0.017
+      piece(clockX + Math.sin(angle)*0.143, y+1.59+Math.cos(angle)*0.143, shelfZ+0.099,
+        size, 0.008, size, iron, Math.PI/2, round)
+    }
+    piece(clockX, y+1.65, shelfZ+0.105, 0.012, 0.13, 0.012, iron, 0, joinery)
+    piece(clockX-0.04, y+1.59, shelfZ+0.105, 0.094, 0.02, 0.012, iron, 0, joinery)
+    for (const side of [-1, 1]) {
+      const at = hx + side*0.81
+      piece(at,y+1.354,shelfZ,0.143,0.028,0.143,0x826439,0,round)
+      piece(at,y+1.44,shelfZ,0.037,0.15,0.037,0x836039,0,round)
+      piece(at,y+1.52,shelfZ,0.084,0.046,0.084,0xa4814c,0,round)
+      piece(at,y+1.63+0.017*side,shelfZ,0.044,0.21+0.034*side,0.044,0xf6dbad,0,round)
+      piece(hx,y+0.35,hz-0.14+0.096*side,0.18,0.99,0.18,0x49372b,Math.PI/2,round,Math.PI/2)
+    }
+    const rug = x < 0 ? 0x69382d : 0x3d504b
+    piece(x + 0.41, y + 0.13, z + 0.29, 2.92, 0.017, 2.29, rug, 0, carpet)
+    for (const sign of [-1, 1]) {
+      piece(x + 0.41 + sign * 1.35, y + 0.14, z + 0.29, 0.055, 0.009, 2.14, sill)
+      piece(x + 0.41, y + 0.14, z + 0.29 + sign * 1.04, 2.64, 0.009, 0.055, sill)
+    }
+  }
+  roofFires.length = 0
+  for (const house of [...houses, church]) {
+    const [x, z, width, depth] = house
+    const room = rooms.find((r) => r.home === house)
     const y = ground(x, z),
       nave = x === church[0] && z === church[1]
     // Face the long wall toward the lane, keeping the collision rectangle axis-aligned.
@@ -313,20 +475,57 @@ export async function inland(
     const paint = [0xcac4b7, 0xe5decd, 0xc2baab, 0xc6c3bc][style]
     const shutter = shutters[style]
     const tile = nave || rand() < 0.67 ? slate : 0xdf8665
-    piece(x, y + h / 2 - 1, z, 2 * w, h + 2, 2 * d, paint, 0, nave || style % 2 ? block : plaster)
-    piece(x, y - 0.25, z, w * 2 + 0.16, 1.6, d * 2 + 0.16, 0x928879, 0, block)
+    const wallGeo = nave || style % 2 ? block : plaster
+    if (room) furnish(room, y, h, paint, wallGeo)
+    else {
+      piece(x, y + h / 2 - 1, z, 2 * w, h + 2, 2 * d, paint, 0, wallGeo)
+      piece(x, y - 0.25, z, w * 2 + 0.16, 1.6, d * 2 + 0.16, 0x928879, 0, block)
+    }
     // The church ridge runs from the bell tower to the chancel.
     const span = nave ? w : d, length = nave ? d : w, yaw = nave ? Math.PI / 2 : 0
-    const rise = (nave ? 0.95 : 0.68) * span
+    const rise = (nave ? 0.95 : 0.7 + 0.105 * Math.sin(x * z)) * span
+    const burning = (x === -123 && z === -207) || (x === 22 && z === -244)
+    if (burning) roofFires.push([x - 1.6, y + h + rise * (1 - 1.34 / span), z + 1.34])
     piece(x, y + h, z, 2 * length, rise, span, paint, 0, gable, yaw)
-    // Stone quoins finish the exposed wall corners.
-    for (const side of [-1, 1])
-      for (const end of [-1, 1])
-        piece(x + side * (w - 0.13), y + h / 2, z + end * (d - 0.12), 0.38, h, 0.37, 0xbcb09d)
+    // Recessed timber verge boards run down both slopes of each gable.
+    if (!nave) for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      const rake = end * Math.atan(rise / span)
+      piece(x + side * (w + 0.085), y + h + rise/2 - 0.18, z + end * d/2,
+        0.2, 0.2, Math.hypot(span, rise) + 0.5, 0x534839, rake, joinery)
+    }
+    // Alternate the long face of the stones around each return.
+    const courses = Math.round(h / 0.42)
+    for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      const cx = x + side * w, cz = z + end * d
+      for (let row = 0; row < courses; row++) {
+        const wear = Math.sin(cx * 15 + cz + row * 17)
+        const a = row % 2 ? 0.31 : 0.49, b = 0.8 - a
+        const lip = 0.065 + 0.017 * wear
+        piece(cx - side * (a/2 - lip), y + (row + 0.5) * h/courses,
+          cz - end * (b/2 - lip), a, h/courses - 0.013, b,
+          row === 0 ? 0x8d8473 : wear > 0 ? 0xb4ab99 : 0xa79d8d, 0, corner, wear * 0.031)
+      }
+    }
     piece(x, y + h + rise + 0.13, z, length * 2 + 0.76, 0.16, 0.36, tile, 0, roof, yaw)
     for (const sign of [-1, 1]) {
       const edge = z + sign * d
-      piece(
+      if (burning && sign === 1) {
+        // Torn slate strips expose the blackened rafters beneath the plume.
+        piece(x-1.6, y+h+rise*0.5+0.03, z+span*0.5, 3.57, 0.04, Math.hypot(span,rise),
+          0x342a26, Math.atan(rise/span), joinery)
+        const width = (2 * length + 0.6) / 18
+        const angle = Math.atan(rise / span)
+        for (let i = 0; i < 18; i++) {
+          const offset = (i - 8.5) * width
+          const cut = Math.abs(offset + 1.6) < 1.54
+          const lost = cut ? 1.82 + 0.68 * Math.sin(i * 23) : 0
+          const at = (span + lost) * 0.5
+          piece(x + offset, y + h + rise * (1 - at/span), z + at, width,
+            0.23, (span - lost) / Math.cos(angle) + 0.75, tile, angle, roof)
+          if (cut) piece(x + offset, y + h + rise * 0.62 + 0.06, z + span * 0.38,
+            0.114, 0.18, span * 0.72, 0x392a21, angle + Math.sin(i)*0.16, joinery)
+        }
+      } else piece(
         nave ? x + (sign * w) / 2 : x,
         y + h + rise / 2,
         nave ? z : z + (sign * d) / 2,
@@ -355,6 +554,12 @@ export async function inland(
       }
       piece(x, y + h - 0.18, edge, w * 2 + 0.55, 0.18, 0.48, 0x6c6051, 0, joinery)
       piece(x, y + h - 0.36, edge, w * 2 + 0.19, 0.12, 0.35, 0xafa999)
+      // Fascia shadow and weathered drainpipe with iron retaining straps.
+      piece(x, y + h - 0.3, edge + sign * 0.22, w * 2 + 0.42, 0.105, 0.14, 0x3f3d38, 0, joinery)
+      const pipe = x + sign * (w - 0.43)
+      piece(pipe, y + h/2 - 0.16, edge + sign * 0.152, 0.1, h - 0.28, 0.105, 0x454843, 0, corner)
+      for (let dy = 0.54; dy < h - 0.3; dy += 1.8)
+        piece(pipe, y + dy, edge + sign * 0.112, 0.16, 0.057, 0.25, 0x38342f)
       for (let level = 0; level < h - 2; level += 3) {
         for (const bay of [-1, 0, 1]) {
           const door = level === 0 && bay === 0
@@ -363,7 +568,9 @@ export async function inland(
           const out = (d: number) => edge + sign * d
           const top = cy + (door ? 1.18 : 0.77)
           const frame = 0xeadfc9
-          piece(
+          const open = room && level === 0
+          if (open && door && sign < 0) continue
+          if (!open) piece(
             cx,
             cy,
             out(0.048),
@@ -374,13 +581,21 @@ export async function inland(
             0,
             door ? joinery : panes,
           )
-          piece(cx, top + 0.105, out(0.083), 1.61, 0.21, 0.34, sill)
+          piece(cx, top + 0.105, out(0.12), 1.63, 0.21, 0.44, sill, 0, corner)
+          piece(cx, top - 0.018, out(0.112), 1.17, 0.042, 0.13, 0x524b40, 0, joinery)
           for (const side of [-1, 1]) {
-            piece(cx + side * 0.65, cy, out(0.075), 0.16, door ? 2.36 : 1.54, 0.29, sill)
+            piece(cx + side * 0.65, cy, out(0.103), 0.16, door ? 2.36 : 1.54, 0.32, sill, 0, corner)
             piece(cx + side * 0.55, cy, out(0.121), 0.056, door ? 2.36 : 1.54, 0.06, frame)
           }
           if (door) {
             piece(cx, y + 0.063, out(0.25), 1.53, 0.18, 0.68, 0x928579)
+            if (open) {
+              piece(cx + 1.29, cy + 0.17, out(0.31), 1.14, 2.1, 0.09, 0x997350, 0, joinery)
+              piece(cx + 1.66, cy + 0.13, out(0.39), 0.13, 0.07, 0.08, 0x3f362b)
+              for (const dy of [-0.52, 0.74])
+                piece(cx + 1.29, cy + dy, out(0.37), 1.06, 0.09, 0.06, 0x66432e, 0, joinery)
+              continue
+            }
             piece(cx + 0.35, cy, out(0.13), 0.13, 0.07, 0.08, 0x3f362b)
             for (const dy of [-0.62, 0.62])
               piece(cx, cy + dy, out(0.13), 1.06, 0.1, 0.06, 0x775941, 0, joinery)
@@ -389,9 +604,14 @@ export async function inland(
             for (const dy of [-0.26, 0.26]) piece(cx, cy + dy, out(0.122), 1.12, 0.032, 0.06, frame)
             piece(cx, cy - 0.84, out(0.15), 1.6, 0.14, 0.46, sill)
             for (const side of [-1, 1]) {
-              const sx = cx + side * 1.01
-              piece(sx, cy, out(0.052), 0.54, 1.54, 0.11, shutter, 0, joinery)
-              for (const dy of [-0.5, 0.5]) piece(sx, cy + dy, out(0.122), 0.55, 0.064, 0.052, 0x39342c)
+              const swing = 0.07 + 1.28 * Math.sin(cx * 9 + cy + side * 2 + z) ** 8
+              const angle = -side * sign * swing
+              const sx = cx + side * (0.74 + 0.27 * Math.cos(swing))
+              const depth = 0.08 + 0.27 * Math.sin(swing)
+              piece(sx, cy, out(depth), 0.54, 1.54, 0.095, shutter, 0, joinery, angle)
+              for (const dy of [-0.5, 0.5])
+                piece(sx + sign * 0.061 * Math.sin(angle), cy + dy, out(depth + 0.061 * Math.cos(angle)),
+                  0.54, 0.064, 0.036, 0x39342c, 0, joinery, angle)
             }
           }
         }

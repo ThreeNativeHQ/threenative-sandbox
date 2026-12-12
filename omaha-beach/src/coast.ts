@@ -95,12 +95,12 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
   }
   sky.mapping = T.EquirectangularReflectionMapping
   scene.environment = sky
-  scene.environmentIntensity = 0.76
+  scene.environmentIntensity = 0.67
   scene.background = sky
-  scene.backgroundIntensity = 1.15
+  scene.backgroundIntensity = 0.91
   scene.fog = new T.FogExp2(0x939da9, 0.008)
-  scene.add(new T.HemisphereLight(0xc3d8f3, 0xb9a188, 2.32))
-  const sun = new T.DirectionalLight(0xfff5e6, 3.05)
+  scene.add(new T.HemisphereLight(0xc3d8f3, 0xb9a188, 2.02))
+  const sun = new T.DirectionalLight(0xfff5e6, 2.86)
   const sunlight = new T.Vector3(64, 78, -34)
   sun.position.copy(sunlight)
   const right = new T.Vector3(sunlight.z, 0, -sunlight.x).normalize()

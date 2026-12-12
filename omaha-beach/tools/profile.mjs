@@ -133,6 +133,34 @@ try {
       await p.keyboard.up('Shift')
       if (result.distance < 5) throw Error(phase + ' did not advance')
     }
+    // Interleave a zero-draw baseline on the same display. Simulation still runs.
+    if (process.argv.includes('--control')) {
+      const baseline = await p.evaluate(async () => {
+        const { scene, renderer } = window.ctx
+        const hud = document.querySelector('main')
+        const display = hud.style.display
+        hud.style.display = 'none'
+        scene.visible = false
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 300))
+          const frames = []
+          const start = performance.now()
+          let last = start
+          while (last - start < 2200) {
+            await new Promise(requestAnimationFrame)
+            const now = performance.now()
+            frames.push(now - last)
+            last = now
+          }
+          frames.sort((a,b) => a - b)
+          return { p95: frames[Math.floor(frames.length * 0.95)], draws: renderer.raw.info.render.drawCalls }
+        } finally {
+          scene.visible = true
+          hud.style.display = display
+        }
+      })
+      console.log('control', phase, JSON.stringify(baseline))
+    }
     if (result.maxDrift > 0.0001) throw Error('First-person camera drift in metres: ' + result.maxDrift)
     if (errors.length) throw new AggregateError(errors)
     const { metrics } = await cdp.send('Performance.getMetrics')

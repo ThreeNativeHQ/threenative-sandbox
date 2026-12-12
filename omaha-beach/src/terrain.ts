@@ -64,7 +64,7 @@ export async function terrainMaterial(
   const water = marks.a.max(drift.a.mul(0.89)).sub(0.5).mul(2)
     .add(grit.r.sub(0.22).mul(1.7)).add(pockets.mul(0.12)).add(rut.mul(0.37))
   const damp = water.smoothstep(0.12, 0.62).mul(flat)
-  const pool = water.smoothstep(0.58, 0.775).mul(flat).mul(wet.mul(0.36).add(0.64))
+  const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.mul(0.36).add(0.64))
   const surface = tint.mul(rut.mul(-0.64).add(1)).mul(damp.mul(-0.39).add(1))
   // Draw actual five-metre contours only from the overview camera.
   const aerial = cameraPosition.y.greaterThan(100)
@@ -80,12 +80,12 @@ export async function terrainMaterial(
   const ray = positionWorld.sub(cameraPosition).normalize()
   const reflected = reflect(ray, vec3(grit.r.sub(0.22).mul(0.36), 1, grit.g.sub(0.17).mul(0.4)).normalize())
   const skyLight = texture(sky, equirectUV(vec3(reflected.x, reflected.y.abs(), reflected.z))).rgb
-  mat.emissiveNode = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.79).add(0.16))
+  mat.emissiveNode = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.43).add(0.065))
   const hillNormal = mix(texture(grassN, turf).rgb, texture(rockN, rock).rgb, pockets)
   const detail = mix(mix(texture(beachN, coarse).rgb, hillNormal, gravel),
     texture(roadN, p.mul(0.34)).rgb, lane)
   const relief = detail.add(vec3(marks.rg.sub(0.502).mul(flat).mul(1.27), 0))
   mat.normalNode = normalMap(relief, vec2(wet.mul(-0.48).add(1.72).mul(pool.mul(-0.9).add(1))))
-  mat.roughnessNode = mix(wet.max(lane.mul(0.64)).mul(-0.38).add(0.82).sub(damp.mul(0.23)), 0.17, pool)
+  mat.roughnessNode = mix(wet.max(lane.mul(0.64)).mul(-0.38).add(0.82).sub(damp.mul(0.23)), grit.r.mul(0.28).add(0.17), pool)
   return mat
 }

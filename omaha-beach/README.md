@@ -2,6 +2,8 @@
 
 A fictional WWII field runner mission for ThreeNative. This checkout uses the locally packed ThreeNative core in `../.packages/` with the ScatterField3D tile origin fix. With that package staged, start with `pnpm install && pnpm dev --host 127.0.0.1 --port 5319` in this folder. Open the printed URL in a WebGPU browser. Press Enter, move with WASD, turn with mouse or arrows and sprint with left Shift. Hold right-click to focus. Hold E near a marked casualty for 1.2 seconds to restore stamina and gain five seconds. M toggles reconnaissance. P pauses. Follow the eight markers from the beach to the church. Approach the dispatches to collect them. Hold E for 1.2 seconds at the lookout and the church. The bluff radio post and village relay save checkpoints for retries.
 
+Two open cottages have furnished ground floors. In Saint-Laurent, look left from the church square for a stone house with green shutters and a red rug. In Colleville, follow the road toward Saint-Laurent and look for an open door and a blue-green rug. Walk through either doorway without an interaction key. The burning farmhouses in Vierville and Saint-Laurent are closed.
+
 Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 
 ## Art credits
@@ -71,3 +73,5 @@ For a second timing pass without CPU sampling, append `--timing-only` to the pro
 ## Movement references
 
 The local [ThreeNative game references](https://github.com/ThreeNativeHQ/threenative-reverse-engineer-mcp) (CC BY 4.0) supplied two design references through the engine MCP. The [ground movement card](https://github.com/etlegacy/etlegacy/blob/240d8ef68afd9e2129340dc827ba8af250a9bc42/src/game/bg_pmove.c#L87) informed the 100 ms velocity change. The [camera motion card](https://github.com/id-Software/Quake-2/blob/372afde46e7defc9dd2d719a1732b8ace1fa096e/game/p_view.c#L958) informed the shared rhythm for footsteps, camera lift and alternating roll. Breakwater measures accepted travel in metres and dampens motion during focus.
+
+Use `tools/capture-lock.sh node tools/profile.mjs --timing-only --control` to interleave each view with 2.2 seconds of hidden-scene animation frames. The control leaves simulation running. Its p95 is a diagnostic for the browser and simulation together.

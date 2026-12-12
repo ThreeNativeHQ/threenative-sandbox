@@ -114,5 +114,26 @@ export function dressVillage(
       stone(s * (r - 0.22), 1.095, 0, 0.5, 0.11, 0.5, 0x897f71)
     }
   }
+  // Shattered slate, lime rubble and scorched rafters gather against the lee walls.
+  let seed = 194406
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (const [x, z, radius] of [
+    [-125, -203, 2.15], [20.4, -239.5, 2.32], [24.9, -239.5, 1.1],
+    [0.98, -235.43, 0.92], [9.42, -235.43, 0.86], [131.55, -174.9, 1.35],
+    [115.2, -181.4, 0.67], [-112, -213.5, 1.2], [14.2, -219.75, 0.95],
+  ]) {
+    for (let i = 0; i < 46 * radius; i++) {
+      const dx = (rand() * 2 - 1) * radius, dz = rand() ** 2 * radius * 0.81
+      const size = (0.035 + 0.19 * rand() ** 2) * (1 - 0.62 * dz / radius)
+      site(x + dx, z + dz, rand() * Math.PI)
+      const tile = i % 3 === 0
+      stone(0, 0, 0, size, size * (tile ? 0.18 : 0.81), size * 0.73,
+        tile ? 0x625958 : i % 4 ? 0xb1a593 : 0x805042, rand() - 0.5, 0, rand() - 0.5)
+    }
+    if (radius > 2) for (let i = 0; i < 6; i++) {
+      site(x + rand() * 2 - 1, z + rand(), rand() - 0.5)
+      plank(0, 0.046, 0, rand() * 1.57 + 0.63, 0.117, 0.139, i % 2 ? 0x43332a : 0x674934, 0, 0, 0.1 * rand())
+    }
+  }
   finish.forEach((build) => build())
 }
