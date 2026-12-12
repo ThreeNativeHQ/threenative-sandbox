@@ -3,7 +3,7 @@ import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { streamInland } from './stream.js'
 import { planVillage, inland, farmMap, gravelBanks, mudRidges } from './inland.js'
-import { aidPost, bunkers, inlandHeight } from './inland-layout.js'
+import { aidPost, bunkers, inlandHeight, trenchDepth } from './inland-layout.js'
 import { InstancedModel, lodChainOf, type ICtx } from '@threenative/core'
 import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
@@ -48,7 +48,19 @@ export function ground(x:number,z:number) {
   const grid=terrainGrids[z>=-62?0:z>=-66?1:2]
   return grid && z>=-820 && z<=45 && Math.abs(x)<=865 ? beachHeight(grid,x,z) : elevation(x,z)
 }
+// Fill the downhill side of each shell before meshing, so its footing and the walking surface agree.
+const foundations = bunkers.filter(b => b.i !== 0).map(({ x, z }) => ({ x, z, floor: hillside(x, z) - .55 }))
 function elevation(x: number, z: number) {
+  let h = hillside(x, z)
+  if (z < -115 || z > -81) return h
+  for (const pad of foundations) {
+    if (h >= pad.floor || Math.abs(x - pad.x) >= 11) continue
+    const r = Math.hypot(x - pad.x, z - pad.z)
+    if (r < 11) h = T.MathUtils.lerp(pad.floor, h, T.MathUtils.smoothstep(r, 7.3, 11))
+  }
+  return h - trenchDepth(x, z)
+}
+function hillside(x: number, z: number) {
   const slope = clamp((-z - 61) / 36)
   const height =
     -z * 0.041 -

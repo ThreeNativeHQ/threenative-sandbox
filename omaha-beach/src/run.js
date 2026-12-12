@@ -1,5 +1,5 @@
 import { avoidRocks } from './rocks.js'
-import { aidPost, supplyTurn, bunkers, ledgerRoom, familyNotes, solids as buildings } from './inland-layout.js'
+import { exitDistance, aidPost, supplyTurn, bunkers, ledgerRoom, familyNotes, solids as buildings } from './inland-layout.js'
 import { Battle, crossingEnd } from './battle.js'
 const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
 const doorZ = houseZ + halfDepth
@@ -55,7 +55,8 @@ for (let i = -18; i <= 18; i++)
     })
     // Preserve the random draws for removed sites along the first vehicle's full crossing.
     const crossing = Math.abs(z - wrecks[0][1]) < 3 && x > wrecks[0][0] - 4.8 && x < crossingEnd + 4.8
-    obstacleSites.push(occupied || crossing ? null : [x,z])
+    const exit = z < -46 && exitDistance(x, z) < 4
+    obstacleSites.push(occupied || crossing || exit ? null : [x,z])
   }
 export const blocks = obstacleSites.filter(site => site !== null)
 const solids = blocks.map(([x, z]) => [x, z, 1.17])

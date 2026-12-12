@@ -1,4 +1,4 @@
-import { trenches, trenchSpacing } from './inland-layout.js'
+import { exitDistance, trenches, trenchSpacing } from './inland-layout.js'
 import * as T from 'three'
 import { lodChainOf, type ICtx } from '@threenative/core'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
@@ -91,6 +91,7 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
     for (let i = 0; i < (side > 0 ? 40 : 43); i++) {
       const x = side * (5.15 + i * 3.1),
         z = -63 + Math.sin(i * 0.5) * 0.66
+      if (exitDistance(x, z) < 5.5) continue
       wood(x, ground(x, z) - 1.33, z, (side * Math.PI) / 2)
       if (i % 4 === 0) bags(x, ground(x, z + 1) - 0.11, z + 1, 0.06 * Math.cos(i))
       if (i % 6 === 1) {

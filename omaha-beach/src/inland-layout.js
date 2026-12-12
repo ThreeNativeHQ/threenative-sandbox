@@ -10,6 +10,20 @@ export const backRoad = [
 ]
 export const aidPost = [44, -276.5, 3.5, 3]
 export const supplyTurn = [44, -223]
+// D-1, D-3, E-3 and F-1. The centre ascent leads to the radio post.
+export const beachExits = [
+  [-139, -95, -.42],
+  [-62, -95, -.8],
+  [68, -95, .5],
+  [159, -96, .72],
+]
+export function exitDistance(x, z) {
+  let distance = Infinity
+  for (const [crest, depth, slope] of beachExits)
+    distance = Math.min(distance, Math.abs(x - crest - (depth - z) * slope))
+  return distance
+}
+
 export const roads = [
   [villages[1], [15, -223], supplyTurn, [44, -274]],
   [[-318, -179], [-192, -174], [-153, -194], ...villages, [187, -204], [240, -239], [318, -242]],
@@ -24,7 +38,7 @@ export const roads = [
     [187, -133],
     [318, -108],
   ],
-  [[-133, -95], [-146, -112], [-167, -133], [-153, -194]],
+  [[-139, -95], [-146, -112], [-167, -133], [-153, -194]],
   [[-62, -95], [-78, -115], [-97, -131], villages[0]],
   [[0, -95], [-9, -153], villages[1]],
   [[68, -95], [78, -115], [90, -150]],
@@ -169,17 +183,11 @@ export function trenchDepth(x, z) {
   return 0
 }
 
-export const exitAxis = z => 159 + .72 * (-z - 96)
-
 export function inlandHeight(x, z, height) {
-  if (z < -89 && z > -137) {
-    const depth = -z - 95
-    const axis = x < -104 ? -133 - 0.76 * depth : x < 0 ? -62 - 0.8 * depth :
-      x < 115 ? 68 + 0.5 * depth : exitAxis(z)
-    height -= 5.4 * blend((14 - Math.abs(x - axis)) / 12) * blend((-89 - z) / 14) * blend((Math.abs(x) - 54) / 6)
-  }
-  if (x > 110 && z < -51 && z > -115) {
-    const cut = blend((14 - Math.abs(x - exitAxis(z))) / 9) * blend((-z - 51) / 9) * blend((z + 115) / 14)
+  if (z < -51 && z > -137) {
+    const bank = exitDistance(x, z)
+    height -= 5.4 * blend((14 - bank) / 12) * blend((-89 - z) / 14)
+    const cut = blend((14 - bank) / 9) * blend((-z - 51) / 9) * blend((z + 132) / 23)
     height += (2.25 + .26 * (-z - 55) - height) * cut
   }
   if (z >= -89) return height
@@ -199,7 +207,7 @@ export function inlandHeight(x, z, height) {
   const across = Math.abs(19 * x + 42 * (z + 92)) / 46.1
   const lane = blend((13 - across) / 9) * blend((-89 - z) / 5) *
     blend((along + 3) / 6) * blend((57 - along) / 10)
-  return height + (17 + 10.5 * blend((along - 1) / 39) - height) * lane - trenchDepth(x, z)
+  return height + (17 + 10.5 * blend((along - 1) / 39) - height) * lane
 }
 
 export function isLane(x, z, margin = 1) {

@@ -55,6 +55,27 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
     data.write(JSON.stringify(json), 20)
     return this.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')
   })
+  await t.test('side structures meet the ground around their downhill corners', async () => {
+    const { bunkers } = await import('../src/inland-layout.js')
+    const { scene } = await new GLTFLoader().loadAsync('/bunker.glb')
+    const point = new T.Vector3()
+    for (const { i, x, z, angle } of bunkers) {
+      if (!i) continue
+      const floor = ground(x, z) - 1.7
+      scene.position.set(x, floor, z)
+      scene.rotation.y = angle
+      scene.updateMatrixWorld(true)
+      scene.traverse(mesh => {
+        if (!mesh.isMesh) return
+        const p = mesh.geometry.attributes.position
+        for (let j = 0; j < p.count; j++) {
+          point.fromBufferAttribute(p, j).applyMatrix4(mesh.matrixWorld)
+          if (point.y - floor > .65) continue
+          assert.ok(point.y <= ground(point.x, point.z), 'exposed foundation at ' + point.toArray())
+        }
+      })
+    }
+  })
   await t.test('trench walls follow the slope and leave the lookout lane clear', async () => {
     const { fortifications } = await server.ssrLoadModule('/src/fortifications.ts')
     const { trenchDepth } = await import('../src/inland-layout.js')
@@ -89,14 +110,14 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
   const scene = new T.Scene()
   let seed = 556
   await scatterCoast(scene, ground, () => (seed = (seed * 16807) % 2147483647) / 2147483647, new T.Texture())
-  // Sample the Colleville exit across the full width of the lane.
-  for (let d = 60; d <= 99; d++) {
+  // The four side roads need clearance for the full width of the climb.
+  for (const [crest, slope] of [[-139,-.42],[-62,-.8],[68,.5],[158.28,.72]]) for (let d = 60; d <= 113; d++) {
     for (const offset of [-2, 0, 2]) {
-      const x = 159 + (d - 96) * .72 + offset
+      const x = crest + (d - 95) * slope + offset
       const y = ground(x, -d)
-      assert.ok(Math.abs(ground(x + .72, -d - 1) - y) < .48, 'steep Colleville exit at ' + d)
+      assert.ok(Math.abs(ground(x + slope, -d - 1) - y) < .48, 'steep exit at ' + [x,d])
       const down = new T.Raycaster(new T.Vector3(x,y+15,-d),new T.Vector3(0,-1,0),0,14.9)
-      assert.ok(!down.intersectObjects(scene.children).some(h => h.object.material?.name?.startsWith('/coast')), 'blocked exit at ' + d)
+      assert.ok(!down.intersectObjects(scene.children).some(h => h.object.material?.name?.startsWith('/coast')), 'blocked exit at ' + [x,d])
     }
   }
   // The inland side of the scanned cliff used to sample a thin strip of atlas padding.

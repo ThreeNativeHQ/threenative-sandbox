@@ -1,3 +1,4 @@
+import { beachExits } from './inland-layout.js'
 import { farmland } from './inland.js'
 import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture, type DataTexture } from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
@@ -71,8 +72,9 @@ export async function terrainMaterial(
     const mat = new MeshStandardNodeMaterial({ vertexColors: true })
     const { tint, lane, wheel } = inland ? farmland(hill, road, parcels)
       : { tint: shore, lane: float(0), wheel: float(0) }
-    // Extend the Colleville lane through the cut to the shingle, following exitAxis.
-    const across = p.x.sub(p.y.sub(96).mul(.72).add(159)).abs()
+    // Keep the shingle track on the same centreline as the graded terrain.
+    const across = beachExits.map(([x, z, slope]) => p.x.sub(p.y.add(z).mul(slope).add(x)).abs())
+      .reduce((a, b) => a.min(b))
     const exit = across.add(pockets.mul(1.2)).smoothstep(3.4, 5.5).oneMinus()
       .mul(p.y.smoothstep(48, 61)).mul(p.y.smoothstep(95, 102).oneMinus())
     const worn = mix(tint, sandTone.mul(1.18), exit)

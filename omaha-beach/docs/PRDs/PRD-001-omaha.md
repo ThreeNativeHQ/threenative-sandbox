@@ -575,3 +575,17 @@ The Store-art WebGPU sprint covered 41.66 m at 57.9 FPS, with a 24.9 ms p95 fram
 Live Worker b38367c6 served byte-identical JavaScript. The browser passed movement, overview, pause, resume and deferred asset checks. A five-second stationary sample on the shared NVIDIA virtual display averaged 59.8 animation callbacks per second with a 16.7 ms p95. This does not establish sustained 60 FPS.
 
 The local gallery decoded 292 stills and 24 effect frames. The new overview clip contains 60 frames over three seconds. The sampled hull edges stayed connected.
+
+## Side roads through the bluff
+
+The reference map shows several connections between the beach and inland lanes. Three roads in the game ended at the crest. The old D-3 climb stalled at z −76.54 in a keyboard run. A new grade check also failed at x −131.76 on D-1.
+
+D-1, D-3, E-3 and F-1 now use shared centrelines for the terrain, road surfacing, vegetation and prop clearances. The central route leads to the radio post. These are compressed game distances. All four Store-art keyboard climbs from z −55 to −104 reached the crest without lateral drift. Each climb started separately at the shingle.
+
+Review found daylight beneath a concrete corner. A mesh test reproduced the gap. Filling the downhill bank initially reduced trench depth to 0.54 m, so the terrain now cuts trenches after grading the foundations. The judge passed both revised D-1 views. All 81 related tests and the public build passed.
+
+The browser measured 2,475 base points across all eight outer concrete shells. The highest was 0.52 m below the terrain. The gallery check passed for 306 stills and 24 effect frames.
+
+The Store links to https://omaha-beach.threenative.com/. Worker f0f6f7ab-981a-4c8f-8019-e670036736bd served the matching JS bundle. Live Chromium reached the briefing in 3.24 seconds. Movement, overview labels, pause, resume and deferred cottage requests passed without duplicate requests or console errors. The NVIDIA stationary beach sample averaged 60.0 FPS over five seconds with a 16.7 ms p95. This does not establish sustained performance while running inland.
+
+The local keyboard run from Easy Green via Vierville reached Delivered with 12 of 12 objectives, two aided and the family message sent. The combined capture process terminated with SIGTERM before reporting the final timeout result. A separate browser run passed timeout and restart.

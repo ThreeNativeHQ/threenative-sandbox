@@ -70,16 +70,19 @@ test('the back road crosses the farmland behind all three villages without a bou
   assert.ok(run.x > 185)
 })
 
-test('the eastern beach exit stays clear of collision volumes up to the crest', async () => {
-  const { exitAxis } = await import('../src/inland-layout.js')
-  const run = new Run()
-  run.z = -51
-  run.x = exitAxis(run.z)
-  for (let tick = 0; tick < 1300 && run.z > -103; tick++) {
-    run.advance(1/60, .72/1.232, -1/1.232)
-    assert.ok(Math.abs(run.x - exitAxis(run.z)) < .3, 'collision at ' + [run.x,run.z])
+test('all four side roads stay clear from the shingle to the crest', async () => {
+  const { beachExits } = await import('../src/inland-layout.js')
+  assert.equal(beachExits.length, 4)
+  for (const [x,z,slope] of beachExits) {
+    const run = new Run()
+    run.z = -51
+    run.x = x + slope * (z - run.z)
+    for (let tick = 0; tick < 1300 && run.z > -103; tick++) {
+      run.advance(1/60, slope, -1)
+      assert.ok(Math.abs(run.x - x - slope * (z - run.z)) < .3, 'collision at ' + [run.x,run.z])
+    }
+    assert.ok(run.z <= -103)
   }
-  assert.ok(run.z <= -103)
 })
 
 test('the field hospital is level, clear of hedgerows and on the back road', async () => {
