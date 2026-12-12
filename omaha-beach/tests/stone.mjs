@@ -111,7 +111,7 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
   })
   const scene = new T.Scene()
   let seed = 556
-  await scatterCoast(scene, ground, () => (seed = (seed * 16807) % 2147483647) / 2147483647, new T.Texture())
+  await scatterCoast(scene, ground, () => (seed = (seed * 16807) % 2147483647) / 2147483647, new T.Texture(), new T.Texture(), new T.Texture())
   // The four side roads need clearance for the full width of the climb.
   for (const [crest, slope] of [[-139,-.42],[-62,-.8],[68,.5],[158.28,.72]]) for (let d = 60; d <= 113; d++) {
     for (const offset of [-2, 0, 2]) {

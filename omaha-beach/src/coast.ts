@@ -102,7 +102,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     ),
   )
   const wallMap = import.meta.env.HAS_SAND ? 'local/german-concrete-bunker' : 'cracked_concrete_wall'
-  const [sky, ripples, sand, grass, rust, wall, stone, shingle, cliffStone] = await Promise.all([
+  const [sky, ripples, sand, grass, rust, wall, stone, shingle, cliffStone, soil] = await Promise.all([
     ...[
       'sky',
       'ripples',
@@ -113,6 +113,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       'coast_sand_rocks_02',
       'dry_river_pebbles',
       'rock_face_03',
+      'excavated_soil_wall',
     ].map((n) => n === wallMap
       ? ctx.assets.texture('/' + n + '.jpg', { wrap: T.RepeatWrapping, anisotropy: 4, data: false })
       : loader.loadAsync('/' + n + '.jpg')),
@@ -122,7 +123,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     seed = (seed * 16807) % 2147483647
     return seed / 2147483647
   }
-  for (const t of [sky, sand, grass, rust, wall, stone, shingle, ripples, cliffStone]) {
+  for (const t of [sky, sand, grass, rust, wall, stone, shingle, ripples, cliffStone, soil]) {
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = 4
     if (t !== ripples) t.colorSpace = T.SRGBColorSpace
@@ -221,7 +222,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     strips.push(terrain)
     scene.add(terrain)
   }
-  const scans = scatterCoast(scene, ground, rand, cliffStone)
+  const scans = scatterCoast(scene, ground, rand, cliffStone, grass, soil)
   const fireTime = uniform(0)
   const village = planVillage(ground)
   const country = streamInland(ctx.assets, () => inland(ctx, ground, village, fireTime))

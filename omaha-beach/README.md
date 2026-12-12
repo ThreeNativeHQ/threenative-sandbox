@@ -31,7 +31,7 @@ Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 - [LCVP Higgins boat (1945)](https://sketchfab.com/3d-models/lcvp-higgins-boat-1945-92b2ec48991545f7baea8b0954489be8) by RedC130, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified for the offshore fleet. The near boats use Thomas Visonà's model.
 - [WW2 German Tiger](https://sketchfab.com/3d-models/ww2-german-tiger-4e40edbadeba4f2f87d70a70a214a2ac) by gabriel.pronovost09, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Joined and reduced for the fictional encounter.
 - [Unity Labs Paris](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) CC0 smoke, flame and explosion sequences. See CREDITS.md.
-- ThreeNative procedural vegetation uses seed 1944 with drygrass, meadowgrass, tussock, thornbush, oak and beech. Terrain uses Poly Haven normal maps and an original packed tile of tracks and wetness.
+- ThreeNative procedural vegetation uses seed 1944 with drygrass, meadowgrass, tussock, thornbush, oak and beech. The bluff adds gorse, bramble and marram, baked by `node tools/bake-bluff.mjs` from patched thornbush, salal and savannagrass forms; gorse wears a drawn atlas of spines and yellow blossom. Terrain uses Poly Haven normal maps and an original packed tile of tracks and wetness.
 
 ## Supplied asset inventory
 

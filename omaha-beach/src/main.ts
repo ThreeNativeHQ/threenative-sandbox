@@ -261,6 +261,13 @@ class Landing extends Scene<State, undefined> {
         'YXZ',
       )
     }
+    // Dev captures aim the camera through window.tnPose = [x, height, z, lookX, lookHeight, lookZ], heights above ground.
+    const pose = import.meta.env.DEV && (globalThis as { tnPose?: number[] }).tnPose
+    if (pose) {
+      const [x, y, z, a, b, c] = pose
+      camera.position.set(x, ground(x, z) + y, z)
+      camera.lookAt(a, ground(a, c) + b, c)
+    }
     camera.updateMatrixWorld()
     const ready = this.playing && !this.map && !keys.has('KeyE')
     if (ready && input.justPressed('refill')) r.refill()

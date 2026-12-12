@@ -1,0 +1,31 @@
+// tools/capture-lock.sh node tools/pose.mjs <label> [pose,pose] — captures named bluff poses to ~/Downloads/Omaha/bluff (needs the dev server on 5319)
+import { chromium } from 'playwright'
+const label = process.argv[2] || 'shot'
+const only = process.argv[3]
+const poses = {
+  sea:     [10, 3, 15, 10, 12, -90],
+  beach:   [20, 1.7, -40, 45, 6, -92],
+  shingle: [-30, 1.7, -62, -10, 4, -88],
+  slope:   [55, 1.7, -78, 85, 3, -95],
+  bunker:  [38, 2, -80, 34.4, 2, -93.4],
+  crest:   [10, 1.7, -100, 20, -2, -60],
+  wide:    [-60, 30, -20, 10, 0, -95],
+  face:    [95, 1.7, -58, 105, 8, -88],
+  climb:   [-20, 1.7, -72, -30, 6, -92],
+}
+const browser = await chromium.launch({ headless: false, args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--disable-gpu-sandbox', '--ignore-gpu-blocklist', '--ozone-platform=x11'] })
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
+  page.on('pageerror', e => console.log('pageerror', e.message))
+  page.on('console', m => { if (m.type() === 'error') console.log('console', m.text().slice(0, 300)) })
+  await page.goto('http://127.0.0.1:5319/')
+  console.log(await page.evaluate(async () => (await navigator.gpu.requestAdapter())?.info.description))
+  await page.locator('button:enabled').waitFor({ timeout: 120000 })
+  await page.click('button')
+  for (const [name, pose] of Object.entries(poses)) {
+    if (only && !only.split(',').includes(name)) continue
+    await page.evaluate(p => { globalThis.tnPose = p }, pose)
+    await page.waitForTimeout(name === Object.keys(poses)[0] ? 9000 : 4500)
+    await page.screenshot({ path: `${process.env.HOME}/Downloads/Omaha/bluff/${label}-${name}.png` })
+  }
+} finally { await browser.close() }

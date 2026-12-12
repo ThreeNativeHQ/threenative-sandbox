@@ -3,7 +3,7 @@ import { clearRocks, registerRock } from './rocks.js'
 import { exitDistance, isLane, trenchDepth } from './inland-layout.js'
 import * as T from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { bumpMap, float, normalFlat, normalViewGeometry, texture, triplanarTexture, vec3 } from 'three/tsl'
+import { bumpMap, float, mix, normalFlat, normalViewGeometry, normalWorldGeometry, positionWorld, texture, triplanarTexture, vec3 } from 'three/tsl'
 import { InstancedModel, ScatterField3D, type ICtx } from '@threenative/core'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 
@@ -85,6 +85,8 @@ export async function scatterCoast(
   ground: (x: number, z: number) => number,
   random: () => number,
   cliffStone: T.Texture,
+  turf: T.Texture,
+  soilMap: T.Texture,
 ) {
   const loader = new GLTFLoader()
   const cliff = loader.loadAsync('/coastal_cliff_02.glb')
@@ -228,6 +230,17 @@ export async function scatterCoast(
       })
     }
     const material = stoneSurface(o.material.name, 0.24, 0.41)
+    // Normandy's bluff is loess and clay over shale: eroded sandy banks under a turf cap, not grey crag.
+    const bank = texture(soilMap)
+    const raw = triplanarTexture(bank, bank, bank, float(0.11)).rgb
+    const clay = mix(vec3(raw.dot(vec3(0.3, 0.59, 0.11))), raw, 0.55).mul(vec3(1.14, 1.08, 0.95))
+    const crag = texture(cliffStone)
+    const rocky = triplanarTexture(crag, crag, crag, float(0.24)).rgb.mul(vec3(0.35, 0.5, 0.66))
+    // Alternate loess and shale strata, broken up along the face.
+    const strata = positionWorld.y.mul(1.7).add(positionWorld.x.mul(0.13).sin().mul(0.8)).sin().mul(0.5).add(0.5)
+    const lit = mix(clay, rocky, strata.mul(0.42).add(0.08))
+    const cap = normalWorldGeometry.y.smoothstep(0.72, 0.9)
+    material.colorNode = mix(lit, texture(turf, positionWorld.xz.mul(0.09)).rgb.mul(vec3(0.62, 0.72, 0.5)), cap)
     const rock = new T.Mesh(outcrops.build(), material)
     rock.receiveShadow = true
     details.push(rock)
@@ -246,11 +259,16 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
     ['thornbush', 1, 0.12, 0.63, 0xe4d1d3],
     ['oak', 2, 0.002, 0.53, 0xe6c3db],
     ['beech', 2, 0.002, 0.42, 0xdab6d4],
+    // The bluff face: gorse in bloom, brambles at its foot and marram on the sandy lower slope.
+    ['gorse', 0, 0.07, 1.05, 0xc8d0b8],
+    ['bramble', 0, 0.3, 1.1, 0xc9cfc0],
+    ['marram', 0, 3.2, 1, 0xd8d6c8],
   ] as const
   const fields = await Promise.all(
     species.map(async ([name, first, density, size, tint], i) => {
       const tree = first === 2,
-        grass = first === 0
+        bluff = name === 'gorse' || name === 'bramble' || name === 'marram',
+        grass = first === 0 && (!bluff || name === 'marram')
       const levels = await Promise.all(
         [0, 1, 2].slice(first).map(async (lod) => {
           const { scene: model } = await assets.model<GLTF>('/vegetation/' + name + '-1944-lod' + lod + '.glb')
@@ -285,7 +303,7 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
         getHeight: ground,
         density,
         seed: 1944 + i,
-        bounds: { minX: -226, maxX: 226, minZ: tree ? -211 : -310, maxZ: tree ? -111 : -65 },
+        bounds: { minX: -226, maxX: 226, minZ: tree ? -211 : bluff ? -101 : -310, maxZ: tree ? -111 : -65 },
         chunkSize: tree ? 106 : grass ? 16 : 36,
         drawDistance: tree ? 226 : grass ? 41 : 143,
         lodDistances: [8, 19],
@@ -300,6 +318,13 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
           const patch =
             Math.sin(0.31 * x + 0.16 * z) + Math.cos(0.53 * z - 0.09 * x) + 0.45 * Math.sin(x * 1.8 + z * 0.7)
           if (tree) return Math.abs(Math.sin((z - 0.13 * x + patch * 2) * 0.105)) < 0.57 ? 0.45 : 0
+          if (bluff) {
+            // Gorse fills broad drifts across the face; brambles tangle below them; marram holds the sand at the foot.
+            const drift = Math.sin(0.11 * x - 0.05 * z) + Math.cos(0.07 * x + 0.19 * z) + 0.5 * Math.sin(0.4 * x)
+            if (name === 'gorse') return drift > 1.1 ? 0.5 + 0.5 * Math.min(1, drift - 1.1) : 0.02
+            if (name === 'bramble') return z > -84 && drift < 0.6 && patch > -0.4 ? 0.8 : 0.05
+            return T.MathUtils.smoothstep(-z, 64, 67) * (1 - T.MathUtils.smoothstep(-z, 78, 92)) * (0.55 + 0.45 * Math.sin(x * 0.7 + z))
+          }
           if (!grass) {
             // Broken bands of scrub below the crest, visible from the landing craft.
             if (z > -98 && z < -71) return patch > 0.12 ? 1 : 0
@@ -318,6 +343,7 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
           out.yaw = x * 43 + z * 17
           out.scale = size * (1 + 0.35 * Math.sin(x * 18 - z * 23))
           if (name === 'thornbush' && z > -98) out.scale *= 1.75 + 0.53 * Math.cos(x * .38)
+          if (name === 'gorse') out.scale *= 1.15 + 0.4 * Math.sin(x * 0.9 + z * 1.3)
           if (name === 'oak' && out.scale > oakClearance(x, z)) return false
           if (grass) {
             const clump = Math.sin(x * 1.8 + z * 0.8) + Math.cos(x * 0.5 - z * 1.6)
