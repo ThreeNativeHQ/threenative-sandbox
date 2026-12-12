@@ -19,3 +19,7 @@ With the user-supplied [Ranger lineup](https://sketchfab.com/3d-models/us-ranger
 The Poly Haven scans sand_rocks_small_01, coast_rocks_05, coastal_cliff_02, coast_land_rocks_03 and wild_rooibos_bush are reduced for real-time rendering and scattered with ThreeNative InstancedModel.
 
 With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs check` for headed WebGPU keyboard tests and screenshots in ~/Downloads/Omaha.
+
+- [M4A3 Sherman DD](https://sketchfab.com/3d-models/m4a3-sherman-dd-d6c852a6a6d84783b445d9b95d08f587) by 42manako, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scaled and shaded as background wrecks.
+- [Normandy bunker](https://sketchfab.com/3d-models/normandy-landing-nazi-artillery-bunker-ww2-8a079581f69440c89ed0d48fa04c21a6) by 3_COSMO_D, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Textures resized for runtime.
+- The local build uses the supplied concrete, sand and stone JPEGs in public/local. The published source defaults to Poly Haven equivalents.

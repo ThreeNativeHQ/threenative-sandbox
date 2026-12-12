@@ -66,7 +66,7 @@ class Landing extends Scene<State,undefined>{
  if(r.status==='Delivered'){
  camera.position.set(0,ground(0,-98)+1.63,-95.95);camera.lookAt(-60,-7,7)
  }else if(this.map){
- camera.position.set(115,87,5);camera.lookAt(0,0,-34)
+ camera.position.set(93,96,37);camera.lookAt(0,0,-34)
  }else{
  camera.position.set(r.x,height+1.7+(moving?.049*Math.sin(this.clock*14):0),r.z)
  camera.rotation.set(this.pitch+.45*climb*Math.cos(this.yaw),-this.yaw,.017*r.shock*Math.sin(this.clock*46),'YXZ')
@@ -89,12 +89,12 @@ class Landing extends Scene<State,undefined>{
  get('section small').textContent='0'+(r.step+1)+'  /  FIELD RUNNER'
  get('#timer').textContent=this.playing?Math.ceil(r.time)+' s':''
  document.querySelector('progress')!.value=r.energy;
- (ctx.scene.fog as T.FogExp2).density=this.map?.0039:r.status==="Delivered"?.0047:.0078;
- this.tick(this.clock,active?dt:0,!this.map&&r.status!=='Delivered',moving,r.step,(x,z)=>{const d=Math.hypot(r.x-x,r.z-z);this.bus.play(this.boom,{volume:Math.min(.8,12/d)});r.shock=Math.max(0,1-d/28)})
+ (ctx.scene.fog as T.FogExp2).density=this.map?.00485:r.status==="Delivered"?.0047:.0078;
+ this.tick(this.clock,active?dt:0,!this.map&&r.status!=='Delivered',moving,keys.has('ShiftLeft')&&r.energy>0,r.z>4,r.step,(x,z)=>{const d=Math.hypot(r.x-x,r.z-z);this.bus.play(this.boom,{volume:Math.min(.8,12/d)});r.shock=Math.max(0,1-d/28)})
  }
 }
 const game=defineGame<State>({
- camera:{projection:'perspective',fov:68,near:.035,far:650},scenes:{landing:Landing},start:'landing',autoBatch:false,step:1/60,
+ camera:{projection:'perspective',fov:68,near:.035,far:1600},scenes:{landing:Landing},start:'landing',autoBatch:false,step:1/60,
  renderer:{projection:false,alphaAntialiasing:true},
  input:{KeyM:{keys:['KeyM']},KeyP:{keys:['KeyP']},Enter:{keys:['Enter']},aim:{pointerRelative:true,captureOnClick:false}}
 })

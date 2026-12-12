@@ -24,13 +24,13 @@ export async function scatterCoast(scene:T.Scene,ground:(x:number,z:number)=>num
  case 0:z=-random()*62;scale=.14+.64*random();break
  case 1:z=-55-random()*24;scale=.45+random();break
  case 2:z=-64-random()*30;scale=.59+random();break
- case 3:x=(j-11)*23+random()*18;z=-78-random()*14;scale=.6+random()*.65;turn=(random()-.5)*.75;break
+ case 3:x=(j-11)*23+random()*18;z=-79-random()*8;scale=.6+random()*.65;turn=(random()-.5)*.22;break
  case 4:z=-63-random()*94;scale=1+random()*4.4
  if(z>-98&&Math.sin(x*.28+z*.22)+Math.cos(z*.51)<0)continue
  }
  if(i>0&&Math.abs(x)<[0,4,8,24,4][i])continue
  const slope=i===3?0:Math.atan2(ground(x,z-.4)-ground(x,z+.4),.8)
- batch.place({position:[x,ground(x,z)-[.075,.28,.36,2.4,.04][i]*scale,z],rotation:[slope,turn,0],scale})
+ batch.place({position:[x,ground(x,z)-[.075,.28,.36,5.7,.04][i]*scale,z],rotation:[slope,turn,0],scale})
  }
  for(const mesh of batch.build()){mesh.castShadow=i!==0;mesh.receiveShadow=true;scene.add(mesh)}
  })
