@@ -73,3 +73,27 @@ The first church roof showed pale bars. The new slate projection and glazing wer
 Capture 63 completed the eight-objective keyboard route and saved 37 frames. A separate checkpoint probe reached z −96.97 through the first post. Collision now includes the table and bunker and the probe passes. Removing the normal component of blocked movement allows immediate reversal while retaining sliding, informed by the ThreeNative reference for Descent 3, revision f5ba8c2379dbf955a4d1578a4988e2253221af5e, physics/physics.cpp.
 
 Browser instrumentation saw three running wind sources of 8.392 seconds and three gravel step events of 0.377 seconds in the village. Clip starts verify playback, while subjective balance still needs listening. The local tests passed 32/32 before the last foliage pass.
+
+## Furnished homes and roof fires
+
+Walk through the open doors in Saint-Laurent and Colleville to inspect the furnished ground floors. The two burning roofs belong to separate, closed houses. Broken slate, scorched rafters and fallen masonry share the existing village batches. The oaks retain 1,946 triangles each. Their 827 leaf clusters now meet the bark. The village lighting uses sky fill, shadows and local contact shading.
+
+The 33 game tests and typed production build passed. Capture 71 completed all eight objectives and checked timeout, restart, pause, aid and the map in 37 frames. Later revisions adjusted the mantel decorations and reduced the density of overlapping smoke at the lookout. The keyboard run preceded those cosmetic changes. Claude Code Opus 5.5 High reviewed material consistency. Its findings led to changes in puddle highlights, vegetation, ambient light and contact shade.
+
+## Frame timing
+
+Chrome DevTools identified collision processing among the CPU costs. Beach obstacles now use ten-metre strips. In six interleaved 1,600-tick simulation runs, median elapsed time went from 149 to 88 ms with matching final player position and aggregate troop coordinates. This isolates simulation cost. It cannot predict live frame rate.
+
+Run 73 used a headed NVIDIA WebGPU virtual display at 1440 × 810. Use `tools/capture-lock.sh node tools/profile.mjs --timing-only --control` to repeat. The hidden scene retains game updates. Controls recorded zero or two draws at the end of each phase. CPU load varied substantially across runs. All views and controls missed the 16.67 ms p95 target. Frame pacing remains open.
+
+| View | FPS | Frame p95 ms | Hidden p95 ms | Mean triangles | Mean draws |
+|---|---:|---:|---:|---:|---:|
+| surf | 25.6 | 85.6 | 25.6 | 3,095,420 | 429 |
+| walk | 16.2 | 100.7 | 35.5 | 3,230,856 | 431 |
+| sprint | 44.1 | 57.2 | 22.9 | 2,942,691 | 373 |
+| overview | 43.2 | 46.8 | 21.0 | 4,376,207 | 557 |
+| hill | 54.7 | 48.2 | 21.2 | 2,852,281 | 219 |
+| post | 27.3 | 74.2 | 34.0 | 4,825,821 | 301 |
+| lookout | 44.5 | 53.6 | 19.9 | 4,326,530 | 439 |
+| village | 60.9 | 48.8 | 21.3 | 2,830,047 | 190 |
+| church | 56.8 | 55.8 | 20.1 | 2,265,485 | 132 |
