@@ -77,7 +77,7 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     if (name === 'Palm') {
       part.material.color.setRGB(0.34, 0.335, 0.4) // cool, grimy skin like the reference hand
       part.material.roughnessMap = null
-      part.material.roughness = 0.78
+      part.material.roughness = 0.5 // skin sheen catches the hand key
       part.material.normalScale.setScalar(1.6)
     } else {
       part.material.color.setRGB(3.6, 3.25, 2.8)
@@ -94,24 +94,26 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
   // Dark field rifle, value-matched to the reference: blued steel with sky sheen, dark worn wood.
   material.color.setScalar(0.95)
   material.metalness = 0.7
-  material.roughness = 0.72
+  material.roughness = 0.56
   material.envMap = scene.environment
   material.envMapIntensity = 2.2
   // Own light rig for the rifle and hands, outside the scene graph so it lights nothing else:
-  // a key that follows the camera, so the handguard top and the knuckles always catch light.
-  const key = new DirectionalLight(0xf2eef0, 2.4)
+  // keys that follow the camera, so the receiver edges and the back of the hand always catch a reflection.
+  const key = new DirectionalLight(0xf2eef0, 1.2)
+  const handKey = new DirectionalLight(0xf2eef0, 1.6) // from behind the eye, so the back of the hand reflects toward the camera
   const fill = new HemisphereLight(0xcbd1ef, 0x9c9193, 0.75)
   fill.updateMatrixWorld()
   const rigLights = lights([key, fill])
-  const relight = (part: ViewMesh) => {
+  const handLights = lights([handKey, fill])
+  const relight = (part: ViewMesh, rig: typeof rigLights) => {
     const lit = new MeshStandardNodeMaterial()
     for (const k in part.material) (lit as any)[k] = (part.material as any)[k] // same copy three's renderer uses
-    lit.lightsNode = rigLights
+    lit.lightsNode = rig
     ;(part as Mesh).material = lit
     return lit
   }
-  const gun = relight(mesh)
-  for (const name of ['Palm', 'Cuff']) relight(mesh.getObjectByName(name) as ViewMesh)
+  const gun = relight(mesh, rigLights)
+  for (const name of ['Palm', 'Cuff']) relight(mesh.getObjectByName(name) as ViewMesh, handLights)
   const view = new Group()
   view.name = 'FirstPerson'
   // The engine interpolates the camera after simulation. Inherit that exact draw pose.
@@ -157,8 +159,10 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     shotAge: number,
   ): DrawView => {
     view.visible = first
-    key.position.set(-0.45, 1, 0.35).transformDirection(camera.matrixWorld) // above-left, a little behind the eye
+    key.position.set(0.32, 0.76, -1).transformDirection(camera.matrixWorld) // above, ahead of the camera
     key.updateMatrixWorld()
+    handKey.position.set(-0.45, 1, 0.35).transformDirection(camera.matrixWorld)
+    handKey.updateMatrixWorld()
     const walking = moving && shotAge > 0.35
     const raise = shotAge < 0.1 ? 75 : 18
     walk = MathUtils.damp(walk, walking ? 1 : 0, walking ? 9 : raise, dt)
