@@ -27,6 +27,8 @@ import type {
   IViewState,
 } from "./hud-input.js";
 import type { IHud, ILoadingView, ILoadoutView, ScreenName } from "./port.js";
+import type { Battle } from "../sim/battle.js";
+import type { WorldView } from "../render/world.js";
 
 export type { IViewSnapshot };
 
@@ -210,7 +212,7 @@ function jsonSafe<T>(value: T): T {
  * taken here because the web view has no battle to ask, and `approach().carrier` becomes the one
  * thing the HUD does with it, a presence test, so no ship crosses the boundary.
  */
-export function toHudSnapshot(b: IBattleView, view: IViewState, ui: IHudUiState, seq: number, session = 0): IHudSnapshot {
+export function toHudSnapshot(b: Battle, view: WorldView, ui: IHudUiState, seq: number, session = 0): IHudSnapshot {
   const approach = b.approach();
   const battle = jsonSafe<IBattleSnapshot>({
     aircraft: b.aircraft.map(aircraftView),
@@ -232,7 +234,7 @@ export function toHudSnapshot(b: IBattleView, view: IViewState, ui: IHudUiState,
       wingStatus: b.wingStatus(),
     },
     contacts: [...b.contacts],
-    home: b.home && { name: b.home.name },
+    home: b.home === undefined ? undefined : { name: b.home.name },
     island: point(b.island),
     navigationPoint: point(b.navigationPoint),
     player: playerView(b.player),
@@ -364,7 +366,7 @@ export function applyHudSnapshot(display: IHud, snap: IHudSnapshot, mem: IHudMem
   }
   if (snap.seq === mem.hudSeq) return;
   mem.hudSeq = snap.seq;
-  display.b = fromHudSnapshot(snap.battle);
+  display.b = fromHudSnapshot(snap.battle) as unknown as Battle;
   display.mapOpen = snap.mapOpen;
   // Once per hit, and only ever up: the live HUD decays the flash in `update`, and a later
   // snapshot with the same stamp must not re-raise it or fight that decay.

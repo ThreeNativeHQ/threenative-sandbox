@@ -8,6 +8,8 @@ import { clamp, rng } from "../sim/math.js";
 import { Whitewater } from "./whitewater.js";
 
 type Height = (x: number, z: number, time: number) => number;
+/** One sheet's age clock; named by what `uniform(0)` returns so the field type stays concrete. */
+const newAge = () => uniform(0);
 export type WaterBlast = { x: number; z: number; depth: number; strength: number; direction?: { x: number; z: number } };
 export function surfaceProfile(b: WaterBlast) {
   return { delay: .045 + b.depth * .023, radius: (4.8 + b.depth * .20) * Math.sqrt(b.strength),
@@ -35,7 +37,7 @@ export class WaterEffects {
   readonly clock = uniform(0);
   readonly cloud = cloudTexture();
   readonly particleMesh: T.Mesh;
-  readonly sheets: Array<{ mesh: T.Mesh; age: ReturnType<typeof uniform> }>;
+  readonly sheets: Array<{ mesh: T.Mesh; age: ReturnType<typeof newAge> }>;
   readonly cavities: T.Mesh[];
   readonly fronts: T.Mesh[];
   private readonly instanceAttrs: T.InstancedBufferAttribute[] = [];
@@ -92,7 +94,7 @@ export class WaterEffects {
     this.particleMesh=new T.Mesh(g,mat);this.particleMesh.frustumCulled=false;this.particleMesh.renderOrder=4;
     this.particleMesh.name="Spray, mist, bubbles and floating foam";this.group.add(this.particleMesh);
     this.sheets=Array.from({length:8},()=>{
-      const age=uniform(0),geometry=new T.PlaneGeometry(1,1,48,18);
+      const age=newAge(),geometry=new T.PlaneGeometry(1,1,48,18);
       const material=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide});
       const n=mx_noise_float(positionWorld.mul(1.8).add(vec3(0,age.mul(-4),0))).mul(.5).add(.5);
       const detail=mx_noise_float(positionWorld.mul(4.14)).mul(.5).add(.5);

@@ -73,7 +73,7 @@ export class Whitewater {
         p[k]=x;p[k+2]=z;p[k+1]=this.heightAt(x,z,time)+.055;
         continue;
       }
-      let x,y,z,vx,vy,vz;
+      let x: number, y: number, z: number, vx: number, vy: number, vz: number;
       if(kind===2){
         wave.flowAt(ox,oz,flow);const e=bubbleDecay,rise=.65+Math.sqrt(size)*1.1;
         vx=flow.x+(v[k]-flow.x)*e;vz=flow.z+(v[k+2]-flow.z)*e;vy=rise+(v[k+1]-rise)*e;

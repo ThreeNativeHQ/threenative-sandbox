@@ -13,7 +13,7 @@ import { SkeletalMesh3D, type ICtx } from "@threenative/core";
 import * as T from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { WebGPURenderer } from "three/webgpu";
-import { mat } from "./assets.js";
+import { mat, materialTextures } from "./assets.js";
 
 /** Clips baked by tools/blender/rig-deck-crew.py; the loader fails closed if any is missing. */
 const CLIPS = [
@@ -119,11 +119,9 @@ export async function loadDeckCrew(ctx: Pick<ICtx, "assets" | "renderer">): Prom
     source.scene.traverse((node) => {
       if (!(node instanceof T.Mesh)) return;
       for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-        for (const value of Object.values(material)) {
-          if (value instanceof T.Texture) {
-            value.anisotropy = anisotropy;
-            value.needsUpdate = true;
-          }
+        for (const texture of materialTextures(material)) {
+          texture.anisotropy = anisotropy;
+          texture.needsUpdate = true;
         }
       }
     });

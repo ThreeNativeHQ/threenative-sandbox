@@ -3,6 +3,7 @@ import { AudioBus } from "@threenative/core";
 import { Vector3 } from "three";
 import type { ICtx } from "@threenative/core";
 import type * as T from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import { Battle } from "../sim/battle.js";
 import type { IShip } from "../sim/entities.js";
 import { LOADOUTS } from "../sim/armament.js";
@@ -226,22 +227,23 @@ export class Midway extends Scene<GameState, undefined> {
       console.log(`TN_LOAD_STEP:{"label":"${label}","ms":${(performance.now() - began).toFixed(1)}}`);
       return value;
     };
-    const [, , , , , , buffers] = await Promise.all([
-      timed("aircraft", loadImportedAircraft(ctx)),
-      timed("ships", loadImportedShips(ctx)),
-      timed("fleet", loadImportedFleet(ctx)),
-      // The imported hulls the fleet is built from — Yorktown, the three Japanese carriers, the
-      // cruisers, destroyers and submarines. Their sizes come from src/sim/catalog.ts, which
-      // `Battle` has already read; this only brings in the geometry to draw them with.
-      timed("hulls", loadImportedHulls(ctx, SPAWN_HULLS)),
-      timed("deck-crew", loadDeckCrew(ctx)),
-      timed("environment", loadEnvironment(ctx)),
-      timed("audio", Soundscape.load(ctx.assets)),
-      // The cockpit is one key away from the first frame, so it loads before the reveal: streamed
-      // after it, the first C press showed an empty canopy shell for seconds.
-      timed("cockpit", ensureCockpitMaterials(ctx, (ctx.renderer.raw as { getMaxAnisotropy?: () => number }).getMaxAnisotropy?.() ?? 8)),
-    ]);
-    this.audioBuffers = buffers;
+    // Every load starts here, in this order; the awaits below only wait for them.
+    const aircraft = timed("aircraft", loadImportedAircraft(ctx));
+    const ships = timed("ships", loadImportedShips(ctx));
+    const fleet = timed("fleet", loadImportedFleet(ctx));
+    // The imported hulls the fleet is built from — Yorktown, the three Japanese carriers, the
+    // cruisers, destroyers and submarines. Their sizes come from src/sim/catalog.ts, which
+    // `Battle` has already read; this only brings in the geometry to draw them with.
+    const hulls = timed("hulls", loadImportedHulls(ctx, SPAWN_HULLS));
+    const crew = timed("deck-crew", loadDeckCrew(ctx));
+    const environment = timed("environment", loadEnvironment(ctx));
+    const audio = timed("audio", Soundscape.load(ctx.assets));
+    // The cockpit is one key away from the first frame, so it loads before the reveal: streamed
+    // after it, the first C press showed an empty canopy shell for seconds.
+    const cockpit = timed("cockpit", ensureCockpitMaterials(ctx, (ctx.renderer.raw as WebGPURenderer).getMaxAnisotropy()));
+    await Promise.all([aircraft, ships, fleet, hulls, crew, environment]);
+    this.audioBuffers = await audio;
+    await cockpit;
     this.stopReporting = stopReporting;
     console.log(`TN_LOAD_STEP:{"label":"scene-load-total","ms":${performance.now().toFixed(1)}}`);
     // Keep the opaque loading layer up until the first update has built the world and placed the
@@ -605,7 +607,7 @@ export class Midway extends Scene<GameState, undefined> {
     }
     if (!this.paused) this.worldDt += dt;
     const hudStart = performance.now();
-    this.hud.update(dt);
+    this.hud.update(dt, 1);
     const hudEnd = performance.now();
     if ((this.publishTick += 1) % 6 === 0) this.publish();
     const p = b.player;

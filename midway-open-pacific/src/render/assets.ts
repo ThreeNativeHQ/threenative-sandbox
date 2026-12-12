@@ -4,14 +4,51 @@ import { mergeParts, type IMergePart } from "@threenative/core";
 
 const materialCache = new Map<string, THREE.MeshStandardMaterial>();
 
-export function mat(color: number, opts: Record<string, unknown> = {}): THREE.MeshStandardMaterial {
+/** The two surface values the game's procedural materials ever vary. */
+export interface IMatOptions {
+  roughness?: number;
+  metalness?: number;
+}
+
+export function mat(color: number, opts: IMatOptions = {}): THREE.MeshStandardMaterial {
   const key = String(color) + JSON.stringify(opts);
   let m = materialCache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).convertLinearToSRGB(), roughness: 0.68, metalness: 0.18, ...opts });
+    m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).convertLinearToSRGB(), roughness: opts.roughness ?? 0.68, metalness: opts.metalness ?? 0.18 });
     materialCache.set(key, m);
   }
   return m;
+}
+
+/**
+ * Every texture a glTF material of this game can carry. The game's models use the base colour, normal,
+ * metal-rough, bump and specular maps, plus the unlit base colour; the list names the slots the loader
+ * fills, in place of walking every property of the material.
+ */
+export function materialTextures(material: THREE.Material): THREE.Texture[] {
+  const found: THREE.Texture[] = [];
+  const add = (texture: THREE.Texture | null): void => {
+    if (texture !== null) found.push(texture);
+  };
+  if (material instanceof THREE.MeshStandardMaterial) {
+    add(material.map);
+    add(material.normalMap);
+    add(material.roughnessMap);
+    add(material.metalnessMap);
+    add(material.aoMap);
+    add(material.emissiveMap);
+    add(material.bumpMap);
+  }
+  if (material instanceof THREE.MeshPhysicalMaterial) {
+    add(material.specularColorMap);
+    add(material.specularIntensityMap);
+    add(material.clearcoatMap);
+    add(material.clearcoatNormalMap);
+    add(material.clearcoatRoughnessMap);
+    add(material.anisotropyMap);
+  }
+  if (material instanceof THREE.MeshBasicMaterial) add(material.map);
+  return found;
 }
 
 export function box(

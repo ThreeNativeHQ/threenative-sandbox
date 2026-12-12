@@ -14,7 +14,7 @@
  * pilot cockpit are untouched. Pure render code: no sim, input or camera state is read here.
  */
 import * as T from "three";
-import { canvasTexture } from "./assets.js";
+import { canvasTexture, materialTextures } from "./assets.js";
 import type { ICtx } from "@threenative/core";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { rearGunMountFor, type RearGunMount } from "../sim/gun-mount.js";
@@ -354,8 +354,8 @@ function mergeStatic(root: T.Group): void {
   const batches = new Map<string, { material: T.Material; meshes: T.Mesh[] }>();
   const inverse = new T.Matrix4().copy(root.matrixWorld).invert();
   root.traverse((o) => {
-    const m = o as T.Mesh;
-    if (!m.isMesh || (m as unknown as T.InstancedMesh).isInstancedMesh) return;
+    if (!(o instanceof T.Mesh) || o instanceof T.InstancedMesh) return;
+    const m = o;
     if (!m.visible || Array.isArray(m.material) || (m.material as T.Material).transparent || m.userData.keepSeparate) return;
     const key = (m.material as T.Material).uuid;
     let b = batches.get(key);
@@ -400,7 +400,23 @@ function mergeStatic(root: T.Group): void {
 // Materials (ported from the supplied study's `src/materials.js`).
 // ---------------------------------------------------------------------------------------------
 
-type ShellMaterials = Record<string, T.Material> & { glass: T.Material };
+interface ShellMaterials {
+  olive: T.Material;
+  oliveDark: T.Material;
+  oliveLight: T.Material;
+  gunmetal: T.Material;
+  steel: T.Material;
+  brass: T.Material;
+  copper: T.Material;
+  rivet: T.Material;
+  recess: T.Material;
+  rubber: T.Material;
+  canvas: T.Material;
+  webbing: T.Material;
+  seam: T.Material;
+  ivory: T.Material;
+  glass: T.Material;
+}
 
 function normalFromHeight(c: HTMLCanvasElement, strength = 1.8): T.Texture | null {
   const s = c.width;
@@ -548,40 +564,39 @@ function clothSurface(base: string, seed: number, straps = false): Partial<T.Mes
 
 /** The study's material set. Maps fall back to flat base colours where no canvas exists. */
 function makeShellMaterials(): ShellMaterials {
-  const result: Record<string, T.Material> = {};
   const p = (name: string, props: T.MeshStandardMaterialParameters): T.MeshStandardMaterial => {
     const m = new T.MeshStandardMaterial(props);
     m.name = name;
-    result[name] = m;
     return m;
   };
-  p("olive", { ...metalSurface("#363c2c", 14, 0.74), metalness: 0.58, roughness: 0.67, normalScale: new T.Vector2(0.25, 0.25), envMapIntensity: 0.8 });
-  p("oliveDark", { ...metalSurface("#252a21", 28, 0.62), metalness: 0.53, roughness: 0.78, normalScale: new T.Vector2(0.24, 0.24), envMapIntensity: 0.65 });
-  p("oliveLight", { ...metalSurface("#494d34", 27, 0.68), metalness: 0.52, roughness: 0.74, normalScale: new T.Vector2(0.24, 0.24), envMapIntensity: 0.7 });
-  p("gunmetal", { ...metalSurface("#252a2a", 71, 0.72), metalness: 0.84, roughness: 0.51, normalScale: new T.Vector2(0.25, 0.25), envMapIntensity: 0.9 });
-  p("steel", { ...metalSurface("#59615d", 55, 0.36), metalness: 0.88, roughness: 0.4, normalScale: new T.Vector2(0.18, 0.18), envMapIntensity: 0.85 });
-  p("brass", { ...metalSurface("#aa884c", 8, 0.23), metalness: 0.84, roughness: 0.4, normalScale: new T.Vector2(0.15, 0.15), envMapIntensity: 0.75 });
-  p("copper", { color: 0x9d6341, metalness: 0.83, roughness: 0.47, envMapIntensity: 0.75 });
-  p("rivet", { color: 0x414536, metalness: 0.52, roughness: 0.74, envMapIntensity: 0.5 });
-  p("recess", { color: 0x111713, metalness: 0.25, roughness: 0.91 });
-  p("rubber", { ...clothSurface("#202520", 91), metalness: 0, roughness: 0.94, normalScale: new T.Vector2(0.3, 0.3) });
-  p("canvas", { ...clothSurface("#3c392b", 177), metalness: 0, roughness: 1, normalScale: new T.Vector2(0.3, 0.3) });
-  p("webbing", { ...clothSurface("#4a4230", 183, true), metalness: 0, roughness: 1, normalScale: new T.Vector2(0.3, 0.3) });
-  p("seam", { color: 0x6e624a, metalness: 0, roughness: 1 });
-  p("ivory", { color: 0xb0afa1, metalness: 0.15, roughness: 0.88 });
-  result.glass = new T.MeshPhysicalMaterial({
-    name: "Canopy glazing",
-    color: 0xa9bec0,
-    metalness: 0.02,
-    roughness: 0.06,
-    transparent: true,
-    opacity: 0.075,
-    depthWrite: false,
-    side: T.DoubleSide,
-    envMapIntensity: 0.5,
-    clearcoat: 1,
-  });
-  return result as ShellMaterials;
+  return {
+    olive: p("olive", { ...metalSurface("#363c2c", 14, 0.74), metalness: 0.58, roughness: 0.67, normalScale: new T.Vector2(0.25, 0.25), envMapIntensity: 0.8 }),
+    oliveDark: p("oliveDark", { ...metalSurface("#252a21", 28, 0.62), metalness: 0.53, roughness: 0.78, normalScale: new T.Vector2(0.24, 0.24), envMapIntensity: 0.65 }),
+    oliveLight: p("oliveLight", { ...metalSurface("#494d34", 27, 0.68), metalness: 0.52, roughness: 0.74, normalScale: new T.Vector2(0.24, 0.24), envMapIntensity: 0.7 }),
+    gunmetal: p("gunmetal", { ...metalSurface("#252a2a", 71, 0.72), metalness: 0.84, roughness: 0.51, normalScale: new T.Vector2(0.25, 0.25), envMapIntensity: 0.9 }),
+    steel: p("steel", { ...metalSurface("#59615d", 55, 0.36), metalness: 0.88, roughness: 0.4, normalScale: new T.Vector2(0.18, 0.18), envMapIntensity: 0.85 }),
+    brass: p("brass", { ...metalSurface("#aa884c", 8, 0.23), metalness: 0.84, roughness: 0.4, normalScale: new T.Vector2(0.15, 0.15), envMapIntensity: 0.75 }),
+    copper: p("copper", { color: 0x9d6341, metalness: 0.83, roughness: 0.47, envMapIntensity: 0.75 }),
+    rivet: p("rivet", { color: 0x414536, metalness: 0.52, roughness: 0.74, envMapIntensity: 0.5 }),
+    recess: p("recess", { color: 0x111713, metalness: 0.25, roughness: 0.91 }),
+    rubber: p("rubber", { ...clothSurface("#202520", 91), metalness: 0, roughness: 0.94, normalScale: new T.Vector2(0.3, 0.3) }),
+    canvas: p("canvas", { ...clothSurface("#3c392b", 177), metalness: 0, roughness: 1, normalScale: new T.Vector2(0.3, 0.3) }),
+    webbing: p("webbing", { ...clothSurface("#4a4230", 183, true), metalness: 0, roughness: 1, normalScale: new T.Vector2(0.3, 0.3) }),
+    seam: p("seam", { color: 0x6e624a, metalness: 0, roughness: 1 }),
+    ivory: p("ivory", { color: 0xb0afa1, metalness: 0.15, roughness: 0.88 }),
+    glass: new T.MeshPhysicalMaterial({
+      name: "Canopy glazing",
+      color: 0xa9bec0,
+      metalness: 0.02,
+      roughness: 0.06,
+      transparent: true,
+      opacity: 0.075,
+      depthWrite: false,
+      side: T.DoubleSide,
+      envMapIntensity: 0.5,
+      clearcoat: 1,
+    }),
+  };
 }
 
 interface LabelOptions {
@@ -1300,8 +1315,8 @@ function gbake(root: T.Object3D): void {
   const batches = new Map<T.Material, T.BufferGeometry[]>();
   const originals: T.Mesh[] = [];
   root.traverse((o) => {
-    const m = o as T.Mesh;
-    if (!m.isMesh || (m as unknown as T.InstancedMesh).isInstancedMesh) return;
+    if (!(o instanceof T.Mesh) || o instanceof T.InstancedMesh) return;
+    const m = o;
     const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     geo.applyMatrix4(inverse.clone().multiply(m.matrixWorld));
     if (!batches.has(m.material as T.Material)) batches.set(m.material as T.Material, []);
@@ -1897,11 +1912,7 @@ function assembleRearStation(model: T.Object3D, mount: RearGunMount, gunnerEye: 
     });
     geometries.forEach((g) => g.dispose());
     mats.forEach((m) => {
-      const rec = m as unknown as Record<string, unknown>;
-      for (const key of Object.keys(rec)) {
-        const value = rec[key];
-        if (value && (value as T.Texture).isTexture) texes.add(value as T.Texture);
-      }
+      for (const texture of materialTextures(m)) texes.add(texture);
       m.dispose();
     });
     texes.forEach((t) => t.dispose());

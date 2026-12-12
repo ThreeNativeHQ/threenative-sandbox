@@ -134,8 +134,8 @@ function buildModel(detail: "hero" | "ai"): DevastatorModel {
     r2 = r,
     seg = 10,
   ): T.Mesh => {
-    const av = V(...a);
-    const bv = V(...b);
+    const av = V(a[0], a[1], a[2]);
+    const bv = V(b[0], b[1], b[2]);
     const d = bv.clone().sub(av);
     const o = mesh(new T.CylinderGeometry(r2, r, d.length(), seg), mat, parent);
     o.position.copy(av.add(bv).multiplyScalar(0.5));
@@ -151,7 +151,7 @@ function buildModel(detail: "hero" | "ai"): DevastatorModel {
   ): T.Mesh =>
     mesh(
       new T.TubeGeometry(
-        new T.CatmullRomCurve3(points.map((p) => V(...(p as [number, number, number])))),
+        new T.CatmullRomCurve3(points.map((p) => V(p[0], p[1], p[2]))),
         segments,
         r,
         6,
@@ -166,8 +166,10 @@ function buildModel(detail: "hero" | "ai"): DevastatorModel {
   // refuses loudly if a future part ever arrives without one instead of inventing a default.
   const batch = (group: T.Object3D): void => {
     const sets = new Map<T.Material, T.Mesh[]>();
-    for (const c of [...group.children] as T.Mesh[])
-      if (c.isMesh && !Array.isArray(c.material)) {
+    const meshes: T.Mesh[] = [];
+    for (const child of group.children) if (child instanceof T.Mesh) meshes.push(child);
+    for (const c of meshes)
+      if (!Array.isArray(c.material)) {
         if (!sets.has(c.material)) sets.set(c.material, []);
         sets.get(c.material)!.push(c);
       }
@@ -487,7 +489,7 @@ function buildModel(detail: "hero" | "ai"): DevastatorModel {
     if (side < 0)
       tube(
         [[-1.12, wingY(5.95), side * 5.95], [-1.65, wingY(5.95), side * 5.95], [-2.03, wingY(5.95), side * 5.95]].map((a) =>
-          V(...(a as [number, number, number])).sub(off).toArray(),
+          V(a[0], a[1], a[2]).sub(off).toArray(),
         ),
         0.016,
         M.steel!,

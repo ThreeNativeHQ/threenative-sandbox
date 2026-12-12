@@ -3,7 +3,7 @@ import { reflectedSky, SUN_DIRECTION } from "./environment.js";
 import { SpectralOcean, WaveField, WaterSurface3D } from "@threenative/core";
 import { SeaMaps, sampleBilinear, sampleBilinearFloat } from "./realisticSeaMaps.js";
 import { capillaryCrossover, seaEnergy, slopeVarianceTable, type ISeaState } from "./realisticSpectrum.js";
-import { BufferGeometry, Float32BufferAttribute, Mesh, Vector2, Vector4, DoubleSide } from "three";
+import { BufferGeometry, Float32BufferAttribute, Mesh, Vector2, Vector3, Vector4, DoubleSide } from "three";
 import {
   Fn, If, cameraPosition, dot, float, mix, mx_noise_float, mx_worley_noise_vec2, positionGeometry, positionWorld, vec2,
   smoothstep, uniform, uniformArray, varying, vec3, max, oneMinus, saturate,
@@ -259,7 +259,7 @@ export function createOcean({add,rippleHeight,rippleNormal,rippleFoam,rippleFlow
   return {
     mesh,
     dispose:()=>{surface.dispose();sea.removeFromParent();maps.removeFromParent();geometry.dispose();material.dispose();},
-    update(camera: { x: number; z: number }, elapsed: number, vessels: Array<{ x: number; z: number; heading: number; hullLength: number; hullBeam: number; speed: number; sunk: boolean; kind: string; surfaced?: boolean }>, maxRange = 15000) {
+    update(camera: Vector3, elapsed: number, vessels: Array<{ x: number; z: number; heading: number; hullLength: number; hullBeam: number; speed: number; sunk: boolean; kind: string; surfaced?: boolean }>, maxRange = 15000) {
       time.value = elapsed;
       maps.advance(elapsed);
       origin.value.set(camera.x, camera.z);

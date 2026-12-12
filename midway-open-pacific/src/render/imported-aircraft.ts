@@ -8,7 +8,7 @@
 import { AnimationPlayer, addInSlices, type ICtx, softCircleDataTexture } from "@threenative/core";
 import * as T from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { mat, rod } from "./assets.js";
+import { mat, materialTextures, rod } from "./assets.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import {
   AIRCREW_GUN_URL,
@@ -149,11 +149,9 @@ export async function loadImportedAircraft(ctx: Pick<ICtx, "assets" | "renderer"
     model.scene.traverse((node) => {
       if (!(node instanceof T.Mesh)) return;
       for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-        for (const value of Object.values(material)) {
-          if (value instanceof T.Texture) {
-            value.anisotropy = anisotropy;
-            value.needsUpdate = true;
-          }
+        for (const texture of materialTextures(material)) {
+          texture.anisotropy = anisotropy;
+          texture.needsUpdate = true;
         }
       }
     });

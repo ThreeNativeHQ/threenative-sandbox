@@ -5,7 +5,8 @@
  * DOM mounting, and the desktop build fails TN_NATIVE_WEB_ONLY_UI if it is not.
  */
 import { Hud } from "../hud.js";
-import type { IBattleView, IViewState } from "./hud-input.js";
+import type { Battle } from "../sim/battle.js";
+import type { WorldView } from "../render/world.js";
 import type { IHud, ILoadingView, ILoadoutView, IShell, Intent, ScreenName } from "./port.js";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -147,7 +148,7 @@ class DomShell implements IShell {
     }
   }
 
-  hud(battle: IBattleView, view: IViewState): IHud {
+  hud(battle: Battle, view: WorldView): IHud {
     // The framework appends its canvas last, which would leave the HUD's own 2D canvas as the
     // page's first one — and the playtest runner reads `document.querySelector("canvas")` to
     // decide which renderer drew the frame. Moving it to the front keeps that answer honest and

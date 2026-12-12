@@ -1,6 +1,6 @@
 /** One local free surface drives ocean shading, whitewater collisions, and floating foam. */
 import { RippleField } from "@threenative/core";
-import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector2 } from "three";
+import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector2, Vector3 } from "three";
 import { float, smoothstep, texture, uniform, vec2 } from "three/tsl";
 import { createHullQuery } from "./hull-query.js";
 import { WaterEffects } from "./water-effects.js";
@@ -59,7 +59,7 @@ export function createRipples() {
   let simulationOffset=0;
   const effects=new WaterEffects(field,(x,z,t)=>heightAt(x,z,t+simulationOffset),hullHeightAt,surfaceNode);
   let seen=new Set<string>(),lastBattleTime=0,elapsed=0;
-  const update=(battle:Battle,camera:{x:number;z:number},dt:number)=>{
+  const update=(battle:Battle,camera:Vector3,dt:number)=>{
     cacheHulls(battle.ships);
     effects.whitewater.wind.x=battle.wind.x;effects.whitewater.wind.z=battle.wind.z;
     // Stop with the battle clock (including pause and debrief); no duplicate wall-time clock.

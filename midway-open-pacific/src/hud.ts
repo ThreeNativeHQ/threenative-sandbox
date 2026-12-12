@@ -1,7 +1,9 @@
 /** The battle's DOM and 2D-canvas heads-up display, ported from the standalone build. */
 import { FrameMeter, type IFpsStats } from "./ui/frame-meter.js";
 import type { IReport } from "./sim/battle.js";
-import type { IBattleView, IRadioLine, IShipView, IViewState } from "./ui/hud-input.js";
+import type { Battle } from "./sim/battle.js";
+import type { WorldView } from "./render/world.js";
+import type { IRadioLine, IShipView } from "./ui/hud-input.js";
 import { damageSummary } from "./sim/damage.js";
 import { torpedoEnvelope, torpedoIntercept } from "./sim/armament.js";
 import { axesOf } from "./sim/flight.js";
@@ -25,8 +27,8 @@ export function viewCameraLabel(mode: number): string {
 }
 
 export class Hud {
-  b: IBattleView;
-  view: IViewState;
+  b: Battle;
+  view: WorldView;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   lastRadio = "";
@@ -51,7 +53,7 @@ export class Hud {
     return this.fpsMeter.stats;
   }
 
-  constructor(battle: IBattleView, view: IViewState) {
+  constructor(battle: Battle, view: WorldView) {
     this.b = battle;
     this.view = view;
     this.canvas = $("hud-canvas") as HTMLCanvasElement;

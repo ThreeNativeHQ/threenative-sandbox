@@ -58,14 +58,12 @@ export function clearAirframeLod(): void {
 }
 
 function buildLod(full: T.Object3D): AirframeLod | null {
-  const steps = buildLodSteps(full);
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-  }
+  const build = new LodBuild(full);
+  while (!build.done) build.step();
+  return build.result;
 }
 
-/** One slot per step of `buildLodSteps`: one per mesh of the largest hull, with room to spare. */
+/** One slot per step of `LodBuild`: one per mesh of the largest hull, with room to spare. */
 const LOD_STEP_SLOTS = Array.from({ length: 8192 }, (_, i) => i);
 const pending = new Map<string, Promise<AirframeLod | null>>();
 
@@ -80,76 +78,105 @@ export function airframeLodSliced(full: T.Object3D, key: string): Promise<Airfra
   let build = pending.get(key);
   if (build === undefined) {
     build = (async () => {
-      const steps = buildLodSteps(full);
-      let step = steps.next();
+      const lodBuild = new LodBuild(full);
       await addInSlices(LOD_STEP_SLOTS, () => {
-        step = steps.next();
-      }, { marker: false, while: () => !step.done });
-      while (!step.done) step = steps.next();
-      cache.set(key, step.value);
+        lodBuild.step();
+      }, { marker: false, while: () => !lodBuild.done });
+      while (!lodBuild.done) lodBuild.step();
+      cache.set(key, lodBuild.result);
       pending.delete(key);
-      return step.value;
+      return lodBuild.result;
     })();
     pending.set(key, build);
   }
   return build;
 }
 
-function* buildLodSteps(full: T.Object3D): Generator<void, AirframeLod | null, void> {
-  // Every source and its placement in `full`'s frame, read now: the hull keeps sailing while the
-  // steps run, and a park or decor added after this call must stay out of the stand-in.
-  full.updateMatrixWorld(true);
-  const toLocal = full.matrixWorld.clone().invert();
-  const sources: Array<{ geometry: T.BufferGeometry; place: T.Matrix4 }> = [];
-  let representative: T.Material | null = null;
-  let heaviest = -1;
-  full.traverse((node) => {
-    if (!(node as T.Mesh).isMesh) return;
-    const mesh = node as T.Mesh;
-    // A skinned mesh's vertices are its bind pose, not what the mixer draws: merging a seated crew
-    // figure would bake a standing T-pose into the distant stand-in. The posed figure stays on the
-    // full-detail path, which the caller hides when it shows the merge.
-    if ((mesh as T.SkinnedMesh).isSkinnedMesh === true) return;
-    const geometry = mesh.geometry as T.BufferGeometry | undefined;
-    if (!geometry?.getAttribute("position")) return;
-    if (Array.isArray(mesh.material)) return;
-    const triangles = geometry.index ? geometry.index.count / 3 : geometry.getAttribute("position").count / 3;
-    if (triangles > heaviest) {
-      heaviest = triangles;
-      representative = mesh.material;
-    }
-    sources.push({ geometry, place: new T.Matrix4().multiplyMatrices(toLocal, mesh.matrixWorld) });
-  });
-  const parts: T.BufferGeometry[] = [];
-  for (const { geometry, place } of sources) {
-    yield;
-    // Non-indexed and position/normal/uv only: `mergeGeometries` rejects a mixed attribute set and
-    // the second UV or vertex-colour channel a supplied model may carry is not worth a second draw.
-    const plain = geometry.index ? geometry.toNonIndexed() : geometry.clone();
-    for (const name of Object.keys(plain.attributes))
-      if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);
-    if (!plain.getAttribute("normal")) plain.computeVertexNormals();
-    if (!plain.getAttribute("uv")) {
-      const count = plain.getAttribute("position").count;
-      plain.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(count * 2), 2));
-    }
-    plain.applyMatrix4(place);
-    parts.push(plain);
+/**
+ * One stand-in's build, cut into steps: the constructor reads every source mesh, each `step()` merges
+ * one source, and the last merges the lot. The hull keeps sailing while the steps run, so the sources
+ * and their placement in `full`'s frame are read once, in the constructor.
+ */
+class LodBuild {
+  done = false;
+  result: AirframeLod | null = null;
+  private readonly sources: Array<{ geometry: T.BufferGeometry; place: T.Matrix4 }> = [];
+  private readonly parts: T.BufferGeometry[] = [];
+  private representative: T.Material | null = null;
+  private cursor = 0;
+
+  constructor(full: T.Object3D) {
+    // A park or decor added after this call must stay out of the stand-in.
+    full.updateMatrixWorld(true);
+    const toLocal = full.matrixWorld.clone().invert();
+    let heaviest = -1;
+    full.traverse((node) => {
+      if (!(node instanceof T.Mesh)) return;
+      // A skinned mesh's vertices are its bind pose, not what the mixer draws: merging a seated crew
+      // figure would bake a standing T-pose into the distant stand-in. The posed figure stays on the
+      // full-detail path, which the caller hides when it shows the merge.
+      if (node instanceof T.SkinnedMesh) return;
+      const geometry = node.geometry as T.BufferGeometry | undefined;
+      if (!geometry?.getAttribute("position")) return;
+      if (Array.isArray(node.material)) return;
+      const triangles = geometry.index ? geometry.index.count / 3 : geometry.getAttribute("position").count / 3;
+      if (triangles > heaviest) {
+        heaviest = triangles;
+        this.representative = node.material;
+      }
+      this.sources.push({ geometry, place: new T.Matrix4().multiplyMatrices(toLocal, node.matrixWorld) });
+    });
+    if (this.sources.length === 0) this.finish();
   }
-  if (!parts.length || !representative) return null;
-  yield;
-  const merged = mergeLod(parts);
-  for (const part of parts) part.dispose();
-  if (!merged) return null;
-  const material = new T.MeshStandardMaterial({
-    color: averageColour(representative),
-    metalness: 0.05,
-    roughness: 0.72,
-    envMapIntensity: 0.6,
-    side: (representative as T.MeshStandardMaterial).side,
-  });
-  paintFromGpu(representative, material);
-  return { geometry: merged, material };
+
+  /** One unit of work: merge the next source, or, once every source is in, merge them into the stand-in. */
+  step(): void {
+    if (this.done) return;
+    if (this.cursor < this.sources.length) {
+      const { geometry, place } = this.sources[this.cursor]!;
+      this.cursor += 1;
+      // Non-indexed and position/normal/uv only: `mergeGeometries` rejects a mixed attribute set and
+      // the second UV or vertex-colour channel a supplied model may carry is not worth a second draw.
+      const plain = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+      for (const name of Object.keys(plain.attributes))
+        if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);
+      if (!plain.getAttribute("normal")) plain.computeVertexNormals();
+      if (!plain.getAttribute("uv")) {
+        const count = plain.getAttribute("position").count;
+        plain.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(count * 2), 2));
+      }
+      plain.applyMatrix4(place);
+      this.parts.push(plain);
+      if (this.cursor === this.sources.length && (this.parts.length === 0 || this.representative === null)) this.finish();
+      return;
+    }
+    this.merge();
+  }
+
+  private finish(): void {
+    this.done = true;
+    this.result = null;
+  }
+
+  private merge(): void {
+    const representative = this.representative;
+    const merged = mergeLod(this.parts);
+    for (const part of this.parts) part.dispose();
+    if (merged === null || representative === null) {
+      this.finish();
+      return;
+    }
+    const material = new T.MeshStandardMaterial({
+      color: averageColour(representative),
+      metalness: 0.05,
+      roughness: 0.72,
+      envMapIntensity: 0.6,
+      side: (representative as T.MeshStandardMaterial).side,
+    });
+    paintFromGpu(representative, material);
+    this.result = { geometry: merged, material };
+    this.done = true;
+  }
 }
 
 function mergeLod(parts: T.BufferGeometry[]): T.BufferGeometry | null {

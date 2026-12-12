@@ -13,7 +13,7 @@ import type { IAircraft, IShip } from "../sim/entities.js";
 import { REAR_RELOAD_SECONDS } from "../sim/armament.js";
 import { axesOf } from "../sim/flight.js";
 import { distance2, forward, localPoint } from "../sim/math.js";
-import { addFloats, box, ellipsoid, mat, wakeTexture } from "./assets.js";
+import { addFloats, box, ellipsoid, mat, materialTextures, wakeTexture } from "./assets.js";
 import type { IViewSnapshot } from "../ui/hud-input.js";
 import { type CarrierModelId, createCarrier, createIjnCarrier, createMitchell, shipModelFor } from "./imported-ships.js";
 import { attachCockpitInterior, createAirframe, createDouglas, animateDouglas, animateImportedAirframe, disposeAirframe, resetAirframeAnimation, spinPropeller } from "./imported-aircraft.js";
@@ -350,11 +350,11 @@ function underMovingRoots(node: T.Object3D, roots: Set<T.Object3D>): boolean {
 function staticMeshes(root: T.Object3D, moving: Set<T.Object3D>): T.Mesh[] {
   const out: T.Mesh[] = [];
   root.traverse((node) => {
-    const mesh = node as T.Mesh;
-    if (!mesh.isMesh) return;
+    if (!(node instanceof T.Mesh)) return;
+    const mesh = node;
     // A skinned mesh's vertices are its bind pose, not what the mixer draws, exactly as in the
     // airframe stand-in: it is never a static caster.
-    if ((mesh as T.SkinnedMesh).isSkinnedMesh === true) return;
+    if (mesh instanceof T.SkinnedMesh) return;
     if (underMovingRoots(node, moving)) return;
     if (!(mesh.geometry as T.BufferGeometry | undefined)?.getAttribute("position")) return;
     out.push(mesh);
@@ -1040,10 +1040,17 @@ export class WorldView {
     const passes = this.runWarmPasses();
     // Wait until after the reveal has presented and settled before warming non-briefing subtrees
     // so the initial propeller spin on the deck never freezes after the loading cover lifts.
-    this.warmUpDone = Promise.all([passes, revealed])
-      .then(() => new Promise<void>((resolve) => setTimeout(() => resolve(this.runWarmViews()), 400)))
-      .then(() => performance.now());
+    this.warmUpDone = this.warmViewsAfter(passes, revealed);
     return passes;
+  }
+
+  /** The unheld views warm-up: after the held passes and the reveal, 400 ms later; resolves with the page clock. */
+  private async warmViewsAfter(passes: Promise<void>, revealed: Promise<unknown>): Promise<number> {
+    await passes;
+    await revealed;
+    await new Promise<void>((resolve) => setTimeout(resolve, 400));
+    await this.runWarmViews();
+    return performance.now();
   }
 
   private warmPassesDone = false;
@@ -1091,9 +1098,10 @@ export class WorldView {
     // The fleet's textures are uploaded the first time a carrier draws — after `#start-air`,
     // mid-flight. `initTexture` takes the same `Textures.updateTexture` path a first render does,
     // so every texture the non-aircraft meshes reference is resident before the player looks at it.
+    const initializer = this.renderer as unknown as { initTexture?: (texture: T.Texture) => void };
     const initTexture =
-      typeof (renderer as unknown as { initTexture?: unknown }).initTexture === "function"
-        ? (renderer as unknown as { initTexture: (texture: T.Texture) => void }).initTexture.bind(renderer)
+      typeof initializer.initTexture === "function"
+        ? (texture: T.Texture): void => initializer.initTexture!(texture)
         : null;
     if (initTexture) {
       const warmed = new Set<T.Texture>();
@@ -1104,11 +1112,11 @@ export class WorldView {
           if (!mesh.isMesh) return;
           for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
             if (!material) continue;
-            for (const value of Object.values(material)) {
-              if (value instanceof T.Texture && !warmed.has(value)) {
-                warmed.add(value);
+            for (const texture of materialTextures(material)) {
+              if (!warmed.has(texture)) {
+                warmed.add(texture);
                 try {
-                  initTexture(value);
+                  initTexture(texture);
                 } catch {
                   // A texture the backend will not take yet still uploads on first render; a warm-up
                   // must never stop the game starting.
@@ -1252,7 +1260,8 @@ export class WorldView {
     const renderer = this.renderer as unknown as {
       render?: (scene: T.Object3D, camera: T.Camera) => void;
     };
-    if (typeof renderer.render !== "function" || !this.playerMesh) return;
+    if (typeof renderer.render !== "function") return;
+    if (!this.playerMesh) return;
     const origin = this.playerMesh.getWorldPosition(new T.Vector3());
     const restore: Array<() => void> = [];
     const move = (root: T.Object3D, x: number, z: number, y = 0): void => {
@@ -1317,9 +1326,13 @@ export class WorldView {
     // The splash pool (8 water curtains, cavities and fronts) stays hidden until a bomb or a burst
     // hits the water, so each slot built its program on its first splash: 7 late builds measured
     // in one dive. Each curtain has its own `age` uniform, so each is its own program.
-    const { sheets, cavities, fronts } = this.ripples.effects;
-    for (const mesh of [...sheets.map((s) => s.mesh), ...cavities, ...fronts]) {
-      const { visible, frustumCulled } = mesh;
+    const splash: T.Mesh[] = [];
+    for (const sheet of this.ripples.effects.sheets) splash.push(sheet.mesh);
+    for (const cavity of this.ripples.effects.cavities) splash.push(cavity);
+    for (const front of this.ripples.effects.fronts) splash.push(front);
+    for (const mesh of splash) {
+      const visible = mesh.visible;
+      const frustumCulled = mesh.frustumCulled;
       mesh.visible = true;
       mesh.frustumCulled = false;
       restore.push(() => {
@@ -2395,7 +2408,9 @@ export class WorldView {
 
   /** Give up one aircraft's mesh, keeping its clone for the next aircraft of the same type. */
   private releaseAircraft(m: T.Object3D): void {
-    const key = `${m.userData.airframe}:${m.userData.kind}`;
+    const airframe = m.userData.airframe as string;
+    const kind = m.userData.kind as string;
+    const key = `${airframe}:${kind}`;
     let pool = this.aircraftPool.get(key);
     if (!pool) {
       pool = [];

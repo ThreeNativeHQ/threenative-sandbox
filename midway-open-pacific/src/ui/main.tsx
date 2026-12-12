@@ -18,6 +18,8 @@ import "../style.css";
 import "./native.css";
 import { createDomShell } from "./dom.js";
 import type { GameState } from "../scenes/Midway.js";
+import type { Battle } from "../sim/battle.js";
+import type { WorldView } from "../render/world.js";
 import type { IHud, IShell, Intent, ScreenName } from "./port.js";
 import { applyHudSnapshot, createHudMemory, createSnapshotView, fromHudSnapshot, type IHudMemory, type IHudSnapshot, type ISnapshotView, type IUiSnapshot } from "./state.js";
 
@@ -92,7 +94,7 @@ function NativeUi(): null {
     if (hud === undefined || installed === null) return;
     if (view.current === null) view.current = createSnapshotView(hud.view);
     else view.current.apply(hud.view);
-    if (display.current === null) display.current = installed.hud(fromHudSnapshot(hud.battle), view.current);
+    if (display.current === null) display.current = installed.hud(fromHudSnapshot(hud.battle) as unknown as Battle, view.current as unknown as WorldView);
     if (memory.current !== null) applyHudSnapshot(display.current, hud, memory.current);
     markInteractive();
   }, [hud]);

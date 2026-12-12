@@ -9,7 +9,7 @@ import type { ICtx } from "@threenative/core";
 import * as T from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import type { WebGPURenderer } from "three/webgpu";
-import { mat } from "./assets.js";
+import { mat, materialTextures } from "./assets.js";
 import { addFairing, addFork, addOleo, addTailwheelLeg, createProfiledWheel, GearParts, gearMaterials } from "./dauntless.js";
 
 /** Measured A6M3 wingspan in the supplied file; the real aircraft spans 11.0m, so it ships to scale. */
@@ -48,11 +48,9 @@ export function applyAnisotropy(
     source.scene.traverse((node) => {
       if (!(node instanceof T.Mesh)) return;
       for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-        for (const value of Object.values(material)) {
-          if (value instanceof T.Texture) {
-            value.anisotropy = anisotropy;
-            value.needsUpdate = true;
-          }
+        for (const texture of materialTextures(material)) {
+          texture.anisotropy = anisotropy;
+          texture.needsUpdate = true;
         }
       }
     });

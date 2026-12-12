@@ -6,12 +6,13 @@
  * real shell from `src/main.ts`; a native build keeps `nullShell` and runs the simulation with no
  * UI, so the scene, the flight model and the world render identically on both.
  */
-import type { IBattleView, IViewState } from "./hud-input.js";
+import type { Battle } from "../sim/battle.js";
+import type { WorldView } from "../render/world.js";
 
 
 /** What `Midway` needs of a HUD. `Hud` in `src/hud.ts` satisfies it; so does `NullHud`. */
 export interface IHud {
-  b: IBattleView;
+  b: Battle;
   mapOpen: boolean;
   hitFlash: number;
   lastRadio: string;
@@ -77,7 +78,7 @@ export type Intent =
   | { kind: "suspend" };
 
 export interface IShell {
-  hud(battle: IBattleView, view: IViewState): IHud;
+  hud(battle: Battle, view: WorldView): IHud;
   screen(name: ScreenName, visible: boolean): void;
   /** How the launch is going, while the loading layer is up. */
   loading(view: ILoadingView): void;
@@ -90,7 +91,7 @@ export interface IShell {
 }
 
 export class NullHud implements IHud {
-  declare b: IBattleView;
+  declare b: Battle;
   mapOpen = false;
   hitFlash = 0;
   lastRadio = "";

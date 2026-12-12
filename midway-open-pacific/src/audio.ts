@@ -19,10 +19,12 @@
  * supplied by the scene. Speech lives in `./speech.js`, which owns the finite script table and the
  * bounded queue; this file only routes `speech` events to it and ducks effects underneath.
  */
+import type { ICtx } from "@threenative/core";
 import { SpeechQueue, speechSlugList, type ISpeechBus, type ISpeechRequest } from "./speech.js";
 
 type Buffers = ReadonlyMap<string, AudioBuffer>;
-type Assets = { audio(path: string): Promise<AudioBuffer> };
+/** The scene context's asset loader, by name: a class instance passes where a structural copy of it would not. */
+type Assets = ICtx["assets"];
 
 interface IVoice {
   gain: { gain: AudioParam };

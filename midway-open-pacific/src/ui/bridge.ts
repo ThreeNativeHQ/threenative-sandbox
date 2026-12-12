@@ -8,7 +8,8 @@
  * target it is on.
  */
 import { type IHud, type IShell, type ILoadoutView, type Intent, type ScreenName } from "./port.js";
-import type { IBattleView, IViewState } from "./hud-input.js";
+import type { Battle } from "../sim/battle.js";
+import type { WorldView } from "../render/world.js";
 import { FrameMeter } from "./frame-meter.js";
 import { toHudSnapshot, type IHudSnapshot, type IHudUiState, type IUiPatch, type IUiSnapshot } from "./state.js";
 
@@ -29,7 +30,7 @@ export interface IUiBridge {
  * debrief never waits for the next frame's update.
  */
 class BridgeHud implements IHud {
-  declare b: IBattleView;
+  declare b: Battle;
   readonly mapItems: Array<{ id: string; x: number; y: number }> = [];
   #ui: IHudUiState = {
     mapOpen: false,
@@ -56,7 +57,7 @@ class BridgeHud implements IHud {
   #seq = 0;
 
   constructor(
-    private view: IViewState,
+    private view: WorldView,
     private publish: (hud: IHudSnapshot) => void,
     private readonly session: number,
   ) {}
@@ -193,7 +194,7 @@ export function createUiBridge(publish: (patch: IUiPatch) => void): IUiBridge {
         snapshot.cockpit = on;
         push();
       },
-      hud(battle: IBattleView, view: IViewState) {
+      hud(battle: Battle, view: WorldView) {
         const hud = new BridgeHud(view, (snap) => publish({ hud: snap }), ++sessions);
         hud.b = battle;
         return hud;
