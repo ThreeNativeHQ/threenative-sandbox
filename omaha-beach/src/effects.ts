@@ -11,6 +11,7 @@ export async function effects(
   model: T.Group,
   camera: T.Camera,
   armor: T.Group,
+  round: T.Mesh,
 ) {
   const loader = new T.TextureLoader()
   const pose = new T.Object3D()
@@ -175,6 +176,24 @@ export async function effects(
   )
   contacts.frustumCulled = false
   scene.add(contacts)
+  // Face the camera along the path so the hot core falls off smoothly at both edges.
+  const glow = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide })
+  glow.blending = T.AdditiveBlending
+  const across = uv().x.sub(.5).abs().mul(2)
+  const core = across.oneMinus().pow(16)
+  const halo = across.oneMinus().pow(3)
+  const heat = vec3(1, .25, .045).mul(halo).add(vec3(4, 2.7, 1.35).mul(core))
+  glow.colorNode = vec4(heat, uv().y.pow(1.5).mul(uv().y.oneMinus().mul(35).min(1)))
+  const trace = new T.Mesh(new T.PlaneGeometry(.36, 1).translate(0, -.5, 0), glow)
+  const eye = new T.Vector3()
+  const shots = models.map(() => {
+    const body = round.clone(), trail = trace.clone()
+    trail.position.y = -.146
+    body.add(trail)
+    scene.add(body)
+    return { body, trail, start: new T.Vector3(), last: undefined as object | undefined }
+  })
+  const direction = new T.Vector3()
   const order = models.map((_, i) => i)
   const ridge = [[-69, -77], [-38, -88], [19, -89], [56, -81]]
     .map(([x, z]) => [x, ground(x, z), z, 1])
@@ -436,7 +455,7 @@ export async function effects(
     burst(134, 44, (t + 6.1) % 13.7, false)
     // Each blast is heard once. A retry brings a new battle with its own list.
     for (const e of battle.fresh.splice(0)) impact(e.x, e.z, e.kind)
-    // Shells in flight: a hot point on a ballistic arc with a short fading trail.
+    for (const shot of shots) shot.body.visible = false
     for (const s of battle.shells) {
       if (s.kind === 'grenade') {
         // A dark tumbling stick on a high lob, then lying where it rolled until the fuse ends.
@@ -449,11 +468,33 @@ export async function effects(
         continue
       }
       const span = s.land - s.fired
+      const shot = shots[s.tank]
+      if (shot) {
+        const { body, start, trail } = shot
+        if (shot.last !== s) {
+          shot.last = s
+          start.copy(models[s.tank].muzzle)
+        }
+        const f = T.MathUtils.clamp((battle.time - s.fired) / span, 0, 1)
+        const target = s.target?.hp ? s.target : s
+        const end = Math.max(0, ground(target.x, target.z)) + (target === s ? 0 : 2.15)
+        direction.set(target.x, end, target.z).sub(start)
+        const distance = direction.length(), rise = distance * .012
+        body.visible = true
+        body.position.copy(start).addScaledVector(direction, f)
+        body.position.y += 4 * rise * f * (1 - f)
+        direction.y += 4 * rise * (1 - 2 * f)
+        body.quaternion.setFromUnitVectors(up, direction.normalize())
+        eye.subVectors(camera.position, body.position).applyQuaternion(body.quaternion.clone().invert())
+        trail.rotation.y = Math.atan2(eye.x, eye.z)
+        trail.scale.y = Math.min(distance * f, distance / span * .014, 4.2)
+        continue
+      }
       for (let k = 0; k < 3; k++) {
         const f = (battle.time - s.fired - k * 0.03) / span
         if (f < 0 || f > 1) continue
         const distant = s.fromZ < -300
-        // Distant batteries drop from high; casemate and tank rounds fly a shallow arc.
+        // Distant batteries drop from high; casemate rounds fly a shallow arc.
         if (distant && f < 0.55) continue
         const y0 = distant ? 160 : ground(s.fromX, s.fromZ) + 3, y1 = Math.max(0, ground(s.x, s.z))
         const apex = distant ? 0 : Math.hypot(s.x - s.fromX, s.z - s.fromZ) * 0.06

@@ -443,7 +443,7 @@ test('roof flames and smoke follow streamed village visibility', async t => {
   const scene = new T.Scene(), ground = () => 22
   planVillage(ground)
   const tank = tankStub()
-  const render = await effects(scene, ground, tank, new T.PerspectiveCamera(), tank.clone())
+  const render = await effects(scene, ground, tank, new T.PerspectiveCamera(), tank.clone(), new T.Mesh())
   const frame = visible => {
     render(3, () => {}, battle, () => {}, visible)
     return [1, 2].map(order => scene.children.find(o => o.isInstancedMesh && o.renderOrder === order).count)
@@ -466,7 +466,7 @@ test('offshore spray fans out when seen from either shore or sea', async (t) => 
   const { wrecks } = await import('../src/run.js')
   const scene = new T.Scene(), camera = new T.PerspectiveCamera()
   const tank = tankStub()
-  const render = await effects(scene, () => 0, tank, camera, tank.clone())
+  const render = await effects(scene, () => 0, tank, camera, tank.clone(), new T.Mesh())
   const smoke = scene.children.find(o => o.isInstancedMesh && o.renderOrder === 1)
   const tanks = wrecks.map(() => ({ x: 0, z: 0, yaw: 0, hp: 1 }))
   for (const yaw of [0, Math.PI, Math.PI / 2]) {
@@ -706,4 +706,38 @@ test('terrain scans ship only the geometry used by stoneBatch', async () => {
     assert.equal(scan.materials[part.material].name, name)
     assert.ok(scan.accessors[part.indices].count > 0)
   }
+})
+
+test('a tank tracer starts at the animated muzzle, spans the path and disappears on impact', async t => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  t.mock.method(T.TextureLoader.prototype, 'loadAsync', async () => new T.Texture())
+  const { effects } = await server.ssrLoadModule('/src/effects.ts')
+  const { Battle } = await server.ssrLoadModule('/src/battle.js')
+  const { wrecks } = await import('../src/run.js')
+  const battle = new Battle(wrecks)
+  const scene = new T.Scene(), round = new T.Mesh(), tank = tankStub()
+  round.name = 'Round'
+  const render = await effects(scene, () => 0, tank, new T.PerspectiveCamera(), tank.clone(), round)
+  const frame = time => {
+    battle.time = time
+    render(time, () => {}, battle, () => {}, false)
+  }
+  battle.fire(0, 0, 22, -38, .4, undefined, undefined, 0)
+  frame(0)
+  const shot = scene.getObjectByName('Round')
+  const start = scene.getObjectByName('Gun').localToWorld(new T.Vector3(2, 0, 0))
+  assert.ok(shot.visible && shot.position.distanceTo(start) < .001)
+  battle.tanks[0].x += 2
+  frame(.2)
+  assert.ok(Math.abs(shot.position.x - (start.x + 22)/2) < .001)
+  assert.ok(shot.children[0].scale.y > 1)
+  frame(.4)
+  assert.ok(shot.position.distanceTo(new T.Vector3(22, 0, -38)) < .001)
+  battle.shells.length = 0
+  frame(.41)
+  assert.ok(!shot.visible)
 })
