@@ -64,6 +64,8 @@ function avoid(unit, tanks) {
   for (const s of solids) separate(unit, s[0], s[1], s[2])
   for (const tank of tanks) separate(unit, tank.x, tank.z, 2.45)
 }
+const checkpointTime = step => step === 4 ? 75 : 55
+
 export class Run {
   battle = new Battle(wrecks)
   x = 0
@@ -87,7 +89,7 @@ export class Run {
       run.checkpoint=run.step=this.checkpoint
       run.x=+route[run.step-1][0]
       run.z=+route[run.step-1][1]+1.2
-      run.time=run.step===4?110:55
+      run.time = checkpointTime(run.step)
       run.wounded=this.wounded.map(p=>({...p}))
     }
     return run
@@ -109,7 +111,8 @@ export class Run {
     if (this.status !== 'Running') return
     this.shock = Math.max(0, this.shock - dt)
     this.time -= dt
-    if (this.time <= 0) {
+    if (this.time <= 1e-9) {
+      this.time = 0
       this.aid = 0
       this.status = 'Time expired'
       return
@@ -145,7 +148,7 @@ export class Run {
     if(this.step===4 || this.step===7){
       this.checkpoint=this.step
       this.energy=1
-      this.time+=this.step===4?110:55
+      this.time = checkpointTime(this.step)
     }
     if(this.step===route.length)this.status='Delivered'
   }

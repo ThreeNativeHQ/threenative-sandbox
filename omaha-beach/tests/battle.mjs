@@ -5,6 +5,7 @@ import { createServer } from 'vite'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Run } from '../src/run.js'
+import { solids, villages } from '../src/inland-layout.js'
 
 test('vehicles advance, take damage and explode once, retry restores the fleet', () => {
   const r = new Run(),
@@ -78,6 +79,27 @@ test('regrouping troops spread across the beach and stay clear of the player', (
   assert.ok(Math.max(...line) - Math.min(...line) > 5)
 })
 
+test('village patrols cross the squares without entering buildings or the player', () => {
+  const r = new Run()
+  const patrols = r.battle.troops.slice(33)
+  assert.equal(patrols.length, villages.length * 2)
+  r.x = patrols[0].x
+  r.z = patrols[0].z
+  const paths = patrols.map(() => new Set())
+  for (let tick = 0; tick < 1200; tick++) {
+    r.advance(1 / 30, 0, 0)
+    patrols.forEach(({ x, z, enemy }, i) => {
+      const [a, b] = villages[Math.floor(i / 2)]
+      assert.equal(enemy, i % 2 === 1)
+      assert.ok(Math.hypot(x - a, z - b) < 10)
+      assert.ok(Math.hypot(x - r.x, z - r.z) > 1.14)
+      assert.ok(!solids.some(([u, v, w, d]) => Math.abs(x - u) < w + 0.3 && Math.abs(z - v) < d + 0.3))
+      paths[i].add(Math.floor(x))
+    })
+  }
+  assert.ok(paths.every((path) => path.size > 4))
+})
+
 test('both sides vary their movement and plant their feet for each gesture', () => {
   const b = new Run().battle
   const states = b.troops.map(() => new Set())
@@ -89,20 +111,22 @@ test('both sides vary their movement and plant their feet for each gesture', () 
       assert.equal(x !== before[i][0] || z !== before[i][1], action === 'Walk' || action === 'Run')
     })
   }
-  for (const side of [states.slice(0, 27), states.slice(27)]) {
+  for (const enemy of [false, true]) {
+    const side = states.filter((_, i) => b.troops[i].enemy === enemy)
     assert.deepEqual(new Set(side.flatMap((s) => [...s])), new Set(['Walk', 'Run', 'Crouch', 'Idle', 'Throw', 'Aim', 'Rifle', 'Burst']))
     assert.ok(side.every((s) => s.size >= 5))
   }
 })
 
-test('local Ranger clips keep the planted boot grounded while blending', { skip: !existsSync('public/ranger.glb') }, async (t) => {
+for (const file of ['public/ranger.glb', 'public/local/defender.glb'])
+test(file + ' clips keep the planted boot grounded while blending', { skip: !existsSync(file) }, async (t) => {
   const server = await createServer({
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => server.close())
   const { createCast } = await server.ssrLoadModule('/src/cast.ts')
-  const data = readFileSync('public/ranger.glb')
+  const data = readFileSync(file)
   const end = 20 + data.readUInt32LE(12)
   const json = JSON.parse(data.subarray(20, end))
   json.materials = json.materials.map(() => ({}))

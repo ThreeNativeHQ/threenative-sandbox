@@ -121,7 +121,7 @@ class Landing extends Scene<State, undefined> {
       moving = !!(dx || dz)
       const saved = r.rescued
       const px=r.x,pz=r.z,previous=r.step
-      const targetYaw = r.step === 4 ? Math.PI + .3 : 0
+      const targetYaw = r.step === 4 ? Math.PI + .3 : Math.atan2(5 - r.x, r.z + 232.1)
       const survey=r.prompt && keys.has('KeyE') && !this.map
       this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
       this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?(r.step === 4 ? -.14 : -.29)-this.pitch:0,9,dt)
@@ -197,7 +197,8 @@ class Landing extends Scene<State, undefined> {
         const pin=atlas.children[i] as HTMLElement
         const pos=new T.Vector3(a,ground(a,b)+5,b).project(camera)
         pin.style.left=50+50*pos.x+'%'
-        pin.style.top=50-50*pos.y+'%'
+        const active = a === x && b === z
+        pin.style.top = 'calc(' + (50 - 50 * pos.y) + '% - ' + (active ? 54 : 0) + 'px)'
       })
     }
     const point = new T.Vector3(+x, ground(+x, +z) + (r.step === 3 ? 2.15 : 2.65), +z).project(camera)
@@ -211,7 +212,7 @@ class Landing extends Scene<State, undefined> {
     labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
     const stamina = document.querySelector('progress')!
     if (stamina.value !== r.energy) stamina.value = r.energy
-    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.00175 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.00685, 0.00365, T.MathUtils.smoothstep(height, 15, 27))
+    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.00175 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.00685, 0.00305, T.MathUtils.smoothstep(height, 15, 27))
     this.tick(
       this.clock,
       active ? dt : 0,

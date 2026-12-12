@@ -1,28 +1,21 @@
 # Breakwater · Omaha Beach
 
-A fictional WWII field runner mission for ThreeNative. This checkout uses the locally packed ThreeNative core in `../.packages/` with the ScatterField3D tile origin fix. With that package staged, start with `pnpm install && pnpm dev --host 127.0.0.1 --port 5319` in this folder. Open the printed URL in a WebGPU browser. Press Enter, move with WASD, turn with mouse or arrows and sprint with left Shift. Hold right-click to focus. Hold E near a marked casualty for 1.2 seconds to restore stamina and gain five seconds. M toggles reconnaissance. P pauses. Collect each marked dispatch by approaching it, then reach the bluff before time runs out.
+A fictional WWII field runner mission for ThreeNative. This checkout uses the locally packed ThreeNative core in `../.packages/` with the ScatterField3D tile origin fix. With that package staged, start with `pnpm install && pnpm dev --host 127.0.0.1 --port 5319` in this folder. Open the printed URL in a WebGPU browser. Press Enter, move with WASD, turn with mouse or arrows and sprint with left Shift. Hold right-click to focus. Hold E near a marked casualty for 1.2 seconds to restore stamina and gain five seconds. M toggles reconnaissance. P pauses. Follow the eight markers from the beach to the church. Approach the dispatches to collect them. Hold E for 1.2 seconds at the lookout and the church. The bluff radio post and village relay save checkpoints for retries.
 
 Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 
 ## Art credits
 
 - [Rifle Animated](https://sketchfab.com/3d-models/rifle-animated-55e18a2851ba4a23a207015decdbe260) by DJMaesen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Left arm isolated, posed, rescaled and tinted.
-
 - [FPS animations sniper rifle](https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31) by Cransh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Animation rig and two movement clips retained, original prop removed.
 - [M1 Garand](https://sketchfab.com/3d-models/m1-garand-us-rifle-caliber-30-m1-1be4bb0f8c05423abdccb50b779de6e6) by Sky_Hunter, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Main mesh isolated, scaled, repositioned and textures resized in Blender.
 - [Hedgehog Tank Trap and Barbed Wire Obstacles](https://sketchfab.com/3d-models/hedgehog-tank-trap-and-barbed-wire-obstacles-ab5417c63f29402b865016afd2ed2891) by flw_ftw. The isolated, centered obstacle and its retextured form remain under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [Poly Haven](https://polyhaven.com/) CC0 coast_sand_01, coast_sand_rocks_02, aerial_grass_rock, cracked_concrete_wall, rusty_metal_02, overcast_soil_puresky.
 - [Three.js water normals](https://github.com/mrdoob/three.js/blob/dev/examples/textures/waternormals.jpg) and Anton (see public/OFL.txt).
 
-## Local Ranger cast
-
-With the user-supplied [Ranger lineup](https://sketchfab.com/3d-models/us-ranger-infantry-call-of-duty-2-hd-fb2e52e95ed341929ccfdfc0f6cae9b6) by Nazar Okruzhko in the original Downloads folder, run `blender -b --python-exit-code 1 -P tools/ranger.py` before starting Vite. It skins the first figure and retargets Quaternius's CC0 Jog_Fwd_Loop in Blender. The generated figure is local only. Without the source, the game uses its own articulated squad. Keep the local build private until third-party game asset rights are cleared.
-
-The Poly Haven scans sand_rocks_small_01, coast_rocks_05, coastal_cliff_02, coast_land_rocks_03 and wild_rooibos_bush are reduced for real-time rendering and scattered with ThreeNative InstancedModel.
-
-With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs check` for headed WebGPU keyboard tests and screenshots in ~/Downloads/Omaha.
-
-- [M4A3 Sherman DD](https://sketchfab.com/3d-models/m4a3-sherman-dd-d6c852a6a6d84783b445d9b95d08f587) by 42manako, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scaled and shaded as background wrecks.
+- Local cast from the [Ranger lineup](https://sketchfab.com/3d-models/us-ranger-infantry-call-of-duty-2-hd-fb2e52e95ed341929ccfdfc0f6cae9b6) by Nazar Okruzhko and [WW2 German Wehrmacht Soldier](https://sketchfab.com/3d-models/ww2-german-wehrmacht-soldier-8f519608b01247fbb9d7bc119ce961ff) by Tactical_Gamer. Both files declare CC BY 4.0. Figures isolated, skinned and animated with Quaternius CC0 motion clips and custom poses. Keep the local build private until underlying game asset rights are cleared.
+- Poly Haven CC0 scans sand_rocks_small_01, coast_rocks_05, coastal_cliff_02, coast_land_rocks_03 and wild_rooibos_bush are reduced for real-time rendering and scattered with ThreeNative InstancedModel.
+- [M4A3 Sherman DD](https://sketchfab.com/3d-models/m4a3-sherman-dd-d6c852a6a6d84783b445d9b95d08f587) by 42manako, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scaled and shaded for moving vehicles and wrecks.
 - [Normandy bunker](https://sketchfab.com/3d-models/normandy-landing-nazi-artillery-bunker-ww2-8a079581f69440c89ed0d48fa04c21a6) by 3_COSMO_D, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Textures resized for runtime.
 - The local build uses the supplied concrete, sand and stone JPEGs in public/local. The published source defaults to Poly Haven equivalents.
 - The background escort is the sandbox's existing Tripo model from midway-open-pacific/assets/destroyer.hammann.glb. See that game's docs/asset-provenance.md for the source inventory.
@@ -35,10 +28,42 @@ With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs 
 - [Unity Labs Paris](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks) CC0 smoke, flame and explosion sequences. See CREDITS.md.
 - ThreeNative procedural vegetation uses seed 1944 with drygrass, meadowgrass, tussock, thornbush, oak and beech. Terrain uses Poly Haven normal maps and an original packed tile of tracks and wetness.
 
+## Supplied asset inventory
+
+Sources under `~/Downloads/ww2-game/`. A built asset is a processed derivative in `public/`. Local assets stay out of version control. All 30 source files are accounted for.
+
+| Source | Use or reason for exclusion |
+| --- | --- |
+| `fps_animations_sniper_rifle.glb`, `rifle_animated.glb` | Built as `arms.glb` from the movement rig and the second model’s arm. |
+| `m1_garand__us_rifle_caliber_.30_m1.glb` | Built as `prop.glb` and reused by the local cast. |
+| `us_ranger_infantry_-_call_of_duty_2_hd.glb`, `ww2_german_wehrmacht_soldier.glb` | Local Ranger and defender figures. |
+| `lcvp_higgins_boat.glb`, `lcvp_higgins_boat_1945.glb` | Built as `transport.glb` near the player and `landing.glb` for the wider fleet. |
+| `m4a3_sherman_dd.glb`, `ww2_german_tiger.glb` | Built as `wreck.glb` and `armor.glb`. |
+| `normandy_landing_nazi_artillery_bunker_ww2.glb`, `hedgehog_tank_trap_and_barbed_wire_obstacles.glb` | Built as `bunker.glb` and `hedge.glb`. |
+| `trench_set.glb`, `war_props.glb` | Built as `trench.glb` and `props.glb`. One shared set of timbers, bags, drums, fencing, wire and crates. |
+| `ww2_german_transceiver__la6nca.glb`, `wooden_crate.glb` | Built `radio.glb` on a local `crate.glb` at the radio post and church. |
+| `textures/german-concrete-bunker.jpeg`, `textures/sand.jpeg`, `textures/stones.jpeg` | Local concrete, sand and stone surface maps. |
+| `sand_bags.glb`, `sandbag.glb`, `sandbags_-_defense_line.glb` | Omitted to keep a single sandbag material and scale across the defenses. |
+| `pzkpfw_vi_tiger_1.glb` | Omitted as a larger, noncommercial duplicate of the selected model. |
+| `wehrmacht_ofizier.glb`, `zil-130.glb` | No officer role in this mission. The truck is postwar. |
+| `fps_pistol_animations.glb`, `p08_luger_stsndard.glb`, `mp_40_submachine_gun.glb` | The courier has one fixed prop and no alternate first-person rig. The last file also carries a Sketchfab Standard license. |
+| `mkii_grenade.glb`, `rg-42.glb`, `stielhandgranate_ww2_german_grenade.glb` | The cast plays a throw gesture. There is no separate handheld or thrown mesh. |
+
+## Rebuilding local assets
+
+Run these steps in the game folder before starting Vite. Restart Vite after adding files. A production build copies `public/`, including ignored local assets. Keep private builds noncommercial.
+
+1. Keep the supplied GLBs in `~/Downloads/ww2-game/`. Put the four in-place clips from [ThreeNative’s Quaternius release](https://github.com/ThreeNativeHQ/threenative-asset-mcp/releases/tag/animation-assets-v0.8.0) in `public/local/ual/`. Remove the `ual1__in_place__` prefix from `Walk_Loop.glb`, `Idle_Loop.glb` and `Crouch_Idle_Loop.glb`, and the `ual2__in_place__` prefix from `OverhandThrow.glb`. The jog donor lives under `assets/acquisitions/`.
+2. Run `blender -b --python-exit-code 1 -P tools/ranger.py` followed by `blender -b --python-exit-code 1 -P tools/defender.py`. The second bake needs `public/ranger.glb`. It writes `public/local/defender.glb`. Both share eight actions. Without local figures the game uses articulated stand-ins.
+3. For local surfaces, place all three supplied JPEGs together in `public/local/`, changing each extension to `.jpg`. The presence of `sand.jpg` selects the entire set. The optional processed `public/local/crate.glb` replaces a simple stand.
+4. Restore the local ElevenLabs audio as a set under `public/local/`. Use a seamless 16-second `distant.ogg` loop, individual `steps.ogg` and `wade.ogg` footfalls (0.37 and 0.51 seconds), and a 2-second `wireless.ogg` cue. If any is absent, surf and impacts still play. No API key is needed at runtime.
+
+The first-person arm ships prebuilt. Rebuilding requires Blender, `@gltf-transform/core` v4, `@gltf-transform/functions` v4 and `sharp`. Run `blender -b --python-exit-code 1 -P tools/hand.py` followed by `node tools/hand.mjs`. The posed palm and cuff share the animation socket through idle, walk and zoom. Individual fingers keep their pose.
+
 ## Profiling
 
-Run `tools/capture-lock.sh node tools/profile.mjs` with Vite on 127.0.0.1 port 5319. This collects Chrome DevTools CPU profiles, heap usage, rendered geometry and frame intervals in an uncapped 1440×810 Vulkan window on a private virtual display. The ordinary mission test leaves display synchronization enabled.
+With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs check` for headed WebGPU keyboard tests and screenshots in `~/Downloads/Omaha`.
 
-The checked-in first-person arm is prebuilt. To recreate it from the supplied source files, run `blender -b --python-exit-code 1 -P tools/hand.py` and then `node tools/hand.mjs` with glTF Transform core and functions v4 and sharp available. The posed palm and cuff share the animation socket through idle, walk and zoom. Individual fingers keep their pose.
+Run `tools/capture-lock.sh node tools/profile.mjs` with Vite on 127.0.0.1 port 5319. This collects Chrome DevTools CPU profiles, heap usage, rendered geometry and frame intervals in an uncapped 1440×810 Vulkan window on a private virtual display. The ordinary mission test leaves display synchronization enabled.
 
 For a second timing pass without CPU sampling, append `--timing-only` to the profile command. The profiler counts main-camera render callbacks and browser frames with at least one new render. It reports the share of those intervals within 16.67 ms. Neither counter measures physical display presentation.

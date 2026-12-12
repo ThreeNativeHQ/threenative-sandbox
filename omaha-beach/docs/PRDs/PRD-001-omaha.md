@@ -37,3 +37,9 @@ The first-person root drifted by 113 mm under sprint with draw-time camera inter
 ## Inland relay
 
 Capture 49 passed the eight-objective keyboard route, survey, church signal, timeout, restart and pause on NVIDIA WebGPU. The 17 tests include checkpoints, combat states, rock closure and terrain interpolation. The production build passed with third-party export warnings. Live audio produced a peak of 0.382 with active surf, distant battle, water, boots and radio. The optional local sound set used 121 ElevenLabs credits. The alternate uniform plays its own eight retargeted clips. The first blast revision removed white clipping but the closest flash still forms a circle. Whole-map grounding and sustained frame time remain open.
+
+## Village patrols and smoke
+
+Six patrols now move across the three inland villages. Both local rigs pass boot-height tests through all eight states. The countdown ends on the correct 60 Hz tick, and each checkpoint gives the same deadline on first arrival and retry. All 21 tests and the production build pass. The README lists the 18 supplied sources in use and the reasons for setting 12 aside.
+
+A fresh visual review passed the 23 landing-view blast frames from ticks 858–880. Smoke cuts through the initial flame, and the white disc is gone. Secondary flames now fade in for the first 62.5 ms. Arm drift and scan edge checks do not cover every asset from every viewpoint. The game remains below its frame-pacing target. A control with the scene and HUD hidden and zero draw calls measured 20.4 and 35.1 ms p95 in the same virtual display.

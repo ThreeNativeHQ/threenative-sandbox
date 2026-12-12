@@ -21,6 +21,20 @@ test('missed deadline ends run', () => {
   r.advance(100, 0, 0)
   assert.equal(r.status, 'Time expired')
 })
+test('landing and checkpoint deadlines expire on the last 60 Hz tick', () => {
+  for (const checkpoint of [0, 4, 7]) {
+    const previous = new Run()
+    previous.checkpoint = checkpoint
+    previous.status = 'Time expired'
+    const r = previous.retry()
+    const ticks = r.time * 60
+    for (let i = 1; i < ticks; i++) r.advance(1 / 60, 0, 0)
+    assert.equal(r.status, 'Running')
+    r.advance(1 / 60, 0, 0)
+    assert.equal(r.status, 'Time expired')
+    assert.equal(r.time, 0)
+  }
+})
 test('the runner cannot walk through a wreck', () => {
   const r = new Run()
   r.x = 52
@@ -40,7 +54,7 @@ test('radio creates an inland checkpoint and a timed-out runner can resume', () 
   assert.equal(r.status,'Time expired')
   const resumed=r.retry()
   assert.equal(resumed.step,4)
-  assert.ok(resumed.time>=100)
+  assert.equal(resumed.time, 75)
   assert.equal(resumed.status,'Running')
 })
 
@@ -132,4 +146,17 @@ test('shingle sits on the actual triangles of the stretched beach grid', async (
     const hit = new Raycaster(new Vector3(x, 10, z), new Vector3(0, -1, 0)).intersectObject(mesh)[0]
     assert.ok(Math.abs(beachHeight(g, x, z) - hit.point.y) < 1e-6)
   }
+})
+
+test('village relay gives the same deadline on arrival and retry', () => {
+  const r = new Run()
+  r.step = 6
+  ;[r.x, r.z] = route[6]
+  r.advance(1 / 60, 0, 0)
+  assert.equal(r.step, 7)
+  const remaining = r.time
+  r.advance(200, 0, 0)
+  const retry = r.retry()
+  assert.equal(retry.step, 7)
+  assert.equal(retry.time, remaining)
 })

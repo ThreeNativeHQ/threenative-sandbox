@@ -313,8 +313,20 @@ export async function effects(
             x + (j ? Math.sin(j * 2) * 2 : 0) + a,
             y + lift + scale * (0.35 + a * (3.5 + j) - j * 0.34),
             z + (j ? Math.cos(j * 2) * 2 : 0),
-            d, d * (0.85 + j * 0.17), 5 + a * 13, 1.08, 0.78 * (1 - a / 1.45), j * 2.7,
+            d * (j ? 0.68 : 1), d * (0.76 + j * 0.17),
+            6 + (j % 2) + a * 12, 1.08, 0.78 * (1 - a / 1.45) * (j ? Math.min(1, a * 16) : 1), j * 2.7,
           )
+        }
+        // Draw cool cells across the near edge in the same batch as the hot pockets.
+        if (large && age < 0.8) {
+          for (let j = 0; j < 5; j++) {
+            const side = j - 2
+            blast.add(
+              x + side * (1.05 + age), y + 1.6 + Math.sin(j * 4) * 0.51 + age * (2 + j * 0.6),
+              z + 2.3 + Math.cos(j) * 0.5, 3.2 + age * 4, 2.6 + age * 5,
+              15 + age * 10, 1, 0.46 * (1 - age / 0.8), j * 2.1,
+            )
+          }
         }
         const spread = Math.sqrt(age) * scale
         for (let j = 0; j < 12; j++) {

@@ -1,17 +1,25 @@
+import { villages } from './inland-layout.js'
+
+const beachCount = 33
+export const troopCount = beachCount + villages.length * 2
+export const isEnemy = (i) => i < beachCount ? i >= 27 : (i - beachCount) % 2 === 1
+
 function soldier(_, i) {
-  const enemy = i >= 27
-  const x = enemy
+  const enemy = isEnemy(i)
+  const village = villages[Math.floor((i - beachCount) / 2)]
+  const x = village ? village[0] : enemy
     ? [-41, -26, -13, 11, 24, 43][i - 27]
     : i < 4
       ? [-1.06, 1.7, -4.4, 5][i]
       : 85 * Math.sin(i * 43)
-  const z = enemy ? -64 - (i % 3) * 2 : i < 4 ? [21.65, 21, 16, 13][i] : 21 - ((i * 47) % 76)
+  const z = village ? village[1] + (enemy ? -4.5 : 4.5) : enemy ? -64 - (i % 3) * 2 : i < 4 ? [21.65, 21, 16, 13][i] : 21 - ((i * 47) % 76)
   return {
     x,
     z,
     enemy,
+    inland: !!village,
     home: x,
-    line: enemy ? -68 + (i % 5) * 1.25 : -57 + ((i * 7) % 12),
+    line: village ? z : enemy ? -68 + (i % 5) * 1.25 : -57 + ((i * 7) % 12),
     phase: i * 3.94,
     action: enemy ? 'Walk' : 'Run',
     elapsed: 0,
@@ -26,7 +34,7 @@ function soldier(_, i) {
 
 export class Battle {
   time = 0
-  troops = Array.from({ length: 33 }, soldier)
+  troops = Array.from({ length: troopCount }, soldier)
   /** @type {{kind:string,x:number,z:number,time:number}[]} */
   events = []
   volleys = 0
@@ -92,7 +100,14 @@ export class Battle {
 
     for (const t of this.troops) {
       let dx, dz
-      if (time < t.until) {
+      if (t.inland) {
+        t.mode = 'patrol'
+        if (Math.abs(t.x - t.home) > 4.5) t.side = Math.sign(t.home - t.x)
+        dx = t.side
+        // Swing around a player standing in the middle of the square.
+        const blocked = Math.abs(player.x - t.x) < 2.4 && Math.abs(player.z - t.line) < 1.3
+        dz = t.line - t.z + (blocked ? (player.z < t.line ? 1.6 : -1.6) : 0)
+      } else if (time < t.until) {
         t.mode = 'evade'
         dx = t.side
         dz = t.enemy ? -0.5 : 0.5

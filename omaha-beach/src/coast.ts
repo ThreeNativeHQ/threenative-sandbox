@@ -7,7 +7,7 @@ import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { texture, positionWorld, mix, vec3, vec2, uv } from 'three/tsl'
 import { fallen } from './fallen.js'
-import type { Battle } from './battle.js'
+import { type Battle, troopCount, isEnemy } from './battle.js'
 import { fortifications } from './fortifications.js'
 import { createViewmodel } from './viewmodel.js'
 import { scatterCoast } from './foliage.js'
@@ -413,7 +413,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     const torso = new T.Group()
     torso.position.y = 0.85
     b.add(torso)
-    const cloth = i % 2 ? fabric : khaki
+    const cloth = isEnemy(i) ? canvas : i % 2 ? fabric : khaki
     piece(torso, cloth, 0, 0.32, 0, 0.275, 0.435, 0.18, ball)
     piece(torso, leather, 0, 0.08, 0, 0.26, 0.073, 0.19, ball)
     piece(torso, steel, 0, 0.71, -0.056, 0.132, 0.173, 0.134, ball)
@@ -456,14 +456,14 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     vp = new T.Matrix4(),
     bound = new T.Sphere(new T.Vector3(), 1.45)
   const enemyFabric = new Map<T.Material, T.MeshStandardMaterial>()
-  const squad = Array.from({ length: 33 }, (_, i) => {
+  const squad = Array.from({ length: troopCount }, (_, i) => {
     const b = new T.Group()
     scene.add(b)
     const shade = piece(scene, shadowMat, 0, 0, 0, 0.48, 1, 0.52, disc)
 
     const fine: T.Mesh[] = []
     let run
-    const actor = i >= 27 && defender ? defender : ranger
+    const actor = isEnemy(i) && defender ? defender : ranger
     if (actor) {
       const figure = clone(actor.scene)
       figure.rotation.y = Math.PI
@@ -474,7 +474,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
           if (o.geometry.index?.count < 470) fine.push(o)
           o.castShadow = i < 8 && o.geometry.index?.count > 1300
           o.receiveShadow = true
-          if (i >= 27 && !defender) {
+          if (isEnemy(i) && !defender) {
             if (!enemyFabric.has(o.material)) {
               const grey = o.material.clone()
               grey.color.setHex(0x758a99)
@@ -644,6 +644,12 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
       )
     for (const [i, { b, run, shade, fine }] of squad.entries()) {
       const { x, z: p, yaw } = battle.troops[i]
+      // The bluff separates the villages from the beach below.
+      if (camera.position.y < 32 && ((p < -150 && camera.position.z > -60) ||
+          (p > -76 && camera.position.z < -155))) {
+        b.visible = shade.visible = false
+        continue
+      }
       b.position.set(x, ground(x, p) - 0.014, p)
       b.rotation.y = yaw
       bound.center.copy(b.position)

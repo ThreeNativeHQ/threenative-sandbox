@@ -179,6 +179,14 @@ try {
     throw Error('Route blocked before '+step+' at '+JSON.stringify(await page.evaluate(()=>[window.landing.run.x,window.landing.run.z])))
   }
   assert.equal(await page.textContent('h2'),'Survey the coast')
+  await hold('m', 1)
+  await shot('inland-map')
+  await hold('', 1)
+  const pin = await page.locator('#atlas span').nth(3).boundingBox()
+  const diamond = await page.locator('#mark i').boundingBox()
+  assert.ok(pin.y + pin.height < diamond.y, 'lookout name obscures the objective')
+  await hold('m', 1)
+  assert.equal(await page.isVisible('#atlas'), false)
   await walkTo(42,-111,4)
   await hold('e',52)
   await shot('lookout')
@@ -200,7 +208,12 @@ try {
   await shot('burst')
   await hold('', 751)
   await shot('ignition')
-  await hold('', 19)
+  await hold('', 6)
+  for (let tick = 867; tick <= 872; tick++) {
+    await shot('flash-' + tick)
+    await hold('', 1)
+  }
+  await hold('', 7)
   await shot('explosion')
   await hold('', 31)
   await shot('debris')

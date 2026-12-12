@@ -82,7 +82,10 @@ export function channel(
   const slope = small.mul(0.36).add(chop.mul(0.6)).mul(near.mul(0.75).add(0.25))
   const depth = positionWorld.y.sub(positionGeometry.y)
   const shoal = depth.smoothstep(0.01, 0.28)
-  const n = mix(vec3(0, 1, 0.035), sea.normalNode({ point: pt, fade: near }), shoal)
+  const swell = sea.normalNode({ point: pt, fade: near })
+  // At the bluff, filter the regular wave train into broader patches of reflected cloud.
+  const offshore = vec3(wash.x.mul(0.21), 1, wash.y.mul(0.21).add(0.035))
+  const n = mix(vec3(0, 1, 0.035), mix(offshore, swell, near), shoal)
     .add(vec3(slope.x, 0, slope.y))
     .normalize()
   const fresnel = eye.normalize().dot(n).abs().oneMinus().pow(3)
