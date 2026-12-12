@@ -22,6 +22,7 @@ test('a tank traverses its turret onto the target before it fires, and the flash
   assert.ok(fired, 'the lead tank never fired')
   const shell = b.shells.find((s) => Math.abs(s.fromX - fired.x) < 1e-9)
   assert.ok(shell, 'no shell left the muzzle')
+  assert.equal(shell.tank, fired.index)
   const bearing = Math.atan2(shell.x - tank.x, shell.z - tank.z)
   assert.ok(Math.abs(wrap(bearing - tank.turret)) < 0.04, 'fired off the barrel line')
   assert.equal(fired.yaw, tank.turret)

@@ -167,3 +167,14 @@ test('bluff slope tilt never turns the camera past vertical', () => {
     assert.ok(Math.abs(cameraPitch(pitch, 1, grade)) <= 1.48)
   assert.equal(cameraPitch(0.2, 0, 0), 0.2)
 })
+
+test('blast casualties vary with distance, ordinary falls stay intact', () => {
+  const b = new Run().battle
+  const units = b.troops.slice(0, 4)
+  ;[0, .7, 1.3, 2].forEach((d, i) => Object.assign(units[i], { x: 40 + d, z: -20 }))
+  b.strike(40, -20)
+  assert.deepEqual(units.map(t => t.wound), ['burst', 'waist', 'leg', ''])
+  assert.ok(units.every(t => t.down))
+  b.fell(b.troops[5], [1, .3, 0])
+  assert.equal(b.troops[5].wound, '')
+})

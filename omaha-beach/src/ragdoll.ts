@@ -1,3 +1,4 @@
+import { separate } from './trauma.js'
 import { Bone, type BufferGeometry, Group, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three'
 
 type Ground = (x: number, z: number) => number
@@ -6,10 +7,13 @@ type Ground = (x: number, z: number) => number
 // preserve bone lengths directly. The pelvis and trunk tumble as a single body.
 // dx, lift, dz: the launch velocity in m/s, from a blast or a bullet.
 // push moves a point out of solid cover (hulls, walls, boulders) in place.
-export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, lift = 0.15, push?: (p: Vector3) => void) {
+export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, lift = 0.15, push?: (p: Vector3) => void,
+  assets?: Group, wound = '', sideSign = 1) {
   const hips = root.getObjectByName('Hips')!
   if (!(hips instanceof Bone)) return null
   root.updateWorldMatrix(true, true)
+  const damage = assets && wound && root.parent
+    ? separate(root, assets, wound, sideSign, new Vector3(dx, lift, dz)) : null
   const step = 1 / 60
   const initial = hips.position.clone()
   const origin = hips.getWorldPosition(new Vector3())
@@ -131,7 +135,8 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, li
       }
     }
     elapsed += step
-    quiet = points.every(({ p, last }) => p.distanceToSquared(last) < 0.000004) ? quiet + 1 : 0
+    const landed = damage?.step(step, ground, push) ?? true
+    quiet = landed && points.every(({ p, last }) => p.distanceToSquared(last) < 0.000004) ? quiet + 1 : 0
   }
   // Rest when still. The cap only ends a body that never stops, such as one rolling down the bluff.
   const cap = 6
@@ -166,11 +171,14 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, li
       bone.quaternion.copy(parent.invert()).multiply(q)
     }
     root.updateMatrixWorld(true)
-    return quiet >= 10 || elapsed >= cap
+    const settled = quiet >= 10 || elapsed >= cap
+    if (settled) damage?.settle(pelvis.p, ground)
+    return settled
   }
   /** The pelvis in world space, for culling and the contact shadow. */
   fall.center = pelvis.p
   fall.reset = () => {
+    damage?.reset()
     hips.position.copy(initial)
     for (const { bone, rest } of bones) bone.quaternion.copy(rest)
     if (prop) prop.visible = visible!
