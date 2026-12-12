@@ -529,3 +529,15 @@ The regression tests first found steel at (0.765, −0.209), missed the front co
 All 100 tests passed. Adjusted the collision expectations to the actual hull faces and moved the rescue interruption test inland to avoid teleporting into a passing vehicle. The keyboard mission with the optional note passed delivery, timeout, restart and pause. The paced 41.48 m cold crossing under Chromium WebGPU with Store art averaged 60.03 FPS, with 20.2 ms p95 and 32.8 ms worst frame on the virtual NVIDIA display.
 
 Reviewed the four-second crossing clip at twelve points including the hit. The Store build passed its public asset check with existing bundle warnings. Worker 597ad78b served the verified JavaScript. Live Chrome reached the briefing in 2.89 s and passed movement, map, deferred downloads, pause and resume. A stationary five-second sample measured 60.00 FPS. The virtual display does not establish sustained physical frame rates.
+
+## Resizing the coast and culling behind the radio post
+
+A live resize from 1440×810 to 1280×1024 left a 1280×720 canvas and a full-height overlay. The lower sector labels floated in a blank strip. At 1920×810 the canvas grew to 1920×1080 and two labels overlapped. The page now gives the engine canvas a definite height. The overview widens its vertical field of view on narrower screens and caps the label size against screen height.
+
+The new browser `--screens` check reproduced canvas or label failures on the old build. The updated Store build passed at 1024×768, 1280×1024, 1920×810, 1280×720 and 1440×810. Independent review of the narrow and wide captures passed.
+
+The baseline DevTools sweep sampled nine views at 1440×810. Two static batches submitted 215,232 triangles for fallen figures even while facing inland at the radio post. A first trial using smaller spatial cells added eleven calls to the overview. The retained solution includes the two batches and their ground marks in the existing coast visibility check. Tests cover disappearance behind the camera and return at the landing for both public and local models.
+
+In two alternating before and after pairs the post fell from 2.86 million triangles to 2.61 million with no extra overview draws. The four samples finished logging before their capture wrapper exited 143. The shore, stride and radio post stills matched the previous pass pixel for pixel. The complete keyboard mission passed through the family detour, delivery, timeout, restart and pause. All 100 tests passed and the public assets verified in the Store build with the existing bundle warnings.
+
+A clean rerun of the profiler pair confirmed 2,863,168 to 2,614,145 triangles and 245 to 242 calls at the post. Average frame rates remained near 60 and rendered p95 went from 19.1 to 19.9 ms, so this demonstrates reduced geometry only. Live Worker adc69648 served the verified bundle. All five live resizes, deferred requests, movement, pause and resume passed. The stationary virtual display sample measured 60.00 FPS.

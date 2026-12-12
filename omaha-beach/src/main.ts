@@ -131,7 +131,8 @@ class Landing extends Scene<State, undefined> {
     this.focus =
       active && !this.map ? T.MathUtils.damp(this.focus, input.pressed('focus') ? 1 : 0, 16, dt) : 0
     const lens = camera as T.PerspectiveCamera
-    const fov = this.map ? 52 : 68 - Math.max(18 * this.focus, 8 * this.lean, (r.step === 7 ? 42 : 34) * this.reading)
+    // Leave a horizontal margin for Charlie when the map opens on a narrow display.
+    const fov = this.map ? T.MathUtils.radToDeg(2 * Math.atan(Math.tan(26 * Math.PI / 180) * Math.max(1, 1.56 / lens.aspect))) : 68 - Math.max(18 * this.focus, 8 * this.lean, (r.step === 7 ? 42 : 34) * this.reading)
     if (Math.abs(lens.fov - fov) > 0.001) {
       lens.fov = fov
       lens.updateProjectionMatrix()

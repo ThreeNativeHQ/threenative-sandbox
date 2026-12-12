@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Vector3 } from 'three'
+import { Group, Vector3, PerspectiveCamera, DirectionalLight } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { coastVisibility } from '../src/beach.js'
 import { createServer } from 'vite'
 
 test('falling rigs settle on inclined terrain, preserve limbs and reset for replay', async (t) => {
@@ -30,7 +31,16 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
       if (path !== 'public/local/defender.glb') {
         const { fallen } = await server.ssrLoadModule('/src/fallen.ts')
         const beach = new Group()
-        fallen(beach, ground, { scene })
+        const batches = fallen(beach, ground, { scene })
+        assert.equal(batches?.length, beach.children.length)
+        const eye = new PerspectiveCamera(68, 16 / 9, .05, 500)
+        const cull = coastVisibility([], batches, new DirectionalLight())
+        eye.position.set(0, 22, -86)
+        cull(eye)
+        assert.ok(batches.every(mesh => !mesh.visible), 'beach submitted behind the radio post')
+        eye.position.set(0, 1.7, 24)
+        cull(eye)
+        assert.ok(batches.every(mesh => mesh.visible), 'beach missing at landing')
         const lowest = [Infinity, Infinity, Infinity, Infinity]
         for (const mesh of beach.children) {
           if (!mesh.isInstancedMesh) continue

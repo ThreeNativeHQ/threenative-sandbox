@@ -43,6 +43,30 @@ try {
   await hold('m',150)
   await page.waitForTimeout(2200)
   await shot('atlas')
+  if (process.argv.includes('--screens')) {
+    const failures = []
+    for (const [width, height] of [[1024,768],[1280,1024],[1920,810],[1280,720],[1440,810]]) {
+      await page.setViewportSize({width,height})
+      await page.waitForTimeout(500)
+      await shot('atlas-' + width + 'x' + height)
+      const clipped = await page.evaluate(() => {
+        const labels = [...document.querySelectorAll('#atlas span')]
+        const canvas = document.querySelector('canvas')
+        if (canvas.clientWidth !== innerWidth || canvas.clientHeight !== innerHeight)
+          return ['canvas', canvas.clientWidth, canvas.clientHeight]
+        return labels.filter((el, i) => {
+          const r = el.getBoundingClientRect()
+          return r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight ||
+            labels.slice(i+1).some(other => {
+              const b = other.getBoundingClientRect()
+              return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top
+            })
+        }).map(el => el.textContent)
+      })
+      if (clipped.length) failures.push({width,height,clipped})
+    }
+    assert.deepEqual(failures, [], 'clipped or overlapping map labels')
+  }
   await hold('m',150)
   await hold('p',150)
   assert.equal(await button.textContent(),'Resume')

@@ -118,19 +118,19 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
     stains.push(patch)
   }
   // The terrain-conforming patches already shade these stationary figures.
-  for (const { model } of figures) model.build({ parent: scene, receiveShadow: true, castShadow: false })
+  const bodies = figures.flatMap(({ model }) => model.build({ parent: scene, receiveShadow: true, castShadow: false }))
   const geometry = mergeGeometries(stains)
-  scene.add(
-    new T.Mesh(
-      geometry,
-      new T.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        blending: T.MultiplyBlending,
-        premultipliedAlpha: true,
-        depthWrite: false,
-        fog: false,
-      }),
-    ),
+  const decal = new T.Mesh(
+    geometry,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: T.MultiplyBlending,
+      premultipliedAlpha: true,
+      depthWrite: false,
+      fog: false,
+    }),
   )
+  scene.add(decal)
+  return [...bodies, decal]
 }

@@ -503,6 +503,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       receiveShadow: true,
     }))
   }
+  staticMeshes.push(...fallen(scene, ground, ranger))
   const rocks = await scans
   hinterland.add(...roadDetails)
   const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...roadDetails, ...staticMeshes], sun, terrainGrids[2])
@@ -516,7 +517,6 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     sea.setDistance(Math.max(camera.position.y, -camera.position.z))
     cull(camera)
   })
-  fallen(scene, ground, ranger)
   const animateEffects = await effects(scene, ground, wreck.scene, camera, armor.scene)
   const fabric = surface(wall, 0x747158),
     canvas = surface(stone, 0x797254),

@@ -2,6 +2,7 @@
   font-family: Anton;
   src: url(/anton.ttf);
 }
+html, body { height: 100% }
 body {
   margin: 0;
   overflow: hidden;
@@ -221,7 +222,7 @@ main:has(#atlas:not([hidden])) {
 }
 #atlas span:nth-child(n+5) {
   margin-top: max(23px, 3vh);
-  font-size: clamp(8px, .8vw, 14px);
+  font-size: clamp(8px, min(.8vw, 1.43vh), 14px);
   letter-spacing: .06em;
   color: #321b13;
   text-shadow: none;
