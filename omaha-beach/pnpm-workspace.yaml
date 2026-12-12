@@ -1,2 +1,0 @@
-patchedDependencies:
-  three@0.187.0: patches/three@0.187.0.patch
