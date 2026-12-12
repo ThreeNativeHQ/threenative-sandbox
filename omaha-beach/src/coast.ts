@@ -192,7 +192,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
   const scans = scatterCoast(scene, ground, rand, cliffStone)
   const fireTime = uniform(0)
   const country = inland(scene, ground, fireTime)
-  const sea = channel(scene, ripples, sky, ground)
+  const waterline: [number, number][] = []
   // Combine static details by material so a whole row of landing craft shares draw calls.
   const batches = new T.Group()
   const staticMeshes: T.Mesh[] = []
@@ -239,13 +239,21 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       a.position.y = seatHeight(feet, ground) - (z > 0 ? 0.12 : 0)
       // The steel extends below the surface. Shade where each leg enters the sand.
       for (const [fx, fy, fz] of feet) {
-        const depth = ground(fx, fz) - (a.position.y + fy)
+        const sand = ground(fx, fz)
+        if (fz > -4) {
+          // Project each submerged leg to the mean swash level, including the sloping shallows.
+          const level = T.MathUtils.lerp(sand + (fz + 2.24) * 0.033, 0, T.MathUtils.smoothstep(fz, 2, 10))
+          const t = (level - a.position.y) / fy
+          waterline.push([x + (fx - x) * t, z + (fz - z) * t])
+        }
+        const depth = sand - (a.position.y + fy)
         const u = clamp(depth / -fy)
         shadow(fx + (x - fx) * u, fz + (z - fz) * u, 0.74)
       }
       shadow(x, z, 1.48)
     }
   })
+  const sea = channel(scene, ripples, sky, ground, waterline)
   for (let i = 0; i < 1250; i++) {
     const x = rand() * 260 - 130,
       z = -rand() * 95,

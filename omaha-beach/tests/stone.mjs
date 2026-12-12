@@ -461,3 +461,35 @@ test('the bluff hides a whole batch only below its crest and clear of gaps', () 
   cull(camera)
   assert.equal(tree.visible, true)
 })
+
+test('all landing sectors have a fine wave grid and foam around hulls and obstacles', async t => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const { channel, surfDistances } = await server.ssrLoadModule('/src/sea.ts')
+  const { craft } = await import('../src/run.js')
+  const { geometry } = channel(new T.Scene(), new T.Texture(), new T.Texture(), () => 0).mesh
+  assert.ok(geometry.index.count <= 416 * 228 * 6)
+  const p = geometry.attributes.position
+  for (let i = 1; i <= geometry.parameters.widthSegments; i++) {
+    if (p.getX(i) > -185 && p.getX(i-1) < 185)
+      assert.ok(p.getX(i) - p.getX(i-1) < 0.71, 'coarse waves near x=' + p.getX(i))
+  }
+  const legs = [[-126,1],[-124,1],[-125,2]]
+  const { data, width, height } = surfDistances(legs).image
+  const sample = (x,z,c) => data[2*(Math.floor(z*height/48 + height/8)*width + Math.floor((x/416+.5)*width)) + c]
+  for (const [x,z,yaw] of craft) {
+    assert.ok(sample(x,z,0) < 48)
+    assert.ok(Math.abs(sample(x+1.62*Math.cos(yaw),z-1.62*Math.sin(yaw),0)-128) < 8)
+  }
+  for (const [x,z] of legs) assert.ok(sample(x,z,1) < 12)
+  assert.ok(sample(-125,1,1) > 70, 'clear water between steel supports')
+  // Clamp sampling beyond the atlas must extend clear water in all directions.
+  for (let j = 0; j < height; j++) for (const i of [0,width-1]) {
+    const k = 2 * (j * width + i)
+    assert.equal(data[k] + data[k+1], 510)
+  }
+  for (const j of [0,height-1]) assert.ok(data.subarray(j*width*2, (j+1)*width*2).every(v => v === 255))
+})

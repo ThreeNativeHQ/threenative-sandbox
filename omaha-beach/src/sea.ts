@@ -1,4 +1,4 @@
-import { blocks, craft } from './run.js'
+import { craft } from './run.js'
 import * as T from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import {
@@ -17,11 +17,38 @@ import {
 } from 'three/tsl'
 import { WaveField } from '@threenative/core'
 
+// Store signed hull distance and obstacle radius once. Animation only distorts the foam edge.
+const surfWidth = 416, surfDepth = 48, shoreZ = -6
+export function surfDistances(waterline: [number, number][]) {
+  const scale = 8, width = surfWidth * scale, height = surfDepth * scale
+  const data = new Uint8Array(width * height * 2).fill(255)
+  function stamp(x: number, z: number, yaw: number, hull: boolean) {
+    const cx = (x + surfWidth / 2) * scale, cz = (z - shoreZ) * scale
+    const cos = Math.cos(yaw), sin = Math.sin(yaw), radius = (hull ? 9 : 3) * scale
+    for (let j = Math.max(0, Math.floor(cz - radius)); j < height && j <= cz + radius; j++)
+      for (let i = Math.max(0, Math.floor(cx - radius)); i < width && i <= cx + radius; i++) {
+        const dx = (i + 0.5 - cx) / scale, dz = (j + 0.5 - cz) / scale
+        const d = hull
+          ? Math.max(Math.abs(dx * cos - dz * sin) - 1.62, Math.abs(dx * sin + dz * cos) - 5.9) + 2
+          : Math.hypot(dx, dz)
+        const k = 2 * (j * width + i) + (hull ? 0 : 1)
+        data[k] = Math.min(data[k], Math.round(d * (hull ? 255 / 4 : 255 / 3)))
+      }
+  }
+  for (const [x, z, yaw] of craft) stamp(x, z, yaw, true)
+  for (const [x, z] of waterline) stamp(x, z, 0, false)
+  const map = new T.DataTexture(data, width, height, T.RGFormat)
+  map.magFilter = map.minFilter = T.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
 export function channel(
   scene: T.Scene,
   ripples: T.Texture,
   sky: T.Texture,
   ground: (x: number, z: number) => number,
+  waterline: [number, number][] = [],
 ) {
   const sea = new WaveField({
     domainWarp: [
@@ -36,14 +63,16 @@ export function channel(
       { direction: [-0.53, -0.78], wavelength: 1.43, amplitude: 0.019, speed: 3.3, detail: true },
     ],
   })
-  // Keep the shore grid fine enough for breaking waves, stretching only offshore.
-  const geo = new T.PlaneGeometry(2, 2, 416, 228).rotateX(-Math.PI / 2)
+  // Keep two-thirds of a metre between samples out to ±192 m. Stretch beyond the playable coast.
+  const halfWidth = 640 / 3
+  const geo = new T.PlaneGeometry(2, 2, 640, 128).rotateX(-Math.PI / 2)
   const p = geo.attributes.position
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i),
       v = (p.getZ(i) + 1) * 0.5
-    const x = 54 * u + 882 * u ** 7,
-      z = -8 + 58 * v + 861 * v ** 7
+    const edge = Math.max(0, Math.abs(u) - 0.9) * 10
+    const x = halfWidth * u + Math.sign(u) * (936 - halfWidth) * edge ** 3,
+      z = shoreZ + 54 * v + 863 * v ** 11
     p.setXYZ(i, x, ground(x, z), z)
   }
   // From the bluff, sample every second vertex of the same wave field.
@@ -64,7 +93,8 @@ export function channel(
   const storm = clouds.mul(vec3(1.38, 1.47, 1.62))
   dome.colorNode = mix(color(0x939da9), storm, raySky.y.smoothstep(0.012, 0.18))
   const skyMesh = new T.Mesh(new T.SphereGeometry(1250, 40, 24), dome)
-  skyMesh.renderOrder = -10
+  // Depth-test the sky after the opaque landscape.
+  skyMesh.renderOrder = 10
   scene.add(skyMesh)
   const wakes = Array.from({ length: 4 }, () => uniform(new T.Vector2()))
   const water = new MeshBasicNodeMaterial()
@@ -105,33 +135,25 @@ export function channel(
   const lace = depth.add(small.y.mul(0.12)).add(chop.x.mul(0.2)).add(grain.y.mul(0.07))
   const rim = lace.sub(0.021).abs().smoothstep(0.003, 0.025).oneMinus()
   const froth = lace.smoothstep(0.014, 0.115).oneMinus()
-  const bubbles = grain.x.add(small.x).add(chop.y.mul(0.65)).add(wash.y.mul(0.53)).smoothstep(-0.063, 0.112)
-  // Break the wave where it meets each nearby hull.
-  let contact = crest
-  for (const [x, z, yaw] of craft.slice(0, 3)) {
-    const offset = pt.sub(vec2(x, z))
-    const across = offset.dot(vec2(Math.cos(yaw), -Math.sin(yaw))).abs()
-    const along = offset.dot(vec2(Math.sin(yaw), Math.cos(yaw))).abs()
-    const edge = across.sub(1.62).max(along.sub(5.9)).add(chop.x.mul(0.64)).add(wash.y.mul(0.57))
-    contact = contact.add(edge.abs().smoothstep(0.04, 0.64).oneMinus().mul(0.93))
-  }
-  for (const [bx, bz] of blocks) {
-    if (bz < 0 || Math.abs(bx) > 16) continue
-    const edge = pt.sub(vec2(bx, bz)).length().add(chop.x.mul(0.66)).add(wash.y.mul(0.5))
-    contact = contact.add(edge.smoothstep(0.5, 1.53).oneMinus().mul(1.35))
-  }
+  const bubbles = grain.x.add(small.x).add(chop.y.mul(0.65)).add(wash.y.mul(0.53)).smoothstep(-0.09, 0.154)
+  const uv = pt.sub(vec2(-surfWidth / 2, shoreZ)).div(vec2(surfWidth, surfDepth))
+  const distances = texture(surfDistances(waterline), uv).rg
+  const hull = distances.x.mul(4).sub(2).add(chop.x.mul(0.64)).add(wash.y.mul(0.57))
+  const obstacle = distances.y.mul(3).add(chop.x.mul(0.46)).add(wash.y.mul(0.31))
+  let contact = crest.add(hull.abs().smoothstep(0.04, 0.64).oneMinus().mul(0.93))
+    .add(obstacle.smoothstep(0.16, 0.67).oneMinus().mul(1.24))
   for (const wake of wakes) {
     const trail = pt.sub(wake).sub(vec2(0, 0.38))
     const dist = trail.mul(vec2(1, 0.62)).length().add(grain.x.mul(0.44)).add(chop.y.mul(0.66))
     contact = contact.add(dist.smoothstep(0.27, 0.99).oneMinus().mul(1.38))
   }
-  const foam = contact.add(rim.mul(0.74)).add(froth.mul(0.44)).mul(bubbles.mul(1.09).add(0.05)).clamp(0, 0.89)
+  const foam = contact.add(rim.mul(0.74)).add(froth.mul(0.44)).mul(bubbles.mul(0.97).add(0.07)).clamp(0, 0.89)
   const body = mix(color(0x29424a), color(0x486563), shore)
   const ray = reflect(eye.normalize().negate(), n)
   const reflection = texture(sky, equirectUV(vec3(ray.x, ray.y.abs(), ray.z))).rgb.mul(0.89)
   const surface = mix(body, mix(color(0x8e9eac), reflection, near.mul(0.76)), fresnel)
   const shallows = mix(color(0x524a40), surface, shoal.mul(0.68).add(0.32))
-  water.colorNode = mix(shallows, color(0xf0f5f5), foam)
+  water.colorNode = mix(shallows, color(0xf0f5f5).mul(grain.y.mul(0.72).add(0.92)), foam)
   const mesh = new T.Mesh(geo, water)
   scene.add(mesh)
   return {

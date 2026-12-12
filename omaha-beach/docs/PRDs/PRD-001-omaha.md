@@ -383,3 +383,15 @@ The display control submitted only a changing colour clear to a WebGPU canvas. T
 77 tests passed including all 16 landing and relay combinations. The typed build passed with warnings. Headed WebGPU runs passed delivery, pause, timeout and restart from Charlie via Vierville, Fox Red via Colleville and Easy Green via Colleville. Charlie preceded the near-boat swap. Both extreme runs preceded the map label adjustment. The final overview pass checked all eight sectors.
 
 DevTools sampled the actual squads on NVIDIA Turing at 1440 × 810 with browser pacing. Charlie, Easy Green and Fox Red averaged 26.8, 23.2 and 26.6 FPS. P95 render intervals were 44, 71.8 and 52.4 ms. GPU p95 was 6.8, 24.7 and 11.9 ms over 12–13 samples per view. The central start still exceeds the GPU budget on slower frames.
+
+## Surf across eight landings
+
+The old shader checked three landing craft and five obstacles per fragment. A 3328 × 384 two-channel texture now covers all 18 nearshore craft and the submerged supports across the beach. The waterline uses mean swash height, with animated distortion over the stored distances. The first review found foam filling the gap between supports. The follow-up passed after sampling each leg.
+
+The full sea grid fell from 189,696 to 163,840 triangles. Spacing along the coast is now two thirds of a metre throughout the playable strip. The old grid was finer in the centre but stretched to several metres at the outer starts. The sky draws after opaque scenery.
+
+Two interleaved Easy Green profile pairs at 1440 × 810 on NVIDIA Turing averaged 22.7 and 26.0 FPS before, 25.9 and 26.2 FPS after. Median sampled GPU times moved from 2.66 and 2.38 ms to 2.42 and 2.31 ms. GPU p95 moved from 9.21 and 7.14 ms to 6.95 and 7.86 ms. The 45.2–47.4 ms p95 render intervals remain over budget. No sustained 60 FPS claim.
+
+The 78 tests and typed build passed with existing build warnings. The surf test checks all hulls, a three-leg fixture, four texture boundaries, triangle budget and wave spacing. The gallery includes two 24-frame clips sampled at 10 Hz, one near the steel supports and one at Fox Red.
+
+Headed WebGPU completed the central mission via Colleville, including timeout, restart and pause. The gallery now checks 174 stills, five videos and both effect sequences.
