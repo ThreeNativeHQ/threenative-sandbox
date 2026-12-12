@@ -1,3 +1,4 @@
+import {wrecks} from './run.js'
 import * as T from 'three'
 
 
@@ -19,7 +20,7 @@ export function effects(scene:T.Scene,ground:(x:number,z:number)=>number,model:T
  const center=box.getCenter(new T.Vector3())
  model.position.set(-center.x,-box.min.y,-center.z)
  model.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true;o.material.color.multiplyScalar(.43)}})
- const columns=[[-27,-19],[25,-41],[-8,-71],[52,10],[-85,-4],[101,-38],[-38,63],[-101,-57],[134,44]].map(([x,z],idx)=>{
+ const columns=wrecks.map(([x,z],idx)=>{
  const y=Math.max(0,ground(x,z))
  const fire=puff(0xff842d,true)
  fire.position.set(x,y+2.35,z)

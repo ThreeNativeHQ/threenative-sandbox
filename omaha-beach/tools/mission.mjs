@@ -5,6 +5,7 @@ const browser=await chromium.launch({headless:false,args:['--enable-unsafe-webgp
 try{
 const page=await browser.newPage({viewport:{width:1440,height:810}})
 const errors=[]
+await page.routeWebSocket("**",()=>{})
 page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
 page.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(0,400));errors.push(m.text())}})
 await page.route('**/src/main.ts*',async route=>{
@@ -30,15 +31,17 @@ await shot('brief')
 await page.click('button')
 await hold('',65)
 await shot('surf')
+await hold('',12)
+await shot('stride')
 await hold('m',1)
 await shot('map')
 await hold('m',1)
 await hold('p',1)
 assert.equal(await page.textContent('h1'),'Paused')
 await page.click('button')
-for(const [i,[turn,n]] of [[-10,405],[27,664],[-44,568],[35,670]].entries()){
+for(const [i,[turn,n]] of [[-10,405],[27,664],[-44,568],[36,630]].entries()){
  await hold(turn<0?'ArrowLeft':'ArrowRight',Math.abs(turn))
- await hold('w',n)
+ if(i===3){for(const [steps,caption] of [[510,'approach'],[58,'post'],[33,'handoff']]){await hold('w',steps);await shot(caption)}await hold('w',n-601)}else await hold('w',n)
  console.log(i,await page.textContent('h2'),await page.textContent('strong'))
  await shot(['shore','beach','hill','bluff'][i])
 }

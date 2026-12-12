@@ -23,3 +23,6 @@ With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs 
 - [M4A3 Sherman DD](https://sketchfab.com/3d-models/m4a3-sherman-dd-d6c852a6a6d84783b445d9b95d08f587) by 42manako, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scaled and shaded as background wrecks.
 - [Normandy bunker](https://sketchfab.com/3d-models/normandy-landing-nazi-artillery-bunker-ww2-8a079581f69440c89ed0d48fa04c21a6) by 3_COSMO_D, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Textures resized for runtime.
 - The local build uses the supplied concrete, sand and stone JPEGs in public/local. The published source defaults to Poly Haven equivalents.
+- The background escort is the sandbox's existing Tripo model from midway-open-pacific/assets/destroyer.hammann.glb. See that game's docs/asset-provenance.md for the source inventory.
+- [WW2 German Transceiver](https://sketchfab.com/3d-models/ww2-german-transceiver-la6nca-95fd31f16cdd4bc484306cce8cf5dbf2) by patroo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), simplified for the handoff.
+- Local-only [Wooden Crate](https://sketchfab.com/3d-models/wooden-crate-70d7a6a685d04ce7ace7092b2461e1fa) by Be-Ru, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Keep the local build noncommercial.

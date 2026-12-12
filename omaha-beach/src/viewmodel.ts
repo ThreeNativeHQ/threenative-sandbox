@@ -16,7 +16,6 @@ export function createViewmodel(scene: Scene, arms: GLTF, prop: GLTF) {
   const socket = rig.getObjectByName('Body_057')
   if (!socket) throw new Error('Missing first-person prop socket')
   socket.attach(prop.scene)
-  prop.scene.position.y -= .024
   rig.traverse(o => { o.frustumCulled = false })
   const view = new Group()
   scene.add(view)
@@ -35,7 +34,7 @@ export function createViewmodel(scene: Scene, arms: GLTF, prop: GLTF) {
     phase += dt * (7 + run * 2.4 - surf * 1.6)
     const sway = Math.sin(phase) * walk
     const lift = Math.cos(2 * phase) * walk
-    rig.rotation.set(-.04 - run * .14 + surf * .032, Math.PI + .165 + run * .28 + sway * .018, -.06 - run * .41 + sway * .025, 'YXZ')
-    rig.position.set(.14 + sway * .012, -.298 + lift * .009 + surf * .015 - run * .024, -.119)
+    rig.rotation.set(-.242 + run * .09 - surf * .026, Math.PI + .049 + run * .47 + sway * .018, .115 + run * .23 + sway * .025, 'YXZ')
+    rig.position.set(.146 + sway * .012, -.344 + lift * .009 + surf * .012 + run * .027, -.152)
   }
 }

@@ -5,19 +5,29 @@ import {effects} from './effects.js'
 import * as T from 'three'
 import {channel} from './sea.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {blocks,route} from './run.js'
+import {blocks,route,craft} from './run.js'
 
 const {sin,cos,max,min}=Math
 const clamp=(x:number)=>max(0,min(1,x))
+const craters=[[-13,-17,4],[3,-33,3.8],[21,-9,4.4],[-31,-46,4.8],[8,-49,3],[-42,-7,3.2],[34,-38,3.9],[50,-19,4],[-61,-29,3.7]]
+function burnt(x:number,z:number){
+ if(z>0||z< -58||Math.abs(x)>68)return 0
+ let depth=0
+ for(const [a,b,r] of craters){
+ const d=((x-a)**2+(z-b)**2)/(r*r)
+ if(d<1.75)depth+=.78*max(0,1-d)**2-.18*max(0,1-3.2*Math.abs(d-.88))
+ }
+ return depth
+}
 export function ground(x:number,z:number){
  const slope=clamp((-z-61)/36)
- return -z*.041+slope*slope*(3-2*slope)*(14+3*sin(.084*x+.035*z)+1.2*cos(.32*x+.057*z))+
+ return -z*.041-burnt(x,z)+slope*slope*(3-2*slope)*(14+3*sin(.084*x+.035*z)+1.2*cos(.32*x+.057*z))+
  (.24*sin(x*.38+z*.21)+.15*sin(x*.88)*sin(z*.75))*clamp((-z+4)/24)
 }
 export async function coast(scene:T.Scene,camera:T.Camera){
  const gltf=new GLTFLoader(),loader=new T.TextureLoader()
  const ranger=import.meta.env.HAS_RANGERS?await gltf.loadAsync('/ranger.glb'):null
- const [hedge,arms,prop,wreck]=await Promise.all(['hedge','arms','prop','wreck'].map(n=>gltf.loadAsync('/'+n+'.glb')))
+ const [hedge,arms,prop,wreck,bunker,escort,radio]=await Promise.all(['hedge','arms','prop','wreck','bunker','escort','radio'].map(n=>gltf.loadAsync('/'+n+'.glb')))
  const [sky,ripples,sand,grass,rust,wall,stone,shingle]=await Promise.all([
  ...['sky','ripples',import.meta.env.HAS_SAND?'local/sand':'coast_sand_01','aerial_grass_rock','rusty_metal_02',import.meta.env.HAS_SAND?'local/german-concrete-bunker':'cracked_concrete_wall','coast_sand_rocks_02',import.meta.env.HAS_SAND?'local/stones':'coast_sand_rocks_02'].map(n=>loader.loadAsync('/'+n+'.jpg'))
  ])
@@ -52,7 +62,10 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  const u=p.getX(i),v=(1+p.getY(i))*.5
  const x=265*u+600*u**7,z=hi-lo>200?hi-148*v-606*v**8:hi-(hi-lo)*v
  p.setXYZ(i,x,ground(x,z),z)
- const shade=(.55+.45*clamp((-z+1+sin(x*.65+z*.5)*2)/14))*(.93+.07*sin(x*.15+z*.57)*cos(z*.18)+rand()*.04)
+ const field=z<-105?.77+.16*sin(Math.floor((x+.17*z)/49)*13+Math.floor((z-.12*x)/28)*36):1
+ const damage=1-.75*Math.abs(burnt(x,z))
+ const mottling=1+.11*sin(.21*x+sin(z*.54))*cos(.59*z)+.09*cos(.77*x+z*.72)*sin(z*.45)
+ const shade=mottling*damage*field*(.55+.45*clamp((-z+1+sin(x*.65+z*.5)*2)/14))*(.93+.07*sin(x*.15+z*.57)*cos(z*.18)+rand()*.04)
  colors.push(shade,shade,shade)
  g.attributes.uv.setXY(i,x/size,z/size)
  }
@@ -60,13 +73,13 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  const mat=surface(map,tint);mat.vertexColors=true
  const terrain=new T.Mesh(g,mat);terrain.receiveShadow=true;scene.add(terrain)
  }
- const sea=channel(scene,ripples)
+ const sea=channel(scene,ripples,sky)
  // Combine static details by material so a whole row of landing craft shares draw calls.
  const batches=new T.Group()
  const falloff=new Uint8Array(64*64*4)
  for(let i=0;i<4096;i++)falloff.set([255,255,255,255*max(0,1-((i%64-32)**2+((i>>6)-32)**2)/1024)**2],i*4)
  const soft=new T.DataTexture(falloff,64,64);soft.needsUpdate=true
- const shadowMat=new T.MeshBasicMaterial({map:soft,color:0x16151a,transparent:true,opacity:.85,depthWrite:false})
+ const shadowMat=new T.MeshBasicMaterial({map:soft,color:0x16151a,transparent:true,opacity:.5,depthWrite:false})
  const disc=new T.CircleGeometry(1,16).rotateX(-Math.PI/2)
  function shadow(x:number,z:number,r:number){
  const s=piece(batches,shadowMat,x,ground(x,z)+.062,z,r,1,r*.6,disc)
@@ -77,14 +90,23 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  if(!(o instanceof T.Mesh))return
  const g=o.geometry.clone().applyMatrix4(o.matrixWorld).center()
  for(const [x,z] of blocks){
- const a=piece(batches,steel,x,ground(x,z)+.85,z,2,2,2,g)
+ const a=piece(batches,steel,x,ground(x,z)+.71,z,2,2,2,g)
  a.rotation.set(rand()*.3,rand()*6,rand()*.35)
  shadow(x,z,1.6)
  }
  })
  for(let i=0;i<1250;i++){
- const x=rand()*360-180,z=-rand()*95,r=.035+rand()**5*.19
+ const x=rand()*260-130,z=-rand()*95,r=.035+rand()**5*.16
  piece(batches,rock,x,ground(x,z),z,r,r*.65,r*.77,ball).rotation.y=x
+ if(i%17===0)piece(batches,steel,x,ground(x,z),z,r*2,.11,r*17).rotation.set(.14,x,.12)
+ }
+ // Splintered driftwood and shingle accumulate around the impact rims.
+ for(const [cx,cz,r] of craters){
+ for(let j=0;j<72;j++){
+ const a=rand()*Math.PI*2,d=r*(.8+rand()**2*.85),x=cx+d*sin(a),z=cz+d*cos(a)
+ const s=.04+rand()**3*.28
+ piece(batches,rock,x,ground(x,z),z,s*1.2,s*.52,s,ball).rotation.set(rand()*.8,a,rand()*.4)
+ }
  }
  const grassTuft=new T.BufferGeometry()
  const blades=[]
@@ -96,12 +118,19 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  grassTuft.computeVertexNormals()
  const straw=[0x504d34,0x625e42,0x49472c].map(color=>new T.MeshLambertMaterial({color,side:T.DoubleSide}))
  for(let i=0;i<4100;i++){
- const x=rand()*260-130,z=-66-rand()*42,r=.42+rand()*.8
- if(Math.abs(x)>3.5 && sin(x*.63+z*.3)+cos(z*.83)>.1)
+ const x=rand()*260-130,z=-66-rand()*42,r=.24+rand()*.66
+ if(Math.abs(x)>3.5 && sin(x*.63+z*.3)+cos(z*.83)>-.45)
  piece(batches,straw[i%3],x,ground(x,z),z,r,r,r,grassTuft).rotation.y=x
  }
  for(let i=-4;i<=4;i++){
  const x=i*42+sin(i*23)*9,z=-98-5*sin(i*42),y=ground(x,z)
+ if(i!==0){
+ const casemate=bunker.scene.clone()
+ casemate.position.set(x,y-1.7,z)
+ casemate.rotation.y=Math.sin(i*8)*.56
+ casemate.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}})
+ scene.add(casemate)
+ }else{
  piece(batches,concrete,x,y-.4,z,12,2.4,7)
  for(let j=0;j<11;j++){
  const bag=piece(batches,concrete,x+j*.9-4.5,y+.8,z+3.15,.54,.11,.31,ball)
@@ -111,6 +140,7 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  for(let k=-4;k<=4;k++)piece(batches,steel,x+k,y+1.96,z,.18,.22,7.3)
  piece(batches,concrete,x,y+2.6,z,12.5,1.2,7.5)
  for(const side of [-5,5])piece(batches,concrete,x+side,y+1,z,1.6,3,7)
+ }
  for(let j=0;j<22;j++){
  const a=x-20+j*1.8,b=-62+sin(j)
  if(Math.abs(a)>3)piece(batches,concrete,a,ground(a,b)+.38,b,1.77,.8,.76).rotation.z=rand()*.18
@@ -119,11 +149,11 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  function boat(x:number,z:number,angle:number,large=false){
  const b=new T.Group();b.position.set(x,0,z);b.rotation.y=angle;batches.add(b)
  if(large){
- piece(b,grey,0,.5,0,40,3,7)
- piece(b,dark,0,3,0,17,3,5)
- piece(b,grey,2,6,0,5,4,4)
- piece(b,dark,2,10,0,.35,12,.35)
- piece(b,dark,-5,6,0,2,6,2)
+ const ship=escort.scene.clone()
+ ship.rotation.y=1.18+sin(x*5)*.46
+ ship.scale.setScalar(.42+.13*sin(x*.392))
+ ship.position.set(x,-.61,z)
+ scene.add(ship)
  return
  }
  piece(b,dark,0,0,0,3.9,.68,11)
@@ -133,19 +163,30 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  piece(b,dark,s*1.85,2,0,.28,.09,11)
  }
  piece(b,hull,0,1,4,3.8,2,3)
- piece(b,grey,1,2,4,1.4,1.6,2)
+ piece(b,hull,1,2,4,1.4,1.6,2)
  piece(b,dark,1,2.49,3,1.15,.32,.12)
  for(const side of [-1,1]){
  piece(b,steel,side*1.9,1.44,0,.17,.12,11.1)
  piece(b,grey,side*1.88,1.66,3.8,.16,.54,2)
  }
  piece(b,dark,1.3,3,4,.07,3,.07)
+ for(const side of [-1,1])piece(b,dark,1+side*.72,2.47,4,.08,.38,1.45)
+ piece(b,dark,0,1.66,5.56,3.84,.16,.15)
+ for(let j=-2;j<=2;j++)piece(b,steel,j*.72,1.02,5.57,.097,1.48,.075)
+ piece(b,dark,1,2.84,4,1.59,.1,2.18)
  piece(b,steel,0,.13,-6.8,3.7,.16,2.8).rotation.x=-.12
  }
+ for(const [x,z,angle] of craft)boat(x,z,angle)
  for(let i=-9;i<=9;i++){
- if(i%5!==2)boat(i*21+10+sin(i*4)*3,9+rand()*10,rand()*.92-.46)
  boat(i*27+rand()*20,34+rand()*63,rand()-.5)
- boat(i*46,123+rand()*92,rand()-.5,true)
+ if(i%2===0)boat(i*50+sin(i)*26,125+rand()*85,rand()-.5,true)
+ }
+ const foliage=surface(grass,0x524e35)
+ for(let k=0;k<8;k++)for(let j=-80;j<80;j++){
+ const x=j*2.8,z=-121-28*k+x*.12+sin(x*.25)
+ if(sin(x*.075+k)>.2)continue
+ const size=1.85+rand()
+ piece(batches,foliage,x,ground(x,z),z,size,size*(.7+rand()),size,ball)
  }
  batches.updateMatrixWorld(true)
  const groups=new Map<string,T.Mesh[]>()
@@ -196,7 +237,7 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  }
  const squad=Array.from({length:39},(_,i)=>{
  const b=new T.Group();scene.add(b)
- const shade=piece(scene,shadowMat,0,0,0,.85,1,.64,disc)
+ const shade=piece(scene,shadowMat,0,0,0,.58,1,.62,disc)
  const wake=new T.Sprite(new T.SpriteMaterial({map:soft,color:0xe3ecef,opacity:.45,depthWrite:false}))
  scene.add(wake)
  let run
@@ -209,13 +250,34 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  mixer.clipAction(ranger.animations[0]).play()
  run=(_:number,phase:number)=>mixer.setTime((phase+200)*.8/(2*Math.PI))
  }else run=standIn(b,i)
- return {b,run,shade,wake,x:i<4?[-1.06,1.7,-4.4,5][i]:rand()*190-95,z:i<4?[21.65,21,16,13][i]:rand()*76-55}
+ const spray=Array.from({length:7},()=>{
+ const drop=new T.Sprite(new T.SpriteMaterial({map:soft,color:0xe8f1f3,depthWrite:false}))
+ scene.add(drop);return drop
+ })
+ return {b,run,shade,wake,spray,x:i<4?[-1.06,1.7,-4.4,5][i]:rand()*190-95,z:i<4?[21.65,21,16,13][i]:rand()*76-55}
  })
  function shadeGround(x:number,z:number){
  piece(scene,shadowMat,x,ground(x,z)+.04,z,.76,1,.46,disc).rotation.x=.05
  }
+ const crate=import.meta.env.HAS_CRATE?(await gltf.loadAsync('/local/crate.glb')).scene:null
+ function setDown(model:T.Group,x:number,y:number,z:number,width:number){
+ const box=new T.Box3().setFromObject(model),dim=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3())
+ const scale=width/Math.max(dim.x,dim.z)
+ model.position.set(x-center.x*scale,y-box.min.y*scale,z-center.z*scale)
+ model.scale.setScalar(scale)
+ model.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}})
+ scene.add(model)
+ return dim.y*scale
+ }
+ const post=ground(0,-92)
+ const tableHeight=crate?setDown(crate,0,post-.1,-92,1.25)-.1:.8
+ if(!crate)piece(scene,canvas,0,post+.38,-92,1.15,.84,.8)
+ radio.scene.rotation.y=Math.PI
+ setDown(radio.scene,0,post+tableHeight,-92,.88)
+ piece(scene,steel,-.72,post+1.65,-92.5,.045,3.9,.045)
+ piece(scene,khaki,-.72,post+3.25,-92.5,.6,.37,.02)
  const markers=route.slice(0,3).map(([x,z])=>{
- const bag=piece(scene,canvas,+x,ground(+x,+z)+.27,+z,.86,.54,.58)
+ const bag=piece(scene,canvas,+x,ground(+x,+z)+.246,+z,.86,.54,.58);bag.castShadow=true;bag.receiveShadow=true
  for(const s of [-.3,.3]){
  piece(bag,leather,s,0,0,.09,1.05,1.04)
  piece(bag,grey,s,.13,.53,.13,.12,.03)
@@ -232,11 +294,20 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  sea.setTime(t)
  markers.forEach((o,i)=>o.visible=i>=step)
  view(camera,dt,first,moving,sprinting,wading)
- for(const {b,run,shade,wake,x,z} of squad){
+ for(const {b,run,shade,wake,spray,x,z} of squad){
  const phase=t*8+x,a=sin(phase),p=25-((25-z+t*2.45)%84)
  b.position.set(x+sin(t+x)*.42,ground(x,p)-.014,p)
  run(a,phase)
  wake.visible=p>0
+ for(let j=0;j<spray.length;j++){
+ const drop=spray[j]
+ drop.visible=wake.visible
+ if(!drop.visible)continue
+ const q=(t*2.36+j/7)%1
+ const dx=(j%2?1:-1)*(.18+.28*q)
+ drop.position.set(b.position.x+dx,sea.heightAt(b.position.x,p,t)+.29*4*q*(1-q),p+.55*q)
+ drop.scale.set(.045+.055*q,.128,.1);drop.material.opacity=.88*(1-q)
+ }
  if(wake.visible){
  wake.position.set(b.position.x+a*.19,sea.heightAt(b.position.x,p+.24,t)+.03,p+.24)
  wake.scale.set(1.16+.25*Math.abs(a),.23+.4*Math.abs(a),1)
