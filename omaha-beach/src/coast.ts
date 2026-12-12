@@ -1,3 +1,4 @@
+import type { ICtx } from '@threenative/core'
 import { beachHeight } from './beach.js'
 import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
@@ -50,7 +51,8 @@ export function ground(x: number, z: number) {
   const terrace = clamp((15 - Math.abs(x)) / 8) * clamp((-z - 77) / 14) * clamp((z + 119) / 12)
   return height + (17 - height) * terrace * terrace * (3 - 2 * terrace)
 }
-export async function coast(scene: T.Scene, camera: T.Camera) {
+export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>) {
+  const { scene, camera } = ctx
   const gltf = new GLTFLoader(),
     loader = new T.TextureLoader()
   const ranger = import.meta.env.HAS_RANGERS ? await gltf.loadAsync('/ranger.glb') : null
@@ -574,7 +576,7 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
       m[start + 14] = z + offset + q * 0.51
     }
   }
-  const view = createViewmodel(scene, arms, prop)
+  const view = createViewmodel(ctx, arms, prop)
   return (
     t: number,
     dt: number,
@@ -603,7 +605,7 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
       b.rotation.z = 0.025 * sin(t * 2 + x)
     }
     markers.forEach((o, i) => (o.visible = i >= step))
-    view(camera, dt, first, moving, sprinting, wading, focus)
+    view(dt, first, moving, sprinting, wading, focus)
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
       camera.coordinateSystem,

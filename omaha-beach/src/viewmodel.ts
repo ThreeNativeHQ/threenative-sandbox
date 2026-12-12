@@ -1,4 +1,4 @@
-import { AnimationComposer } from '@threenative/core'
+import { AnimationComposer, type ICtx } from '@threenative/core'
 import {
   DataTexture,
   Group,
@@ -9,9 +9,7 @@ import {
   Mesh,
   Vector3,
   type BufferGeometry,
-  type Camera,
   type MeshStandardMaterial,
-  type Scene,
 } from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 
@@ -42,7 +40,8 @@ function weave() {
   return cloth
 }
 
-export function createViewmodel(scene: Scene, arms: GLTF, prop: GLTF) {
+export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>, arms: GLTF, prop: GLTF) {
+  const { scene, camera } = ctx
   const rig = arms.scene
   const samples = ['Idle', 'Walk'].map((suffix) => {
     const clip = arms.animations.find((a) => a.name.endsWith(suffix))
@@ -68,6 +67,7 @@ export function createViewmodel(scene: Scene, arms: GLTF, prop: GLTF) {
       part.material.color.setRGB(0.43, 0.36, 0.34)
       part.material.roughnessMap = null
       part.material.roughness = 0.78
+      part.material.normalScale.setScalar(1.6)
     } else {
       part.material.color.setRGB(3.6, 3.25, 2.8)
       part.material.normalMap = weave()
@@ -82,11 +82,16 @@ export function createViewmodel(scene: Scene, arms: GLTF, prop: GLTF) {
   material.envMap = scene.environment
   material.envMapIntensity = 1.45
   const view = new Group()
-  scene.add(view)
+  view.name = 'FirstPerson'
+  // The engine interpolates the camera after simulation. Inherit that exact draw pose.
+  if (!camera.parent) scene.add(camera)
+  camera.add(view)
   // Put the prop's authored origin in camera space while retaining the animated socket.
   const carry = new Group()
   view.add(carry)
   carry.add(rig)
+  ctx.interpolate(carry)
+  ctx.interpolate(socket)
   rig.updateMatrixWorld(true)
   mesh.matrixWorld.decompose(rig.position, rig.quaternion, new Vector3())
   rig.quaternion.invert()
@@ -96,7 +101,6 @@ export function createViewmodel(scene: Scene, arms: GLTF, prop: GLTF) {
     surf = 0,
     phase = 0
   return (
-    camera: Camera,
     dt: number,
     first: boolean,
     moving: boolean,
@@ -105,8 +109,6 @@ export function createViewmodel(scene: Scene, arms: GLTF, prop: GLTF) {
     focus: number,
   ) => {
     view.visible = first
-    view.position.copy(camera.position)
-    view.quaternion.copy(camera.quaternion)
     walk = MathUtils.damp(walk, moving ? 1 : 0, 9, dt)
     run = MathUtils.damp(run, sprinting && moving ? 1 : 0, 7, dt)
     surf = MathUtils.damp(surf, wading ? 1 : 0, 5, dt)

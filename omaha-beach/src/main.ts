@@ -6,6 +6,10 @@ import { Run, route } from './run.js'
 import { coast, ground } from './coast.js'
 
 const get = (s: string) => document.querySelector<HTMLElement>(s)!
+function labelText(selector: string, value: string) {
+  const element = get(selector)
+  if (element.textContent !== value) element.textContent = value
+}
 const button = document.querySelector('button')!,
   brief = get('#brief'),
   mark = get('#mark')
@@ -37,7 +41,7 @@ class Landing extends Scene<State, undefined> {
     shadowMap.type = T.PCFShadowMap
     const bus = (this.bus = new AudioBus({ camera: ctx.camera }))
     const [tick, sound, boom] = await Promise.all([
-      coast(ctx.scene, ctx.camera),
+      coast(ctx),
       new T.AudioLoader().loadAsync('/surf.ogg'),
       new T.AudioLoader().loadAsync('/boom.ogg'),
     ])
@@ -177,12 +181,12 @@ class Landing extends Scene<State, undefined> {
     const clamp = (a: number) => T.MathUtils.clamp(a, 7, 93)
     mark.style.left = (point.z > 1 ? (point.x > 0 ? 6 : 94) : clamp(50 + 50 * point.x)) + '%'
     mark.style.top = T.MathUtils.clamp(point.z > 1 ? 50 : 50 - 50 * point.y, 17, 81) + '%'
-    get('strong').textContent =
-      (point.z > 1 ? 'TURN · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + ' M'
-    get('h2').textContent = String(label)
-    get('section small').textContent = '0' + (r.step + 1) + '  /  FIELD RUNNER'
-    get('#timer').textContent = this.playing ? Math.ceil(r.time) + ' s' : ''
-    document.querySelector('progress')!.value = r.energy
+    labelText('strong', (point.z > 1 ? 'TURN · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + ' M')
+    labelText('h2', String(label))
+    labelText('section small', '0' + (r.step + 1) + '  /  FIELD RUNNER')
+    labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
+    const stamina = document.querySelector('progress')!
+    if (stamina.value !== r.energy) stamina.value = r.energy
     ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.00485 : r.status === 'Delivered' ? 0.0047 : 0.00685
     this.tick(
       this.clock,

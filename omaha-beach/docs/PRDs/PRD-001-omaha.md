@@ -24,3 +24,12 @@ Uncapped Chrome WebGPU on an RTX 2080 at 1440 × 810 in a private virtual displa
 |post|44.1|80.7|65.3|51.8|
 
 The initial duplicate scene submitted 21.25 million triangles and 1,549 draws. The latest profiled surf averaged 3.34 million and 433. Distant landing craft dropped from 25,184 to 3,531 triangles each, escorts from 22,887 to 3,743. The 60 FPS target remains open.
+
+## Live camera and expanded map
+
+The first-person root drifted by 113 mm under sprint with draw-time camera interpolation. The frozen test had missed this. Parenting the animated group to the camera and interpolating the carry and socket removed the mismatch. The live profile now checks for drift over 0.1 mm. Capture 45 passed both outcomes, rescue and zoom. All six profile views stayed under 0.000001 mm of drift. Frame times still exceed budget.
+
+- [x] Eliminate hand flicker in live walking and sprinting.
+- [ ] Connect the landing, lookout, inland lanes and villages, with checkpoints.
+- [ ] Resolve open scans and floating props, review all supplied assets.
+- [ ] Verify actor animation variety and consistent effects and sound in play.

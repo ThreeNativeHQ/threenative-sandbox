@@ -39,7 +39,7 @@ try {
   const sampleCPU = !process.argv.includes('--timing-only')
   if (sampleCPU) await cdp.send('Profiler.enable')
   await cdp.send('Performance.enable')
-  for (const phase of ['surf', 'sprint', 'overview', 'hill', 'post']) {
+  for (const phase of ['surf', 'walk', 'sprint', 'overview', 'hill', 'post']) {
     if (phase === 'overview' || phase === 'hill') {
       await p.keyboard.down('m')
       await p.waitForTimeout(180)
@@ -56,8 +56,9 @@ try {
       }, phase)
     await p.waitForTimeout(phase === 'surf' ? 4800 : 2400)
     await p.waitForFunction(() => window.ctx.scene.getObjectByName('drygrass')?.stats.pending === 0)
-    if (phase === 'sprint') {
-      await p.keyboard.down('Shift')
+    const moving = phase === 'walk' || phase === 'sprint'
+    if (moving) {
+      if (phase === 'sprint') await p.keyboard.down('Shift')
       await p.keyboard.down('w')
     }
     if (sampleCPU) await cdp.send('Profiler.start')
@@ -66,6 +67,9 @@ try {
         frames = []
       const startZ = window.landing.run.z
       const { scene, camera } = window.ctx
+      const root = scene.getObjectByName('FirstPerson')
+      const relative = camera.matrixWorld.clone()
+      let maxDrift = 0
       const original = scene.onAfterRender
       const intervals = []
       let prev = start,
@@ -78,6 +82,12 @@ try {
       scene.onAfterRender = function (renderer, world, view, target) {
         original.apply(this, arguments)
         if (view !== camera) return
+        // Read the actual interpolated draw pose. Frozen ticks hide camera drift.
+        if (root.visible) {
+          relative.multiplyMatrices(camera.matrixWorldInverse, root.matrixWorld)
+          const e = relative.elements
+          maxDrift = Math.max(maxDrift, Math.hypot(e[12], e[13], e[14]))
+        }
         const now = performance.now()
         intervals.push(now - lastRender)
         lastRender = now
@@ -102,6 +112,7 @@ try {
 
       if (window.landing.run.status !== 'Running') throw Error('Mission ended while sampling')
       return {
+        maxDrift,
         distance: Math.abs(window.landing.run.z - startZ),
         fps: (frames.length * 1000) / (performance.now() - start),
         median: frames[Math.floor(frames.length / 2)],
@@ -114,11 +125,12 @@ try {
       }
     })
     const { profile } = sampleCPU ? await cdp.send('Profiler.stop') : { profile: { nodes: [] } }
-    if (phase === 'sprint') {
+    if (moving) {
       await p.keyboard.up('w')
       await p.keyboard.up('Shift')
-      if (result.distance < 5) throw Error('Sprint did not advance')
+      if (result.distance < 5) throw Error(phase + ' did not advance')
     }
+    if (result.maxDrift > 0.0001) throw Error('First-person camera drift in metres: ' + result.maxDrift)
     if (errors.length) throw new AggregateError(errors)
     const { metrics } = await cdp.send('Performance.getMetrics')
     const hot = profile.nodes

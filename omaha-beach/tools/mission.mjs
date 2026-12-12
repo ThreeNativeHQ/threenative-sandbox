@@ -72,7 +72,18 @@ try {
     'one player rig per scene',
   )
   await page.click('button')
-  await hold('', 65)
+  await hold('', 61)
+  const idleWrites = await page.evaluate(() => {
+    const observer = new MutationObserver(() => {})
+    for (const node of document.querySelectorAll('h2,section small,progress,strong')) {
+      observer.observe(node, { childList: true, attributes: true })
+    }
+    window.clock.fixedStep(4, { render: false })
+    const writes = observer.takeRecords().length
+    observer.disconnect()
+    return writes
+  })
+  assert.equal(idleWrites, 0, 'stationary HUD should retain its text and stamina nodes')
   await shot('surf')
   const armPose = () =>
     page.evaluate(() => {

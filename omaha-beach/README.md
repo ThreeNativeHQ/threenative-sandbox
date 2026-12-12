@@ -39,6 +39,6 @@ With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs 
 
 Run `tools/capture-lock.sh node tools/profile.mjs` with Vite on 127.0.0.1 port 5319. This collects Chrome DevTools CPU profiles, heap usage, rendered geometry and frame intervals in an uncapped 1440×810 Vulkan window on a private virtual display. The ordinary mission test leaves display synchronization enabled.
 
-The checked-in first-person arm is prebuilt. To recreate it from the supplied source files, run `blender -b --python-exit-code 1 -P tools/hand.py` and then `node tools/hand.mjs` with glTF Transform core and functions v4 available. The posed palm and cuff share the animation socket through idle, walk and zoom. Individual fingers keep their pose.
+The checked-in first-person arm is prebuilt. To recreate it from the supplied source files, run `blender -b --python-exit-code 1 -P tools/hand.py` and then `node tools/hand.mjs` with glTF Transform core and functions v4 and sharp available. The posed palm and cuff share the animation socket through idle, walk and zoom. Individual fingers keep their pose.
 
 For a second timing pass without CPU sampling, append `--timing-only` to the profile command. The profiler counts main-camera render callbacks and browser frames with at least one new render. It reports the share of those intervals within 16.67 ms. Neither counter measures physical display presentation.
