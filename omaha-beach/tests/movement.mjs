@@ -110,3 +110,52 @@ test('an outer sector gets the whole beach fight, inside the frontage', async ()
     assert.ok(beach.every((t) => Math.abs(t.x) <= 180))
   }
 })
+
+test('the landing craft is open at the lowered ramp and closed at its sides and stern', async () => {
+  const { craft } = await import('../src/run.js')
+  const [x, z, yaw] = craft[1]
+  const s = Math.sin(yaw), c = Math.cos(yaw)
+  // Hull axes: along the keel toward the stern, and across it.
+  const world = (along, side) => [x + along * s + side * c, z + along * c - side * s]
+  const local = (r) => [(r.x - x) * s + (r.z - z) * c, (r.x - x) * c - (r.z - z) * s]
+  const walk = (along, side, da, ds, ticks = 150) => {
+    const r = new Run()
+    still(r)
+    for (const t of r.battle.troops) t.down = true
+    ;[r.x, r.z] = world(along, side)
+    const [dx, dz] = [da * s + ds * c, da * c - ds * s]
+    for (let i = 0; i < ticks; i++) r.advance(1 / 60, dx, dz)
+    return local(r)
+  }
+  assert.ok(z < 25)
+  // From the middle of the deck out over the bow ramp toward the beach.
+  assert.ok(walk(1, 0, -1, 0, 300)[0] < -6.5, 'the ramp is blocked')
+  // From beside the hull into its side.
+  assert.ok(walk(0, 3.2, 0, -1)[1] >= 2.06 - 1e-6, 'walked in through the side')
+  // From the deck toward the stern.
+  assert.ok(walk(4, 0, 1, 0)[0] <= 6.27 + 1e-6, 'walked out through the stern')
+  // From the deck sideways into the wall.
+  assert.ok(walk(0, 0, 0, 1)[1] <= 1.19 + 1e-6, 'walked out through the side')
+})
+
+test('a moving tank knocks the runner clear; a still hull only blocks', () => {
+  const r = new Run()
+  still(r)
+  for (const t of r.battle.troops) t.down = true
+  const tank = r.battle.tanks[0]
+  r.battle.advance(1 / 60, r)
+  // Just ahead of the bow, on its line of travel (+x).
+  r.x = tank.x + 3.6
+  r.z = tank.z
+  for (let i = 0; i < 6; i++) r.advance(1 / 60, 0, 0)
+  assert.ok(r.vx > 1.5, 'the hull slid past without a shove: ' + r.vx)
+  assert.ok(r.knock > 0)
+  const still2 = new Run()
+  still(still2)
+  for (const t of still2.battle.troops) t.down = true
+  const wreck = still2.battle.tanks[3]
+  still2.x = wreck.x + 3.5
+  still2.z = wreck.z
+  still2.advance(1 / 60, 0, 0)
+  assert.equal(still2.knock, 0)
+})

@@ -81,7 +81,7 @@ test('lookout survey and last transmission require sustained interaction',()=>{
   assert.equal(r.status,'Delivered')
 })
 
-for (const flank of starts.keys()) test('each rescue needs 72 uninterrupted ticks and rewards once at landing ' + flank, () => {
+for (const flank of starts.keys()) test('each rescue needs 72 ticks of aid, an interruption drains it over 0.6 s, and rewards once at landing ' + flank, () => {
   const r = new Run(flank)
   const help = (ticks) => {
     for (let i = 0; i < ticks; i++) r.advance(1 / 60, 0, 0, false, true)
@@ -93,13 +93,17 @@ for (const flank of starts.keys()) test('each rescue needs 72 uninterrupted tick
     help(36)
     assert.equal(r.patient, person)
     assert.ok(Math.abs(r.aid - 0.5) < 1e-6)
+    // Letting go drains the bandage gradually instead of losing all of it.
     r.advance(1 / 60, 0, 0)
-    assert.equal(r.aid, 0)
+    assert.ok(Math.abs(r.aid - (0.5 - 1 / 36)) < 1e-6)
     help(36)
+    assert.equal(person.saved, false)
     // Leave inland to avoid teleporting into the moving vehicle at the waterline.
     r.z -= 4
     help(1)
     assert.equal(r.patient, undefined)
+    assert.ok(r.aid > 0.9)
+    help(36)
     assert.equal(r.aid, 0)
     r.z = person.z
     r.energy = 0.1

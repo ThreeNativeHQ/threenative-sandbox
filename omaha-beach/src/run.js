@@ -63,10 +63,6 @@ for (let i = -18; i <= 18; i++)
   }
 export const blocks = obstacleSites.filter(site => site !== null)
 const solids = blocks.map(([x, z]) => [x, z, 1.17])
-for (const [x, z, angle] of craft)
-  for (let offset = -4; offset <= 4; offset += 2) {
-    solids.push([x + offset * Math.sin(angle), z + offset * Math.cos(angle), 2.2])
-  }
 // Keep the original collision order within each strip, including its two edges.
 const beachRows = Array.from({ length: 12 }, (_, i) => solids.filter(([,z,r]) =>
   z+r >= i*10-70 && z-r <= i*10-60))
@@ -79,6 +75,26 @@ function separate(unit, a, b, radius) {
     unit.x = a + radius * (d ? x / d : 1)
     unit.z = b + radius * (d ? z / d : 0)
   }
+}
+/**
+ * A landing craft as thin side and stern walls with the bow ramp lowered: units walk out over the ramp
+ * and along the deck, but not through the hull. The hull spans -5.94 to 6.83 m along the keel, ±1.75 m wide.
+ */
+function boardCraft(unit, x, z, yaw) {
+  const dx = unit.x - x, dz = unit.z - z
+  if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return
+  const s = Math.sin(yaw), c = Math.cos(yaw)
+  let along = dx * s + dz * c, side = dx * c - dz * s
+  // Each wall is a slab from the inner face (less a shoulder) to the outer face (plus a shoulder).
+  const inner = 1.5 - 0.31, outer = 1.75 + 0.31, stern = 6.83
+  if (along > -5.94 && along < stern + 0.31 && Math.abs(side) > inner && Math.abs(side) < outer) {
+    const sign = Math.sign(side) || 1
+    side = Math.abs(side) - inner < outer - Math.abs(side) ? sign * inner : sign * outer
+  } else if (Math.abs(side) < outer && along > stern - 0.25 - 0.31 && along < stern + 0.31) {
+    along = along - (stern - 0.56) < stern + 0.31 - along ? stern - 0.56 : stern + 0.31
+  } else return
+  unit.x = x + along * s + side * c
+  unit.z = z + along * c - side * s
 }
 function avoid(unit, tanks) {
   // The imported concrete shell reaches 6.54 m. The central post has its own rectangular walls.
@@ -93,6 +109,7 @@ function avoid(unit, tanks) {
   }
   const row = beachRows[Math.floor((unit.z + 70) / 10)]
   if (row) for (const s of row) separate(unit, s[0], s[1], s[2])
+  if (unit.z > 0) for (const [x, z, yaw] of craft) boardCraft(unit, x, z, yaw)
   for (const tank of tanks) {
     const dx = unit.x - tank.x, dz = unit.z - tank.z
     if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue
@@ -105,6 +122,13 @@ function avoid(unit, tanks) {
     const b = endGap < sideGap ? 0 : sideGap * (Math.sign(side) || 1)
     unit.x += a*s + b*c
     unit.z += a*c - b*s
+    // A moving hull does not slide the runner aside gently: it knocks him clear, with a short lockout.
+    if (tank.speed > 0.1 && unit.knock !== undefined) {
+      const n = Math.hypot(a*s + b*c, a*c - b*s) || 1
+      unit.vx = 3.2 * (a*s + b*c) / n
+      unit.vz = 3.2 * (a*c - b*s) / n
+      unit.knock = Math.max(unit.knock, 0.2)
+    }
   }
 }
 // Shot heights of low solids, so bullets pass over benches, walls, graves and tables.
@@ -232,6 +256,8 @@ export class Run {
   ground = undefined
   /** Water depth at the runner, metres. */
   depth = 0
+  /** The patient the aid progress belongs to. */
+  aidFor = undefined
   /** Where the loudest recent blast came from, for the shock bearing. */
   shockFrom = [0, 0]
   /** Ground-control lockout after a blast shove, in seconds. */
@@ -424,7 +450,12 @@ export class Run {
     const amplitude = Math.min(1, distance / Math.max(0.001, dt * 3.8)) * (fast ? 0.041 : 0.027)
     this.bob += (amplitude - this.bob) * (1 - Math.exp(-14 * dt))
     const patient = aidHeld && this.patient
-    this.aid = patient ? this.aid + dt / 1.2 : 0
+    // Letting go drains the bandage over 0.6 s instead of losing it at once. Progress belongs to one patient.
+    if (this.patient && this.patient !== this.aidFor) {
+      this.aid = 0
+      this.aidFor = this.patient
+    }
+    this.aid = patient ? this.aid + dt / 1.2 : Math.max(0, this.aid - dt / 0.6)
     if (patient && this.aid >= 1 - 1e-9) {
       patient.saved = true
       this.aid = 0

@@ -67,8 +67,15 @@ export function reinforcements(
   const bounds = new T.Box3(new T.Vector3(-4, -1, -67), new T.Vector3(158, 7, 6))
   const body = new T.Object3D()
   const transform = new T.Matrix4()
+  let appear = 0, last = 0
   return (t: number, camera: T.Camera, frustum: T.Frustum) => {
-    group.visible = camera.position.y > 12 && camera.position.z < -80 && frustum.intersectsBox(bounds)
+    // A jump in time (a retry, a first frame) counts as one short step.
+    const dt = t - last >= 0 && t - last < 0.1 ? t - last : 0.1
+    last = t
+    // From the bluff top the far runners grow in and out over 0.8 s instead of popping at the threshold.
+    const wanted = camera.position.y > 12 && camera.position.z < -80
+    appear = wanted ? Math.min(1, appear + dt / 0.8) : Math.max(0, appear - dt / 0.8)
+    group.visible = appear > 0 && frustum.intersectsBox(bounds)
     if (!group.visible) return
     for (let n = 0; n < count; n++) {
       const lane = Math.floor(n / 8)
@@ -79,9 +86,10 @@ export function reinforcements(
       avoidRocks(point)
       const { x, z, yaw } = point
       const y = ground(x,z)
-      shade.setMatrixAt(n, transform.makeScale(0.82, 1, 0.52).setPosition(x, y+0.045, z))
+      shade.setMatrixAt(n, transform.makeScale(0.82 * appear, 1, 0.52 * appear).setPosition(x, y+0.045, z))
       body.position.set(x, y-0.015, z)
       body.rotation.y = yaw
+      body.scale.setScalar(appear)
       body.updateMatrix()
       const pose = poses[Math.floor(t * 29 + n * 6.3) % poses.length]
       meshes.forEach(({ mesh, offset }, i) => mesh.setMatrixAt(offset + n, transform.multiplyMatrices(body.matrix, pose[i])))

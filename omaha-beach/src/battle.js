@@ -97,6 +97,8 @@ export class Battle {
       destroyedAt: -100,
       next: 3 + i * 2.5,
       firedAt: -100,
+      /** Ground speed this step, m/s. A moving hull shoves the runner. */
+      speed: 0,
     }))
     for (const t of this.tanks) t.turret = t.yaw
   }
@@ -277,10 +279,13 @@ export class Battle {
       }
     }
     for (const t of this.tanks) {
+      t.speed = 0
       if (!t.hp) continue
+      const [px, pz] = [t.x, t.z]
       if (t === this.tanks[0]) t.x = Math.min(crossingEnd, t.x + 1.02 * dt)
       else if (t.enemy) t.x = Math.min(-8, t.x + 0.8 * dt)
       else t.z = Math.max(t.x < 0 ? -21 : -46, t.z - 0.8 * dt)
+      t.speed = Math.hypot(t.x - px, t.z - pz) / dt
       const target = this.tanks.find((other) => other.enemy !== t.enemy && other.hp)
       const rivals = t.enemy ? allies : this.troops.slice(27, 33).filter((r) => !r.down)
       const rival = rivals[this.volleys % Math.max(1, rivals.length)]

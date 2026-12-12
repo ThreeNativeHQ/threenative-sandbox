@@ -144,7 +144,8 @@ export async function fortifications(
       const back = toe && k % 2 ? 1.3 : 0
       const z = contour(x, back)
       if (Math.abs(x) < 8 || exitDistance(x, z) < 7 || bunkerBerm(x, z) > 0.2 || inRock(x, z, 1.4)) continue
-      if (toe && k % 3 === 1) {
+      // Every sixth section: the coils stay visible and the opening view stays inside its 3.0 M triangle budget.
+      if (toe && k % 6 === 1) {
         const coil = wire(x + 0.4, ground(x, z) + 0.35, z + 0.5, 0.3 * Math.sin(k * 7.1))
         coil.rotation.x = 0.45 * Math.sin(k * 3.3)
         coil.rotation.z = 0.3 * Math.sin(k * 5.7)

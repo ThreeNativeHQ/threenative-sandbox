@@ -22,8 +22,8 @@ Source: `docs/mechanics-audit-2026-12-12.md`. Each fix has a red-green test in `
 
 ## Tier 3 — movement, AI, HUD, audio
 - [x] 3.1 Cover drag in `src/cover.js`: sea wall 0.35, wire belts and beach wire 0.3 (same gaps as the renderer), hedges 0.45, rubble 0.6. Oak trunks block. Sandbags stay walk-over: they are knee-high.
-- [x] 3.2 Duck keeps prone, no prone past 0.3 m of water, `Run.depth` from the terrain feeds wading speed, wading cue and footsteps, low-stamina class, uphill speed loss, shuffle while using, two-pass avoid, corpses do not block, shared runner-soldier shove, stride from accepted travel. Smooth aid decay rejected: `tests/run.mjs` locks 72 uninterrupted ticks by design.
-- [x] 3.3 Soldiers shoot the nearest opponent (Germans count the runner) after the RTCW reaction delay, with flash, tracer, crack and dirt strikes. Hits drop soldiers or shove the runner. Grenades fly, lie and burst on a 4 s fuse. Village pairs trade suppressing fire only. Turret aim and cannon sound came with the tank fix. Reinforcement imposters keep the hard gate: they show only from the bluff top, 60 m and more away, and a fade costs a transparent instanced pass.
+- [x] 3.2 Duck keeps prone, no prone past 0.3 m of water, `Run.depth` from the terrain feeds wading speed, wading cue and footsteps, low-stamina class, uphill speed loss, shuffle while using, two-pass avoid, corpses do not block, shared runner-soldier shove, stride from accepted travel. Aid drains over 0.6 s when interrupted and belongs to one patient. Landing craft are thin side and stern walls with the bow ramp open. A moving hull knocks the runner clear (3.2 m/s, 0.2 s lockout).
+- [x] 3.3 Soldiers shoot the nearest opponent (Germans count the runner) after the RTCW reaction delay, with flash, tracer, crack and dirt strikes. Hits drop soldiers or shove the runner. Grenades fly, lie and burst on a 4 s fuse. Village pairs trade suppressing fire only. Turret aim and cannon sound came with the tank fix. Reinforcement imposters grow in and out over 0.8 s at the bluff-top gate.
 - [x] 3.4 Outer sectors get the whole beach fight (allies and the German line), folded inside the frontage. Barrage and casemates follow the runner. The tanks stay: they are scenery placed with the wrecks.
 - [x] 3.5 Copied toast stays 2 s; the family note reads without Q (bonus once); notes and ledger read within 2.3 m of the paper, not from the far wall; aid pose for every patient; keyed-tone fallback without the wireless file; kit buckles at the aid post; resume keeps the indoor volume; arrows locked under the map; sectors stay offered after a checkpoint timeout. The shock bearing came in Tier 1.
 
@@ -32,4 +32,4 @@ Source: `docs/mechanics-audit-2026-12-12.md`. Each fix has a red-green test in `
 
 ## Notes
 - The muzzle flash and smoke in `src/viewmodel.ts` still read last frame's rifle matrix. That file belongs to the viewmodel lane.
-- The frozen-surf cap in `tools/mission.mjs` (3.0 M triangles) fails at 3.01 M after commits 852c8b6 and 36b029b (beach debris, wire mass).
+- The frozen-surf cap in `tools/mission.mjs` (3.0 M triangles) failed at 3,011,166 after commits 852c8b6 and 36b029b. Loose toe-belt coils now sit on every sixth section, and the committed mission passes headed.
