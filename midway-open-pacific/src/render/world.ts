@@ -1365,7 +1365,7 @@ export class WorldView {
     this.sun.target.updateMatrixWorld(true);
     this.scene.updateMatrixWorld(true);
     try {
-      renderer.render(this.scene, camera);
+      renderer.render!(this.scene, camera);
     } catch {
       // A warm render that throws has still compiled what it reached; it must never stop the game.
     } finally {

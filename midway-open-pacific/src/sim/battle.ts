@@ -941,6 +941,8 @@ function deckHasWork(air: CarrierAir): boolean {
  * and `kind` is the *classification* unless somebody actually identified the ship.
  */
 export interface IReport extends Contact {
+  /** A report never carries a hull's surfaced state; the briefing reads it as absent. */
+  surfaced?: boolean;
   name: string;
   kind: string;
   time: number;
