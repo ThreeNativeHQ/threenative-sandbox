@@ -16,6 +16,7 @@ import {
   normalWorldGeometry,
   positionWorld,
   texture,
+  uniform,
   vec2,
   vec3,
 } from 'three/tsl'
@@ -219,6 +220,7 @@ export const roofFires: number[][] = []
 export async function inland(
   scene: T.Scene,
   ground: (x: number, z: number) => number,
+  fireTime = uniform(0),
 ) {
   const group = new T.Group()
   group.name = 'Inland'
@@ -311,13 +313,19 @@ export async function inland(
   const stain = texture(render, face.mul(vec2(0.67, 0.17))).r
   const damp = p.y.add(stain.mul(1.35)).smoothstep(22.38, 23.57).mul(0.47).add(0.53)
   const moss = mix(vec3(0.55,0.61,0.38), vec3(1), damp.mul(2.2).sub(1.2).clamp())
-  const rubble = texture(stone, stoneUV).rgb.mul(moss).mul(damp)
+  // Smoke stains rise from the broken bays and widen towards the eaves.
+  const fromBay = p.xz.sub(vec2(-126.2, -203.5)).length()
+    .min(p.xz.sub(vec2(18.16, -240)).length())
+  const sootEdge = fromBay.add(stain.mul(1.54)).add(lime.r.mul(0.86)).sub(p.y.sub(24).mul(0.13))
+  const scorched = sootEdge.smoothstep(0.76, 2.38).oneMinus()
+    .mul(p.y.add(stain).smoothstep(23.2, 24.55)).mul(-0.88).add(1)
+  const rubble = texture(stone, stoneUV).rgb.mul(moss).mul(damp).mul(scorched)
   const masonry = new MeshStandardNodeMaterial({ roughness: 0.92 })
   masonry.colorNode = rubble.mul(lime.r.mul(1.55).add(0.72))
   masonry.normalNode = normalMap(texture(stoneN, stoneUV), vec2(0.9))
   const facade = new MeshStandardNodeMaterial({ roughness: 0.95 })
   const wash = lime.r.smoothstep(0.18, 0.33)
-  facade.colorNode = mix(rubble.mul(0.76), lime.mul(1.48).mul(damp), wash)
+  facade.colorNode = mix(rubble.mul(0.76), lime.mul(1.48).mul(damp).mul(scorched), wash)
   facade.normalNode = normalMap(texture(stoneN, stoneUV), vec2(wash.mul(-0.7).add(0.96)))
   const shingles = new MeshStandardNodeMaterial({ roughness: 0.74 })
   const sidePitch = n.x.abs().greaterThan(n.z.abs())
@@ -355,7 +363,7 @@ export async function inland(
   const shine = ray.y.smoothstep(-0.05, 0.45).mul(0.36).add(0.048)
   glazing.emissiveNode = sky.mul(shine).mul(reveal.mul(0.7).add(0.3)).mul(grit.add(0.56))
   const ashlar = new MeshStandardNodeMaterial({ roughness: 0.84 })
-  ashlar.colorNode = lime.mul(rubble.r.mul(1.13).add(1.1))
+  ashlar.colorNode = lime.mul(rubble.r.mul(1.13).add(1.1)).mul(scorched)
   ashlar.normalNode = normalMap(texture(stoneN, stoneUV), vec2(0.34))
   const block = new T.BoxGeometry()
   const foundation = block.clone(),
@@ -473,6 +481,16 @@ export async function inland(
   soot.emissiveNode = rubble.mul(vec3(0.26,0.098,0.028)).mul(edge.x.smoothstep(0,0.063)).div(dist.mul(4).add(0.065))
   soot.normalNode = masonry.normalNode
   finishes.set(chimney, soot)
+  // Charred openings share a single draw. The uneven glow falls away inside the jambs.
+  const breach = block.clone()
+  const embers = new MeshBasicNodeMaterial()
+  embers.name = 'Scorched windows'
+  const heat = lime.r.mul(1.7).add(stain.mul(0.85)).add(uv().y.mul(0.31)).smoothstep(0.32, 1.15)
+  const wave = fireTime.mul(8).add(p.x.mul(4)).add(p.y)
+  const flicker = wave.sin().mul(0.18).add(wave.mul(2.7).sin().mul(0.1)).add(0.68)
+  embers.colorNode = vec3(0.015, 0.009, 0.006).add(
+    vec3(0.72, 0.145, 0.019).mul(heat.pow2()).mul(flicker).mul(reveal).mul(edge.x.smoothstep(0, 0.42)))
+  finishes.set(breach, embers)
   // Gather the linen at the tie, leaving the hem free to flare over the sill.
   const panel = new T.PlaneGeometry(1, 1, 24, 10)
   const folds = panel.attributes.position
@@ -547,6 +565,16 @@ export async function inland(
       disc(0.07, 0.78, 0xcab798)
     }
     piece(left + 0.097, y + 1.66, z, 0.042, 0.032, 2, oak, 0, joinery)
+    // A peg rail with blackened copper pans beside the plate rack.
+    const rack = z + (x > 0 ? 1.84 : -1.75)
+    piece(left + 0.042, y + 1.87, rack, 0.066, 0.105, 1.06, oak, 0, joinery)
+    for (const i of [-1, 0, 1]) {
+      const at = rack + i * 0.34, size = 0.265 + i * 0.055, length = 0.37 + i * 0.067
+      piece(left + 0.106, y + 1.87, at, 0.10, 0.023, 0.023, dark, 0, joinery)
+      piece(left + 0.11, y + 1.89 - length / 2, at, 0.022, length, 0.04, iron, 0, trim)
+      piece(left + 0.105, y + 1.89 - length, at, size, 0.09, size, 0xb07347, Math.PI / 2, round, Math.PI / 2)
+      piece(left + 0.151, y + 1.89 - length, at, size * 0.82, 0.008, size * 0.82, 0x51392d, Math.PI / 2, round, Math.PI / 2)
+    }
     // Small carved cross beside the hearth.
     piece(x + 1.58, y + 1.78, back + 0.024, 0.066, 0.53, 0.048, dark, 0, joinery)
     piece(x + 1.58, y + 1.87, back + 0.025, 0.34, 0.065, 0.05, dark, 0, joinery)
@@ -594,10 +622,20 @@ export async function inland(
       piece(cx, y + 1.1, cz + sign * (cd - 0.055), cw * 2, 2.12, 0.11, dark, 0, joinery)
     piece(cx + 0.3, y + 1.1, cz, 0.11, 2.12, cd * 2, dark, 0, joinery)
     piece(cx, y + 0.5, cz, 0.64, 0.85, cd * 2, oak, 0, joinery)
+    for (const sign of [-1, 1]) {
+      piece(cx - 0.33, y + 0.52, cz + sign * 0.54, 0.04, 0.70, 1.06, dark, 0, joinery)
+      piece(cx - 0.35, y + 0.52, cz + sign * 0.54, 0.022, 0.57, 0.92, oak, 0, joinery)
+      piece(cx - 0.38, y + 0.69, cz + sign * 0.11, 0.054, 0.05, 0.05, 0xc09858, 0, trim)
+    }
     for (let i = 0; i <= 3; i++) {
       const shelf = y + 0.94 + 0.41 * i
       piece(cx, shelf, cz, 0.74, 0.07, cd * 2, oak, 0, joinery)
       if (i === 3) break
+      // Lidded stoneware in the gaps left by the books.
+      const jar = cz + (i === 0 ? 0.64 : -0.71), height = 0.192 + 0.024 * i
+      piece(cx - 0.16, shelf + 0.035 + height / 2, jar, 0.20, height, 0.20, cream, 0, round)
+      piece(cx - 0.16, shelf + 0.046 + height, jar, 0.216, 0.024, 0.216, rim, 0, round)
+      piece(cx - 0.16, shelf + 0.074 + height, jar, 0.05, 0.032, 0.05, rim, 0, round)
       for (let j = 0; j < 8; j++) {
         const height = 0.19 + 0.13 * Math.sin(x + 13 * j + 2 * i) ** 2
         piece(cx - 0.13, shelf + 0.035 + height / 2, cz + (j - 3.5) * 0.098 + 0.48 * (i - 1),
@@ -755,7 +793,8 @@ export async function inland(
             cy = y + level + (door ? 1 : 1.71)
           const out = (d: number) => edge + sign * d
           const top = cy + (door ? 1.18 : 0.77)
-          const frame = 0xeadfc9
+          const broken = burning && sign === 1 && bay === -1
+          const frame = broken ? 0x483629 : 0xeadfc9
           const open = room && level === 0
           if (open && door && sign < 0) continue
           if (!open) piece(
@@ -765,9 +804,9 @@ export async function inland(
             1.16,
             door ? 2.36 : 1.54,
             0.11,
-            door ? 0xad8263 : glass,
+            door ? 0xad8263 : broken ? (level ? 0xffffff : 0xcba890) : glass,
             0,
-            door ? joinery : panes,
+            door ? joinery : broken ? breach : panes,
           )
           piece(cx, top + 0.105, out(0.12), 1.63, 0.21, 0.44, sill, 0, corner)
           piece(cx, top - 0.018, out(0.112), 1.17, 0.042, 0.13, 0x524b40, 0, joinery)
@@ -788,10 +827,18 @@ export async function inland(
             for (const dy of [-0.62, 0.62])
               piece(cx, cy + dy, out(0.13), 1.06, 0.1, 0.06, 0x775941, 0, joinery)
           } else {
-            piece(cx, cy, out(0.122), 0.054, 1.54, 0.063, frame)
-            for (const dy of [-0.26, 0.26]) piece(cx, cy + dy, out(0.122), 1.12, 0.032, 0.06, frame)
+            if (broken) {
+              // Only the ends of the charred casement survive under the roof breach.
+              piece(cx, cy + 0.51, out(0.122), 0.054, 0.52, 0.063, frame)
+              piece(cx + (level ? -0.33 : 0.33), cy - 0.26, out(0.122), 0.46, 0.039, 0.06, frame)
+              piece(cx, cy - 0.64, out(0.122), 0.054, 0.26, 0.063, frame)
+            } else {
+              piece(cx, cy, out(0.122), 0.054, 1.54, 0.063, frame)
+              for (const dy of [-0.26, 0.26]) piece(cx, cy + dy, out(0.122), 1.12, 0.032, 0.06, frame)
+            }
             piece(cx, cy - 0.84, out(0.15), 1.6, 0.14, 0.46, sill)
             for (const side of [-1, 1]) {
+              if (broken && side === 1) continue
               const swing = 0.07 + 1.28 * Math.sin(cx * 9 + cy + side * 2 + z) ** 8
               const angle = -side * sign * swing
               const sx = cx + side * (0.74 + 0.27 * Math.cos(swing))

@@ -124,15 +124,18 @@ export function dressVillage(
   ]) {
     for (let i = 0; i < 46 * radius; i++) {
       const dx = (rand() * 2 - 1) * radius, dz = rand() ** 2 * radius * 0.81
-      const size = (0.035 + 0.19 * rand() ** 2) * (1 - 0.62 * dz / radius)
+      const heap = radius > 2 && Math.abs(dx) + dz < 1.45
+      const size = (0.035 + (heap ? 0.47 : 0.19) * rand() ** 2) * (1 - 0.62 * dz / radius)
       site(x + dx, z + dz, rand() * Math.PI)
       const tile = i % 3 === 0
-      stone(0, 0, 0, size, size * (tile ? 0.18 : 0.81), size * 0.73,
+      stone(0, heap ? size * (tile ? 0.06 : 0.28) : 0, 0, size, size * (tile ? 0.18 : 0.81), size * 0.73,
         tile ? 0x625958 : i % 4 ? 0xb1a593 : 0x805042, rand() - 0.5, 0, rand() - 0.5)
     }
     if (radius > 2) for (let i = 0; i < 6; i++) {
       site(x + rand() * 2 - 1, z + rand(), rand() - 0.5)
-      plank(0, 0.046, 0, rand() * 1.57 + 0.63, 0.117, 0.139, i % 2 ? 0x43332a : 0x674934, 0, 0, 0.1 * rand())
+      const length = rand() * 1.57 + 0.63, roll = 0.36 * rand()
+      plank(0, 0.045 + length * Math.sin(roll) / 2, 0, length, 0.117, 0.139,
+        i % 2 ? 0x43332a : 0x674934, 0, 0, roll)
     }
   }
   finish.forEach((build) => build())

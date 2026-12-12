@@ -126,12 +126,11 @@ def bake(name, path, end):
         rotate("Chest",chest_q,frame)
         # The two grips stay fixed in prop space. Solve the elbows rather than
         # changing the whole sleeve as the prop moves into the raised pose.
-        slope = .015 + lean - kick if aim else -.22
-        axis = yaw(-2.78 if aim else -2.22) @ pitch(slope)
-        origin = Vector((-.18,-1.65,5.98) if aim else (.06,-1.30,4.84))
+        slope = .015 + lean - kick if aim else -.48
+        axis = yaw(-2.78) @ pitch(slope)
+        origin = Vector((-.18,-2.28,5.98) if aim else (-.18,-2.13,4.92))
         if aim:
             origin.z += .45*(lean-.09)
-            origin.y += kick
         carry = rotate("Carry", axis, frame)
         pivot = carry.bone.head_local
         carry.location = carry.bone.matrix_local.to_quaternion().inverted() @ (origin-pivot+axis@pivot)
@@ -143,7 +142,7 @@ def bake(name, path, end):
             rotate(f"Shin{s}",pitch((shin-thigh)*.85),frame)
             upper, fore, hand = [rig.data.bones[f"{n}{s}"] for n in ("Arm","Fore","Hand")]
             shoulder = upper.head_local
-            palm = origin + axis @ Vector((-.03,-.83,-.08) if s<0 else (-.03,.27,-.035))
+            palm = origin + axis @ Vector((-.03,-.83,-.08) if s<0 else (-.03,-.18,-.035))
             # Place the wrists on either side of the chest, with the fingers wrapping under.
             grip = axis @ yaw(-math.pi + (.37 if s<0 else -.35)) @ Quaternion((0,1,0),.32 if s<0 else 2.15)
             if s < 0:

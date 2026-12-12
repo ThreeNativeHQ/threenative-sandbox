@@ -7,7 +7,7 @@ import { InstancedModel, type ICtx } from '@threenative/core'
 import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { texture, positionWorld, mix, vec3, vec2, uv } from 'three/tsl'
+import { uniform, texture, positionWorld, mix, vec3, vec2, uv } from 'three/tsl'
 import { fallen } from './fallen.js'
 import { type Battle, troopCount, isEnemy } from './battle.js'
 import { fortifications } from './fortifications.js'
@@ -192,7 +192,8 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     scene.add(terrain)
   }
   const scans = scatterCoast(scene,ground,rand)
-  const country = inland(scene,ground)
+  const fireTime = uniform(0)
+  const country = inland(scene, ground, fireTime)
   const sea = channel(scene, ripples, sky, ground)
   // Combine static details by material so a whole row of landing craft shares draw calls.
   const batches = new T.Group()
@@ -534,10 +535,21 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     vp = new T.Matrix4(),
     bound = new T.Sphere(new T.Vector3(), 1.45)
   const enemyFabric = new Map<T.Material, T.MeshStandardMaterial>()
+  const shades = new T.InstancedMesh(disc, shadowMat, troopCount * 3)
+  shades.frustumCulled = false
+  shades.count = 0
+  scene.add(shades)
+  const shade = new T.Object3D()
+  const slope = new T.Vector3()
+  function contact(x: number, y: number, z: number, width: number, length: number) {
+    shade.position.set(x, y, z)
+    shade.scale.set(width, 1, length)
+    shade.updateMatrix()
+    shades.setMatrixAt(shades.count++, shade.matrix)
+  }
   const squad = Array.from({ length: troopCount }, (_, i) => {
     const b = new T.Group()
     scene.add(b)
-    const shade = piece(scene, shadowMat, 0, 0, 0, 0.48, 1, 0.52, disc)
 
     const fine: T.Mesh[] = []
     let run
@@ -564,7 +576,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       })
       run = createCast(figure, actor.animations)
     } else run = standIn(b, i)
-    return { b, run, shade, fine, fall: null as ReturnType<typeof createRagdoll>, settled: false }
+    return { b, run, fine, fall: null as ReturnType<typeof createRagdoll>, settled: false }
   })
   function shadeGround(x: number, z: number) {
     piece(scene, shadowMat, x, ground(x, z) + 0.04, z, 0.76, 1, 0.46, disc).rotation.x = 0.05
@@ -705,6 +717,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       sun.shadow.needsUpdate = true
       shadowFrame = frame
     }
+    fireTime.value = t
     animateEffects(t, impact, battle)
     sea.setTime(t, battle.troops)
     for (const b of boats) {
@@ -731,7 +744,8 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
         Math.abs(x),
         true,
       )
-    for (const [i, { b, run, shade, fine }] of squad.entries()) {
+    shades.count = 0
+    for (const [i, { b, run, fine }] of squad.entries()) {
       const unit = battle.troops[i]
       const actor = squad[i]
       const { x, z: p, yaw } = unit
@@ -743,7 +757,6 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
           actor.fall = createRagdoll(b, ground, unit.side * 0.48, 0.3)
         }
         if (actor.fall && !actor.settled) actor.settled = actor.fall(dt)
-        shade.visible = false
         b.visible = !!actor.fall && b.position.distanceToSquared(camera.position) < 100 ** 2
         continue
       }
@@ -755,7 +768,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       // The bluff separates the villages from the beach below.
       if (camera.position.y < 32 && ((p < -150 && camera.position.z > -60) ||
           (p > -76 && camera.position.z < -155))) {
-        b.visible = shade.visible = false
+        b.visible = false
         continue
       }
       b.position.set(x, ground(x, p) - 0.014, p)
@@ -763,18 +776,26 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       bound.center.copy(b.position)
       bound.center.y += 1
       b.visible = frustum.intersectsSphere(bound)
-      if (b.visible) {
-        const close = bound.center.distanceToSquared(camera.position) < 20 ** 2
-        for (const mesh of fine) mesh.visible = close
-        run(battle.troops[i], dt)
+      if (!b.visible) continue
+      const close = bound.center.distanceToSquared(camera.position) < 20 ** 2
+      for (const mesh of fine) mesh.visible = close
+      slope.set((ground(x - 0.25, p) - ground(x + 0.25, p)) * 2, 1,
+        (ground(x, p - 0.25) - ground(x, p + 0.25)) * 2)
+      const feet = run(unit, dt, close ? slope : undefined)
+      spray(x, p, t, i)
+      shade.rotation.set(Math.atan(slope.z), 0, -Math.atan(slope.x))
+      contact(x, b.position.y + 0.04, p, 0.48, 0.52)
+      if (feet) {
+        shade.rotateY(yaw)
+        for (const foot of feet) {
+          const size = 1 - foot.y / 0.16
+          if (size <= 0) continue
+          const fx = x + foot.x, fz = p + foot.z
+          contact(fx, ground(fx, fz) + 0.012, fz, size * 0.17, size * 0.24)
+        }
       }
-      shade.visible = b.visible
-      if (b.visible) spray(x, p, t, i)
-      shade.position.copy(b.position)
-      shade.position.y = ground(b.position.x, p) + 0.05
-      shade.rotation.x = Math.atan((ground(b.position.x, p - 0.25) - ground(b.position.x, p + 0.25)) * 2)
-      shade.rotation.z = Math.atan((ground(b.position.x + 0.25, p) - ground(b.position.x - 0.25, p)) * 2)
     }
+    shades.instanceMatrix.needsUpdate = true
     mist.instanceMatrix.needsUpdate = true
   }
 }

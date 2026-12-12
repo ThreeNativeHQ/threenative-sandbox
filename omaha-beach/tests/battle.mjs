@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Vector3 } from 'three'
+import { Group, Vector3 } from 'three'
 import { createServer } from 'vite'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -154,6 +154,28 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: !exi
         floor = Math.min(floor, vertex.y * 0.252)
       }
       assert.ok(Math.abs(floor) < 0.025, action + ' floor ' + floor)
+    }
+  }
+  const root = new Group().add(scene)
+  scene.rotation.y = Math.PI
+  scene.scale.setScalar(0.252)
+  const slope = new Vector3(-0.13, 1, 0.09)
+  for (const action of ['Run', 'Walk', 'Crouch', 'Aim', 'Rifle', 'Burst', 'Idle', 'Throw']) {
+    for (let tick = 0; tick < 48; tick++) {
+      const phase = tick * Math.PI / 24
+      root.rotation.y = phase
+      const feet = pose({ action, phase, elapsed: tick / 60 }, 1 / 60, slope)
+      root.updateMatrixWorld(true)
+      let clearance = Infinity
+      const p = body.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) > 0.3) continue
+        body.getVertexPosition(i, vertex).applyMatrix4(body.matrixWorld)
+        clearance = Math.min(clearance, vertex.dot(slope))
+      }
+      assert.ok(Math.abs(clearance) < 0.006, action + ' slope clearance ' + clearance)
+      assert.equal(feet.length, 2)
+      assert.ok(Math.abs(Math.min(...feet.map(f => f.y))) < 1e-5)
     }
   }
 })

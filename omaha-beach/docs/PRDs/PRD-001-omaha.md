@@ -230,3 +230,15 @@ The same timing harness used two visits to each location. Run 112 had the visibi
 | church 2 | 1,164,722 | 1,202,991 | 88.2 | 44.9 | 19.0 |
 
 The 60 FPS target remains open.
+
+## Village and character pass
+
+Two accessible ground floors now have hanging copper cookware, lidded jars and paneled cupboards. The burning homes in Vierville and Saint-Laurent remain closed. Timber, masonry and broken slate collect under the damaged bays. The glow behind each broken frame follows the simulation clock.
+
+Blender renders and in-game comparisons exposed two separate sleeve intersections. The raised pose and idle pose now clear the visible sleeve in the church and side fixtures. The game fits the lower sole to a local terrain plane within 20 metres and batches body and boot shadows. This approximates the ground beneath each stride. It does not pin both feet independently on uneven rocks.
+
+The slope test failed on both local models before the fix. Both passed across eight actions and 48 phases per action with a 6 mm tolerance in the isolated pose test. In play, the root retains its 14 mm terrain inset. The private model exports remain local.
+
+Chrome DevTools run 133 sampled six views at 1440 × 810 with CPU profiling enabled before the final window lighting pass. Surf, walk, sprint, lookout, village and church averaged 66.0, 55.3, 70.0, 47.7, 84.2 and 79.9 FPS respectively. Frame times at p95 were 42.6–47.4 ms against a 16.67 ms target. Hidden controls were 19.1–20.2 ms. Performance remains open.
+
+The reviewer rejected the first pass on the broken windows for black interiors. The second pass showed readable framing under firelight. Soot now spreads up the surrounding masonry toward the eaves. Run 136 completed the keyboard route, timeout, pause and retry before the final masonry change. Run 137 checked the two damaged homes, church square and market after that change. All 37 tests and the typed production build passed. The full visual target remains open.
