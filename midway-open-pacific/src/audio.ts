@@ -138,6 +138,10 @@ const LAUNCH_CUES = Object.fromEntries(Object.entries(CUE_FILES).filter(([key]) 
 const SPEECH_FILES: Record<string, string> = Object.fromEntries(
   speechSlugList().map((slug) => [`speech:${slug}`, `audio/voice/${slug}.ogg`]),
 );
+/** Flight quarters and general quarters are raised seconds after taking the deck: they load at launch. */
+const IS_DECK_SPEECH = /^speech:p0[12]$/;
+const DECK_SPEECH = Object.fromEntries(Object.entries(SPEECH_FILES).filter(([key]) => IS_DECK_SPEECH.test(key)));
+const LATE_SPEECH = Object.fromEntries(Object.entries(SPEECH_FILES).filter(([key]) => !IS_DECK_SPEECH.test(key)));
 
 /** Engine layers, per perspective and operating state. The SBD bank keeps the historic keys. */
 const ENGINE_LAYERS = {
@@ -315,11 +319,11 @@ function stateWeight(rpm: number, center: number): number {
 
 export class Soundscape {
   /** What `loadLate` streams in after the reveal: speech, plus cues the deck start cannot play. */
-  static readonly latePaths = [...Object.values(SPEECH_FILES), ...Object.values(LATE_CUES)];
+  static readonly latePaths = [...Object.values(LATE_SPEECH), ...Object.values(LATE_CUES)];
 
   /** Load the cues the deck start plays; a missing file is skipped and reported once. */
   static load(assets: Assets): Promise<Buffers> {
-    return Soundscape.loadInto(assets, LAUNCH_CUES, new Map());
+    return Soundscape.loadInto(assets, { ...LAUNCH_CUES, ...DECK_SPEECH }, new Map());
   }
 
   /**
@@ -328,7 +332,7 @@ export class Soundscape {
    * its caption), exactly as a missing file always was.
    */
   static loadLate(assets: Assets, buffers: Buffers): Promise<Buffers> {
-    return Soundscape.loadInto(assets, { ...SPEECH_FILES, ...LATE_CUES }, buffers as Map<string, AudioBuffer>, 4);
+    return Soundscape.loadInto(assets, { ...LATE_SPEECH, ...LATE_CUES }, buffers as Map<string, AudioBuffer>, 4);
   }
 
   private static async loadInto(

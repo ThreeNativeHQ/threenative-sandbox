@@ -375,6 +375,16 @@ const voiceOf = (bus, key) => bus.musicCalls.filter((c) => c.key === key).at(-1)
   assert.equal(bus.playCalls.filter((c) => c.key === "speech:p01").length, 1, "the late clip never spoke its waiting line");
 }
 
+// 16c — the deck-start PA calls load with the launch cues. Flight and general quarters are raised
+// within seconds of taking the deck, long before the late speech stream lands.
+{
+  const requested = [];
+  await Soundscape.load({ audio: async (path) => (requested.push(path), bufferFor(path)) });
+  for (const slug of ["p01", "p02"])
+    assert.ok(requested.includes(`audio/voice/${slug}.ogg`), `deck call ${slug} waits for the late stream`);
+  assert.ok(!Soundscape.latePaths.includes("audio/voice/p01.ogg"), "a deck call also streams late");
+}
+
 // 17 — an enriched event carries weapon identity to the right cue.
 {
   const bus = new FakeBus();
@@ -618,4 +628,4 @@ function speechBuffers(entries) {
   return new Map(Object.entries(entries).map(([slug, duration]) => [`speech:${slug}`, { duration, __key: `speech:${slug}` }]));
 }
 
-console.log("check-audio: 30 checks passed");
+console.log("check-audio: 31 checks passed");
