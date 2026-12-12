@@ -6,7 +6,10 @@ import { roofFires } from './inland.js'
 
 export async function soundscape(bus:AudioBus) {
   const loader = new AudioLoader()
-  const load = (name:string) => loader.loadAsync('/'+name+'.ogg')
+  const load = (name:string) => loader.loadAsync('/'+name+'.ogg').catch(error=>{
+    console.warn('Skipping unavailable audio',name,error)
+    return undefined
+  })
   const pair = (name:string) => Promise.all(['a','b'].map(side=>load('audio/'+name+'-'+side)))
   const [waves,impact,wind,fire,paper,gravel,wood,grass,sand,water,local] = await Promise.all([
     load('surf'),load('boom'),load('audio/wind'),load('audio/fire'),load('audio/paper'),
@@ -16,8 +19,13 @@ export async function soundscape(bus:AudioBus) {
   const [distant,steps,wade,radio] = local
   if(steps) sand[1]=steps
   if(wade) water[1]=wade
+  for(const clips of [gravel,wood,grass,sand,water]){
+    clips[0]??=clips[1]
+    clips[1]??=clips[0]
+  }
   const beds:{voice:PositionalAudio,volume:number}[]=[]
-  function bed(buffer:AudioBuffer, point:Vector3, volume:number, refDistance:number, detune=0){
+  function bed(buffer:AudioBuffer|undefined, point:Vector3, volume:number, refDistance:number, detune=0){
+    if(!buffer) return
     const voice=bus.playAt(buffer,point,{loop:true,volume,refDistance,detune})
     beds.push({voice,volume})
   }
@@ -42,7 +50,13 @@ export async function soundscape(bus:AudioBus) {
   let clipPing:AudioBuffer|undefined, brassTink:AudioBuffer|undefined, ricochet:AudioBuffer|undefined, loading:AudioBuffer|undefined, dryClick:AudioBuffer|undefined, lastTink=0, lastCrack=0, kit:AudioBuffer|undefined, morse:AudioBuffer|undefined
   return {
     get outdoor(){ return outdoor },
+    reset(){
+      bus.stop()
+      beds.length=0
+      outdoor=1
+    },
     start(){
+      if(beds.length) return
       for(const x of [-144,-72,0,72,144]) bed(waves,new Vector3(x,0,10),.28,24,x*.42)
       if(distant) bed(distant,new Vector3(-22,12,-65),.8,74)
       for(const [x,z] of villages) bed(wind,new Vector3(x,27,z),.28,32,x*.56)
@@ -53,7 +67,7 @@ export async function soundscape(bus:AudioBus) {
       // Resuming inside a cottage keeps the walls between the runner and the beach.
       for(const {voice,volume} of beds) voice.setVolume(volume*outdoor)
     },
-    move(gait:number, run:Run, previous:number, copied=false){
+    move(gait:number, run:Run, previous:number, copied=false, aided=false){
       const {x,z}=run
       const inside=([a,b,w,d]:number[])=>Math.abs(x-a)<w && Math.abs(z-b)<d
       const room=rooms.find(r=>inside(r.home))
@@ -62,11 +76,13 @@ export async function soundscape(bus:AudioBus) {
         outdoor=level
         for(const {voice,volume} of beds) voice.setVolume(volume*outdoor)
       }
-      if(copied) bus.play(paper,{volume:.38,detune:-45})
+      if((copied || aided) && paper) bus.play(paper,{volume:.38,detune:-45})
       if(run.step!==previous){
         // The kit's buckles at the aid post; papers elsewhere; the wireless, or a keyed tone when the build has none.
         if(previous===11) bus.play(kit??=ring(.5,[[1800,.3,30],[2700,.2,40],[420,.25,18]],[0,.18]),{volume:.4})
-        else if([0,1,2,8,10].includes(previous)) bus.play(paper,{volume:.4,detune:previous*23-90})
+        else if([0,1,2,8,10].includes(previous)){
+          if(paper) bus.play(paper,{volume:.4,detune:previous*23-90})
+        }
         else bus.play(radio??(morse??=ring(1.05,[[780,.35,26],[1560,.08,40]],[0,.14,.28,.5,.64,.86])),{volume:.37,detune:previous*19-60})
       }
       const footfall=Math.floor(run.gait)
@@ -75,7 +91,8 @@ export async function soundscape(bus:AudioBus) {
       const clips=room || trenchDepth(x,z)>0 ? wood : run.depth>0.05 ? water : z>-60 ? sand :
         z>-67 || isRoad(x,z) ? gravel : grass
       const volume=rug?.11:clips===gravel?.33:clips===water?.37:.23
-      bus.play(clips[footfall%2],{volume,detune:Math.sin(run.gait*19)*148-(rug?280:0)})
+      const step=clips[footfall%2]
+      if(step) bus.play(step,{volume,detune:Math.sin(run.gait*19)*148-(rug?280:0)})
     },
     ping(){
       bus.play(clipPing??=ring(.9,[[2540,.5,7],[3820,.3,11],[6110,.14,18],[1270,.1,9]]),{volume:.42,detune:40*Math.sin(++sequence*7)})
@@ -83,8 +100,9 @@ export async function soundscape(bus:AudioBus) {
     // Where a bullet struck: a ricochet ring off steel, a slap of water. Earth and timber stay quiet at range.
     hit(surface:string,x:number,y:number,z:number){
       const point=new Vector3(x,y,z)
+      const splash=water[sequence%2]
       if(surface==='metal') bus.playAt(ricochet??=ring(.35,[[1900,.4,9],[2870,.25,14],[4400,.12,22]]),point,{volume:.5*outdoor,refDistance:6,detune:600*Math.sin(++sequence*23)})
-      else if(surface==='water') bus.playAt(water[sequence%2],point,{volume:.4*outdoor,refDistance:5,detune:500+Math.sin(++sequence*11)*120})
+      else if(surface==='water' && splash) bus.playAt(splash,point,{volume:.4*outdoor,refDistance:5,detune:500+Math.sin(++sequence*11)*120})
     },
     // Clip pressed home at 0.55 s, bolt slams forward at 1.05 s of the 1.25 s reload.
     reload(){
@@ -101,11 +119,12 @@ export async function soundscape(bus:AudioBus) {
       bus.play(brassTink??=ring(.16,[[4300,.35,38],[6900,.22,55],[9100,.1,70]]),{volume:Math.min(.2,.08*count),detune:300*Math.sin(++sequence*19)})
     },
     shot(){
-      bus.play(impact,{volume:.6,detune:1250 + 65*Math.sin(++sequence*13)})
-      bus.play(wood[0],{volume:.34,detune:740})
+      if(impact) bus.play(impact,{volume:.6,detune:1250 + 65*Math.sin(++sequence*13)})
+      if(wood[0]) bus.play(wood[0],{volume:.34,detune:740})
     },
     // Gun reports crack sharper than the shell bursts they send downrange.
     boom(x:number,y:number,z:number,kind='impact'){
+      if(!impact) return
       // Small-arms fire along the line: a short crack, at most one every 40 ms.
       if(kind==='rifle'){
         const now=performance.now()

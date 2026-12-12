@@ -109,10 +109,10 @@ class Landing extends Scene<State, undefined> {
     document.addEventListener("visibilitychange", this.onVisibility)
     this.sound = sound
     this.tick = tick
-    let started = false
     const briefing = get('p').textContent
     const reset = (run: Run) => {
       this.incoming.reset()
+      sound.reset()
       this.run = run
       this.shotAge = Infinity
       this.eye = 1.7
@@ -135,16 +135,13 @@ class Landing extends Scene<State, undefined> {
     button.disabled = false
     button.textContent = 'Begin landing  ›'
     button.onclick = () => {
-      if (!started) {
-        void bus.unlock()
-        sound.start()
-        started = true
-      }
+      void bus.unlock().catch(console.warn)
       if (this.run.status !== 'Running') reset(this.run.retry())
       this.playing = true
       this.map = false
       brief.hidden = true
       button.blur()
+      sound.start()
       sound.resume()
       this.startingLook = this.firstMotion = true
       this.locked = this.armed = false
@@ -230,10 +227,11 @@ class Landing extends Scene<State, undefined> {
       const sprint = sprinting(input.pressed('sprint'), dz, this.focus)
       r.advance(dt, dx * c - dz * s, dx * s + dz * c, sprint, keys.has('KeyE')&&!this.map)
       moving = r.gait > gait
-      this.sound.move(gait, r, previous, r.message !== message)
+      const aided = r.rescued > saved
+      this.sound.move(gait, r, previous, r.message !== message, aided)
       if(r.step!==previous && r.step===r.checkpoint)this.checkpointUntil=this.clock+3
       if (r.message !== message) this.copiedUntil = this.clock + 2
-      if (r.rescued > saved) this.savedUntil = this.clock + 2
+      if (aided) this.savedUntil = this.clock + 2
       if (r.status !== 'Running') {
         this.playing = false
         this.map = false

@@ -52,6 +52,56 @@ test('footsteps follow the floor and shelter fades outdoor loops independently o
   assert.equal(played.at(-1).buffer,'/audio/paper.ogg')
 })
 
+async function mix(t, missing=[]) {
+  const server=await createServer({server:{middlewareMode:true,hmr:false,ws:false,watch:null},optimizeDeps:{noDiscovery:true}})
+  t.after(()=>server.close())
+  t.mock.method(AudioLoader.prototype,'loadAsync',async path=>{
+    if(missing.includes(path)) throw new Error(path)
+    return path
+  })
+  const {soundscape}=await server.ssrLoadModule('/src/sound.ts')
+  const voices=[]
+  const sound=await soundscape({
+    play(buffer){assert.ok(buffer); voices.push(buffer)},
+    playAt(buffer){assert.ok(buffer); voices.push(buffer); return {setVolume(){}}},
+    stop(){voices.length=0},
+    resume(){}
+  })
+  return {sound,voices}
+}
+
+test('failed clips leave other beds, the alternate footfall and shot layer playable',async t=>{
+  const {sound,voices}=await mix(t,['/surf.ogg','/audio/water-a.ogg','/boom.ogg'])
+  sound.start()
+  assert.ok(voices.includes('/audio/wind.ogg'))
+  sound.move(1,{gait:2,x:0,z:12,depth:.4,step:0},0)
+  assert.match(voices.at(-1),/water-b|wade/)
+  sound.shot()
+  sound.boom(0,0,0)
+  assert.equal(voices.at(-1),'/audio/wood-a.ogg')
+})
+
+test('resume keeps one set of beds and a fresh run drops held one-shots',async t=>{
+  const {sound,voices}=await mix(t)
+  sound.start()
+  const beds=voices.slice()
+  sound.shot()
+  sound.start()
+  sound.resume()
+  assert.equal(voices.length,beds.length+2)
+  sound.reset()
+  sound.start()
+  assert.deepEqual(voices,beds)
+})
+
+test('completed aid gives feedback once without a change of objective',async t=>{
+  const {sound,voices}=await mix(t)
+  const run={x:0,z:0,gait:0,step:2}
+  sound.move(0,run,2,false,true)
+  sound.move(0,run,2)
+  assert.deepEqual(voices,['/audio/paper.ogg'])
+})
+
 test('objectives without the wireless file key a tone, the kit has its own cue, and resuming indoors stays muffled', async t => {
   // The public build ships without the local ambience files.
   const server = await createServer({server:{middlewareMode:true, hmr:false,ws:false,watch:null},optimizeDeps:{noDiscovery:true},define:{'import.meta.env.HAS_AMBIENCE':'false'}})
