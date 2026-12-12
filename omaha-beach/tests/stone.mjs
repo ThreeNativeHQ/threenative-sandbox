@@ -493,3 +493,20 @@ test('all landing sectors have a fine wave grid and foam around hulls and obstac
   }
   for (const j of [0,height-1]) assert.ok(data.subarray(j*width*2, (j+1)*width*2).every(v => v === 255))
 })
+
+test('the close-up sleeve keeps folds under 9 cm per edge within its triangle budget', async () => {
+  const data = await readFile('public/arms.glb')
+  const gltf = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)))
+  gltf.materials = gltf.materials.map(() => ({}))
+  data.fill(32, 20, 20 + data.readUInt32LE(12))
+  data.write(JSON.stringify(gltf), 20)
+  const { scene } = await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')
+  const g = scene.getObjectByName('Cuff').geometry
+  assert.ok(g.index.count <= 4500 * 3)
+  const a = new T.Vector3(), b = new T.Vector3()
+  for (let i = 0; i < g.index.count; i++) {
+    a.fromBufferAttribute(g.attributes.position, g.index.getX(i))
+    b.fromBufferAttribute(g.attributes.position, g.index.getX(i % 3 === 2 ? i - 2 : i + 1))
+    assert.ok(a.distanceTo(b) < 0.09, 'long sleeve facet ' + a.distanceTo(b))
+  }
+})

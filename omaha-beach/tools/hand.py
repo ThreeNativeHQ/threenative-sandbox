@@ -73,5 +73,22 @@ for original, name in [('Object_7','Palm'), ('Object_9','Cuff')]:
     part = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(part)
     part.select_set(True)
+    if name == 'Cuff':
+        # Weld the split shading seams before rounding the triangulated folds.
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=0.00001)
+        # Relax the bent forearm without disturbing the wrist opening or stitched seam.
+        forearm = [v for v in bm.verts if v.co.z - v.co.x - v.co.y > .24]
+        for _ in range(3):
+            bmesh.ops.smooth_vert(bm, verts=forearm, factor=.55, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        for face in bm.faces:
+            face.smooth = True
+        bm.to_mesh(mesh)
+        bm.free()
+        bpy.context.view_layer.objects.active = part
+        folds = part.modifiers.new('Sleeve folds', 'SUBSURF')
+        folds.levels = 1
+        bpy.ops.object.modifier_apply(modifier=folds.name)
 bpy.ops.export_scene.gltf(filepath='/tmp/omaha-hand.glb', use_selection=True,
                           export_vertex_color='ACTIVE', export_image_format='JPEG', export_jpeg_quality=94)

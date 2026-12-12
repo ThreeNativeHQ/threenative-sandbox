@@ -395,3 +395,9 @@ Two interleaved Easy Green profile pairs at 1440 × 810 on NVIDIA Turing average
 The 78 tests and typed build passed with existing build warnings. The surf test checks all hulls, a three-leg fixture, four texture boundaries, triangle budget and wave spacing. The gallery includes two 24-frame clips sampled at 10 Hz, one near the steel supports and one at Fox Red.
 
 Headed WebGPU completed the central mission via Colleville, including timeout, restart and pause. The gallery now checks 174 stills, five videos and both effect sequences.
+
+## Sleeve folds
+
+The first-person sleeve had a hard step on the forearm. The Blender bake now welds split seams, relaxes the forearm away from the wrist and subdivides once. Maximum edge length fell from 20.0 to 7.9 cm. Sleeve cost rose from 700 to 3,944 triangles and the asset grew by 108,556 bytes. The embedded texture bytes and palm attributes match the previous asset. Independent review passed for both close-ups.
+
+79 tests and the typed build passed with existing warnings. Chrome checked the shared hand and sleeve transforms during zoom. Browser-paced walking and sprinting covered 10.6 and 25.3 metres with measured first-person root drift below 0.001 mm. The runs averaged 25.6 and 25.8 FPS. The 60 FPS target remains open.
