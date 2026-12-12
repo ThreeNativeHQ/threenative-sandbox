@@ -3,7 +3,7 @@ import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { streamInland } from './stream.js'
 import { planVillage, inland, farmMap, gravelBanks, mudRidges } from './inland.js'
-import { aidPost, bunkers, inlandHeight, trenchDepth } from './inland-layout.js'
+import { aidPost, bunkerBerm, bunkers, inlandHeight, trenchDepth } from './inland-layout.js'
 import { InstancedModel, lodChainOf, type ICtx } from '@threenative/core'
 import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
@@ -16,6 +16,7 @@ import { createViewmodel } from './viewmodel.js'
 import { scatterCoast } from './foliage.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { effects } from './effects.js'
+import { casings } from './casings.js'
 import * as T from 'three'
 import { channel } from './sea.js'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
@@ -61,7 +62,7 @@ function elevation(x: number, z: number) {
     const r = Math.hypot(x - pad.x, z - pad.z)
     if (r < 11) h = T.MathUtils.lerp(pad.floor, h, T.MathUtils.smoothstep(r, 7.3, 11))
   }
-  return h - trenchDepth(x, z)
+  return h + bunkerBerm(x, z) - trenchDepth(x, z)
 }
 function hillside(x: number, z: number) {
   const slope = clamp((-z - 61) / 36)
@@ -781,6 +782,12 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     }
   }
   const view = createViewmodel(ctx, arms, prop)
+  // The ejection port sits on top of the receiver, in the rifle mesh's own frame.
+  const rifle = prop.scene.children[0],
+    port = new T.Vector3(),
+    lastEye = camera.position.clone(),
+    carried = new T.Vector3()
+  const spent = casings(scene, ground)
   return (
     t: number,
     dt: number,
@@ -795,6 +802,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     step: number,
     itinerary: typeof route,
     impact: (x: number, z: number) => void,
+    emptied = false,
+    tink: (landed: number) => void = () => {},
   ) => {
     // The bluff occludes villages and their gravel roads at beach level.
     country.update(camera.position)
@@ -821,6 +830,11 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     mist.count = 0
     medic.visible = !!country.inland && camera.position.distanceToSquared(medic.position) < 70 ** 2
     if (medic.visible) medicMixer.update(dt)
+    if (dt) carried.subVectors(camera.position, lastEye).divideScalar(dt)
+    lastEye.copy(camera.position)
+    if (first && shotAge === 0) spent.eject(rifle.localToWorld(port.set(0.012, 0.062, 0.13)), camera, carried, emptied)
+    const landed = spent.update(dt)
+    if (landed) tink(landed)
     const drawView = view(dt, first, moving, sprinting, wading, focus, lean, shotAge)
     animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland, drawView)
     sea.setTime(t, battle.troops, battle.tanks[0])

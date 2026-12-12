@@ -12,6 +12,13 @@ const poses = {
   wide:    [-60, 30, -20, 10, 0, -95],
   face:    [95, 1.7, -58, 105, 8, -88],
   climb:   [-20, 1.7, -72, -30, 6, -92],
+  bunkerW: [-30, 2, -84, -34.4, 1.5, -102.6],
+  bunkerE: [95, 2, -86, 92.1, 1.5, -101.7],
+  bunkerTop: [-28, 10, -92, -34.4, 0, -103],
+  embrasure: [-47, 2.2, -97, -34.4, 2, -102.6],
+  rear: [-30, 2.2, -116, -34.4, 1.5, -102.6],
+  side2: [74, 3, -96, 92.1, 2, -101.7],
+  front2: [97, 2, -72, 92.1, 3, -101.7],
 }
 const browser = await chromium.launch({ headless: false, args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--disable-gpu-sandbox', '--ignore-gpu-blocklist', '--ozone-platform=x11'] })
 try {

@@ -51,6 +51,33 @@ export const bunkers = Array.from({ length: 9 }, (_, index) => {
   const i = index - 4
   return { i, x: i === 4 ? 176 : i * 42 + Math.sin(i * 23) * 9, z: -98 - 5 * Math.sin(i * 42), angle: Math.sin(i * 8) * 0.56 }
 })
+// Earth banked against each casemate's flanks and back, as dug in on the bluff. The gun side stays open.
+// The shell covers x ±6.39, z -6.54..3.64 in its own frame, with the gun toward +z.
+export function bunkerBerm(x, z) {
+  if (z < -115 || z > -81) return 0
+  let height = 0
+  for (const { i, x: bx, z: bz, angle } of bunkers) {
+    if (!i || Math.abs(x - bx) >= 13 || Math.abs(z - bz) >= 13) continue
+    const dx = x - bx, dz = z - bz, c = Math.cos(angle), s = Math.sin(angle)
+    const u = dx * c - dz * s, v = dx * s + dz * c
+    const qx = Math.abs(u) - 6.39, qz = Math.abs(v + 1.45) - 5.09
+    if (qx <= 0 && qz <= 0) continue
+    const d = Math.hypot(Math.max(qx, 0), Math.max(qz, 0))
+    const lumps = 1 + 0.18 * Math.sin(u * 1.3 + v * 0.7) + 0.1 * Math.cos(v * 2.1 - u)
+    height += 3.2 * lumps * (1 - smooth(1, 4.5, v)) * (1 - smooth(0, 5.2, d))
+  }
+  if (!height) return 0
+  let edge = Infinity
+  if (Math.abs(z + 102) < 6)
+    for (const [start, count] of trenches) edge = Math.min(edge, Math.max(x - start, start - (count - 1) * trenchSpacing - x))
+  // The path from the central post down to the lookout keeps its grade.
+  const lane = x > -2 && x < 46 ? Math.abs(19 * x + 42 * (z + 92)) / 46.1 : Infinity
+  return height * Math.min(smooth(1.5, 4.5, edge), smooth(6, 9, exitDistance(x, z)), smooth(3.5, 6.5, lane))
+}
+function smooth(a, b, x) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
 export const lookout = [
   [42.4, -108.15, 3.1, 0.38],
   [39.55, -108.52, 0.32, 0.74],

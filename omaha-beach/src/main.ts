@@ -274,6 +274,7 @@ class Landing extends Scene<State, undefined> {
     if (ready && this.shotAge >= .15 && input.justPressed('fire') && r.spendRound()) {
       this.shotAge = 0
       this.sound.shot()
+      if (!r.loaded) this.sound.ping()
       r.shoot(new T.Ray(camera.position, camera.getWorldDirection(new T.Vector3())), ground)
     }
     r.wounded.forEach(({ x, z, saved }, i) => {
@@ -375,6 +376,8 @@ class Landing extends Scene<State, undefined> {
           get('#shock').style.transform = 'rotate(' + (Math.atan2(x-r.x,r.z-z)-this.yaw) + 'rad)'
         }
       },
+      this.shotAge === 0 && r.loaded === 0,
+      (landed) => this.sound.tink(landed),
     )
   }
 }

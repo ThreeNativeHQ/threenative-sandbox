@@ -1,6 +1,6 @@
 import { oakClearance, oakLeaves } from './inland.js'
 import { clearRocks, registerRock } from './rocks.js'
-import { exitDistance, isLane, trenchDepth } from './inland-layout.js'
+import { bunkers, exitDistance, isLane, trenchDepth } from './inland-layout.js'
 import * as T from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { bumpMap, float, mix, normalFlat, normalViewGeometry, normalWorldGeometry, positionWorld, texture, triplanarTexture, vec3 } from 'three/tsl'
@@ -154,6 +154,8 @@ export async function scatterCoast(
         scale = 2.5 + random() * 2.1
       }
       if (z < -48 && z > -106 && exitDistance(x, z) < 5 + scale * (batch ? 1 : 3)) continue
+      // Earth berms bank against each casemate out to about 12 m.
+      if (!batch && bunkers.some((b) => b.i && Math.hypot(x - b.x, z - b.z) < 13 + 2 * scale)) continue
       if (!batch) {
         // Clear the patrol path along the shingle, allowing for the rotated rock footprint.
         const radius = (i === 1 ? 2.4 : 5) * scale
@@ -202,13 +204,16 @@ export async function scatterCoast(
       scene.add(mesh)
     }
   })
+  // Each casemate sees the beach through a notch in the face below it.
+  const loophole = (x: number) => Math.min(...bunkers.filter((b) => b.i).map((b) => Math.abs(x - b.x - 3 * Math.sin(b.angle))))
   const face = (await cliff).scene
   face.updateMatrixWorld(true)
   face.traverse((o) => {
     if (!(o instanceof T.Mesh)) return
     const source = o.geometry.clone().applyMatrix4(o.matrixWorld).center()
     const outcrops = stoneBatch(source, true)
-    for (const x of [-185, -151, -121, -91, -70, -49, -29, 35, 71, 106, 138, 173]) {
+    // Leave each casemate's field of fire clear of the scanned faces.
+    for (const x of [-185, -151, -121, -91, -70, -49, -29, 71, 106, 138, 173]) {
       const z = -86 + Math.cos(x * 34) * 2,
         size = 0.84 + 0.07 * Math.sin(x * 27)
       outcrops.add(ground, (p) => {
@@ -225,7 +230,7 @@ export async function scatterCoast(
           v * 0.12 +
           0.28 * Math.cos(wx * 0.91) +
           0.12 * Math.sin(wx * 2.7 + wz) -
-          5.9 * Math.max(margin, back, 1 - T.MathUtils.smoothstep(exitDistance(wx, wz), 4, 10))
+          5.9 * Math.max(margin, back, 1 - T.MathUtils.smoothstep(Math.min(exitDistance(wx, wz), loophole(wx)), 4, 10))
         p.set(wx, height, wz)
       })
     }

@@ -22,6 +22,19 @@ export async function soundscape(bus:AudioBus) {
     beds.push({voice,volume})
   }
   let sequence=0, outdoor=1
+  // Metal strikes are synthesised: a few inharmonic partials with fast decays.
+  function ring(seconds:number, partials:[number,number,number][]) {
+    const rate=44100, buffer=new AudioBuffer({length:Math.floor(seconds*rate),sampleRate:rate,numberOfChannels:1}), data=buffer.getChannelData(0)
+    for (let i=0;i<data.length;i++) {
+      const t=i/rate
+      for (const [hz,gain,decay] of partials) data[i]+=gain*Math.sin(2*Math.PI*hz*t)*Math.exp(-t*decay)
+      data[i]*=Math.min(1,t*4000)
+    }
+    return buffer
+  }
+  // The en-bloc clip's ring, and brass on the ground.
+  // Built on first use: AudioBuffer exists only in the browser.
+  let clipPing:AudioBuffer|undefined, brassTink:AudioBuffer|undefined, lastTink=0
   return {
     start(){
       for(const x of [-144,-72,0,72,144]) bed(waves,new Vector3(x,0,10),.28,24,x*.42)
@@ -55,6 +68,15 @@ export async function soundscape(bus:AudioBus) {
         z>-67 || isRoad(x,z) ? gravel : grass
       const volume=rug?.11:clips===gravel?.33:clips===water?.37:.23
       bus.play(clips[footfall%2],{volume,detune:Math.sin(run.gait*19)*148-(rug?280:0)})
+    },
+    ping(){
+      bus.play(clipPing??=ring(.9,[[2540,.5,7],[3820,.3,11],[6110,.14,18],[1270,.1,9]]),{volume:.42,detune:40*Math.sin(++sequence*7)})
+    },
+    tink(count:number){
+      const now=performance.now()
+      if (now-lastTink<45) return
+      lastTink=now
+      bus.play(brassTink??=ring(.16,[[4300,.35,38],[6900,.22,55],[9100,.1,70]]),{volume:Math.min(.2,.08*count),detune:300*Math.sin(++sequence*19)})
     },
     shot(){
       bus.play(impact,{volume:.6,detune:1250 + 65*Math.sin(++sequence*13)})
