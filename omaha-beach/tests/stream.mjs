@@ -3,13 +3,17 @@ import assert from 'node:assert/strict'
 import { Group, RepeatWrapping } from 'three'
 import { createServer } from 'vite'
 
-test('inland loads once after startup and the map can bypass unfinished prefetch', async t => {
+async function loadStream(t) {
   const server = await createServer({
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => server.close())
-  const { streamInland, loadInlandAssets } = await server.ssrLoadModule('/src/stream.ts')
+  return server.ssrLoadModule('/src/stream.ts')
+}
+
+test('inland loads once after startup and the map can bypass unfinished prefetch', async t => {
+  const { streamInland, loadInlandAssets } = await loadStream(t)
   const prefab = new Group()
   let resolve
   const promise = new Promise(done => { resolve = done })
@@ -66,4 +70,33 @@ test('inland loads once after startup and the map can bypass unfinished prefetch
   failing.update(approach)
   await new Promise(setImmediate)
   assert.equal(errors.mock.callCount(), 2)
+})
+
+test('late prefetch settlement cannot bypass the approach and retry gates', async t => {
+  const { streamInland } = await loadStream(t)
+  let now = 0, settle
+  t.mock.method(performance, 'now', () => now)
+  t.mock.method(console, 'error', () => {})
+  const prefetch = t.mock.fn(() => new Promise(resolve => { settle = resolve }))
+  const build = t.mock.fn(async () => new Group())
+  build.mock.mockImplementationOnce(async () => { throw new Error('offline') })
+  const country = streamInland({ prefetch }, build)
+  const far = { z: 16, y: 7 }, near = { z: -20, y: 7 }
+  country.update(far)
+  assert.equal(build.mock.callCount(), 0)
+  country.update(near)
+  await new Promise(setImmediate)
+  settle()
+  await new Promise(setImmediate)
+  now = 2999
+  country.update(near)
+  assert.equal(build.mock.callCount(), 1)
+  now = 3000
+  country.update(far)
+  assert.equal(build.mock.callCount(), 1)
+  country.update(near)
+  await new Promise(setImmediate)
+  assert.equal(build.mock.callCount(), 2)
+  assert.equal(prefetch.mock.callCount(), 1)
+  assert.deepEqual(country.group.children, [country.inland])
 })

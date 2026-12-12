@@ -31,8 +31,8 @@ export function loadInlandAssets(assets: Assets) {
 }
 
 export function streamInland(assets: Assets, build: () => Promise<Group>) {
-  let warm = false, started = false, retryAt = 0
-  let requested = false
+  let prefetch: 'idle' | 'pending' | 'settled' = 'idle'
+  let started = false, retryAt = 0
   const country = {
     group: new Group(),
     inland: undefined as Group | undefined,
@@ -40,14 +40,15 @@ export function streamInland(assets: Assets, build: () => Promise<Group>) {
       // Give the bluff 40 metres of lead time even on a slow connection.
       if (started) return
       const approaching = z <= -20 || y > 7
-      if (!requested) {
+      if (prefetch === 'idle') {
         if (z > 16 && y <= 7) return
-        requested = true
+        prefetch = 'pending'
         void assets.prefetch([...surfaces, ledger, concrete, bush, oak, props, fern, families])
           .catch(error => console.warn('Village prefetch failed', error))
-          .then(() => { warm = true })
+          .then(() => { prefetch = 'settled' })
       }
-      if (retryAt ? !approaching || performance.now() < retryAt : !warm && !approaching) return
+      if (!approaching && (prefetch === 'pending' || retryAt)) return
+      if (retryAt && performance.now() < retryAt) return
       started = true
       void build().then(group => {
         country.inland = group
