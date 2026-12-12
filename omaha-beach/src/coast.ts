@@ -811,6 +811,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     lastEye = camera.position.clone(),
     carried = new T.Vector3()
   const spent = casings(scene, ground)
+  const shadowEye = new T.Vector3()
   return (
     t: number,
     dt: number,
@@ -832,7 +833,9 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     country.update(camera.position)
     hinterland.visible = camera.position.z < -60 || camera.position.y > 7
     const frame = Math.floor(t * 30 + 1e-6)
-    if (frame !== shadowFrame) {
+    // A sector switch on the briefing or the map moves the camera without advancing time.
+    if (frame !== shadowFrame || shadowEye.distanceToSquared(camera.position) > 1) {
+      shadowEye.copy(camera.position)
       // Snap in light space so moving across the beach never slides the shadow texels.
       const focus = sun.target.position.copy(camera.position)
       if (focus.y > 100) focus.set(0, 12, -93)
@@ -897,7 +900,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
           b.position.set(x, ground(x, p), p)
           b.rotation.y = yaw
           run(unit, 0)
-          actor.fall = createRagdoll(b, ground, unit.side * 0.48, 0.3)
+          const [vx, vy, vz] = unit.hit ?? [unit.side * 0.48, 0.15, 0.3]
+          actor.fall = createRagdoll(b, ground, vx, vz, vy)
         }
         if (actor.fall && !actor.settled) actor.settled = actor.fall(dt)
         b.visible = !!actor.fall && b.position.distanceToSquared(camera.position) < 100 ** 2

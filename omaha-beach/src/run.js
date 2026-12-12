@@ -169,10 +169,7 @@ export class Run {
       }
     }
     if (distance===150) return
-    if (hit?.enemy) {
-      hit.down = true
-      hit.mode = 'fallen'
-    }
+    if (hit?.enemy) this.battle.fell(hit, [ray.direction.x * 2.4, 0.5, ray.direction.z * 2.4])
     ray.at(distance,p)
     this.battle.events.push({kind:'dust',x:p.x,y:p.y,z:p.z,time:this.battle.time})
   }
@@ -184,6 +181,12 @@ export class Run {
   status = 'Running'
   energy = 1
   shock = 0
+  /** Where the loudest recent blast came from, for the shock bearing. */
+  shockFrom = [0, 0]
+  /** Ground-control lockout after a blast shove, in seconds. */
+  knock = 0
+  /** The last blast that kicked the view: direction toward it, strength and age. */
+  kick = { x: 0, z: 0, power: 0, age: Infinity }
   aid = 0
   interaction = 0
   detour = false
@@ -194,6 +197,7 @@ export class Run {
     this.flank = flank
     const {x, signal, seconds, patients} = sectors[center + flank]
     this.x = x
+    this.battle.center = x
     this.time = seconds
     this.wounded = patients.map(i => ({ x: aidSites[i][0], z: aidSites[i][1], saved: false }))
     if (!flank) return
@@ -276,8 +280,29 @@ export class Run {
   get rescued() {
     return this.wounded.filter((p) => p.saved).length
   }
+  /** A blast at (x, z). Force is 0 to 1 after falloff and cover; hearing it alone sets the shock. */
+  blast(x, z, force) {
+    const dx = this.x - x, dz = this.z - z, d = Math.hypot(dx, dz) || 1e-3
+    const felt = 1 - d / 28
+    if (felt > this.shock) {
+      this.shock = felt
+      this.shockFrom = [x, z]
+    }
+    if (force <= 0) return
+    // Shove away from the blast, capped below Enemy Territory's 12 m/s explosive clamp.
+    const speed = Math.min(8, 14 * force)
+    this.vx += (dx / d) * speed
+    this.vz += (dz / d) * speed
+    // Twice the knockback in ms, clamped to 50 to 200 ms (Enemy Territory).
+    this.knock = Math.min(0.2, Math.max(0.05, 0.4 * force))
+    this.energy = Math.max(0, this.energy - 0.5 * force)
+    if (force >= this.kick.power * Math.max(0, 1 - this.kick.age / 0.8) && this.kick.age >= 0.15)
+      this.kick = { x: -dx / d, z: -dz / d, power: force, age: 0 }
+  }
   advance(dt, dx, dz, sprint = false, aidHeld = false) {
     if (this.status !== 'Running') return
+    this.knock = Math.max(0, this.knock - dt)
+    this.kick.age += dt
     if (this.refillTime && (this.refillTime = Math.max(0,this.refillTime-dt)) === 0) {
       const count = Math.min(8-this.loaded,this.reserve)
       this.reserve -= count
@@ -297,7 +322,8 @@ export class Run {
     const speed = (fast ? 7 : this.stance === 'prone' ? 1.05 : this.stance === 'crouch' ? 2.1 : 3.8) * (this.z > 6 ? 0.68 : 1)
     const scale = speed / Math.max(1, Math.hypot(dx, dz))
     const ax = dx * scale - this.vx, az = dz * scale - this.vz
-    const change = Math.min(1, 10 * dt * speed / Math.max(1e-9, Math.hypot(ax, az)))
+    // During a blast lockout only air control applies: a tenth of the ground acceleration.
+    const change = Math.min(1, (this.knock ? 1 : 10) * dt * speed / Math.max(1e-9, Math.hypot(ax, az)))
     this.vx += ax * change
     this.vz += az * change
     const startX = this.x, startZ = this.z
@@ -366,4 +392,26 @@ export class Run {
 
 export function seatHeight(feet, ground) {
   return Math.min(...feet.map(([x, y, z]) => ground(x, z) - y)) - 0.065
+}
+
+/**
+ * View offset from a blast, in radians. dirX/dirZ point from the runner toward the blast.
+ * Doom 3 damage kick: forward pitches, side rolls and yaws at half strength, quadratic return.
+ * Generals shaker: a damped 15 to 12.5 Hz shake, yaw strongest.
+ */
+export function blastKick(dirX, dirZ, yaw, power, age) {
+  const life = 0.3 + 0.5 * Math.min(1, power)
+  if (!(age < life)) return { pitch: 0, yaw: 0, roll: 0 }
+  const fade = (1 - age / life) ** 2
+  const ahead = dirX * Math.sin(yaw) - dirZ * Math.cos(yaw),
+    side = dirX * Math.cos(yaw) + dirZ * Math.sin(yaw)
+  const amp = Math.min(0.3, 0.14 * power) * fade
+  const shake = 0.02 * Math.min(1, power) * fade * Math.sin(2 * Math.PI * (15 - 2.5 * age / life) * age)
+  const clamp = (a) => Math.max(-0.3, Math.min(0.3, a))
+  return { pitch: clamp(amp * ahead + 0.5 * shake), yaw: clamp(-0.5 * amp * side + shake), roll: clamp(amp * side + 0.33 * shake) }
+}
+
+/** Look pitch plus the bluff tilt along the heading's grade, kept short of vertical. */
+export function cameraPitch(pitch, climb, grade) {
+  return Math.max(-1.48, Math.min(1.48, pitch + 0.45 * climb * Math.max(-1, Math.min(1, grade))))
 }

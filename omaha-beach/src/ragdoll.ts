@@ -4,7 +4,8 @@ type Ground = (x: number, z: number) => number
 
 // A particle at each moving endpoint of the local rig. The skinned links
 // preserve bone lengths directly. The pelvis and trunk tumble as a single body.
-export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0) {
+// dx, lift, dz: the launch velocity in m/s, from a blast or a bullet.
+export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0, lift = 0.15) {
   const hips = root.getObjectByName('Hips')!
   if (!(hips instanceof Bone)) return null
   root.updateWorldMatrix(true, true)
@@ -13,7 +14,7 @@ export function createRagdoll(root: Object3D, ground: Ground, dx = 0, dz = 0) {
   const origin = hips.getWorldPosition(new Vector3())
   const back = new Vector3(0, 0, -1).applyQuaternion(hips.getWorldQuaternion(new Quaternion()))
   const particle = (p: Vector3, radius: number, kick: number) => {
-    const speed = new Vector3(dx, 0.15, dz).addScaledVector(back, kick)
+    const speed = new Vector3(dx, lift, dz).addScaledVector(back, kick)
     return { p, last: p.clone().addScaledVector(speed, -step), radius }
   }
   const pelvis = particle(origin.clone(), root.getObjectByName('DrawCall_0_Defender') ? 0.225 : 0.31, 1.1)

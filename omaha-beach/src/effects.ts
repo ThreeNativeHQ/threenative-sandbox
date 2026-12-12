@@ -164,7 +164,6 @@ export async function effects(
     .map(([x, z]) => [x, ground(x, z), z, 1])
   // Keep the rooftop flames in the existing atlas draw, below the ridge fires in scale.
   const fires = ridge.concat(roofFires.map(([x, y, z], i) => [x, y, z, i ? 0.63 : 0.81]))
-  let last = 0
   return (
     t: number, impact: (x: number, z: number) => void, battle: Battle,
     drop: (x: number, y: number, z: number, width: number, height: number) => void,
@@ -410,6 +409,26 @@ export async function effects(
     // Brief offshore spray, with the far impacts staggered between the near ones.
     burst(-38, 63, (t + 2.3) % 10.4, false)
     burst(134, 44, (t + 6.1) % 13.7, false)
+    // Each blast is heard once. A retry brings a new battle with its own list.
+    for (const e of battle.fresh.splice(0)) impact(e.x, e.z)
+    // Shells in flight: a hot point on a ballistic arc with a short fading trail.
+    for (const s of battle.shells) {
+      const span = s.land - s.fired
+      for (let k = 0; k < 3; k++) {
+        const f = (battle.time - s.fired - k * 0.03) / span
+        if (f < 0 || f > 1) continue
+        const distant = s.fromZ < -300
+        // Distant batteries drop from high; casemate and tank rounds fly a shallow arc.
+        if (distant && f < 0.55) continue
+        const y0 = distant ? 160 : ground(s.fromX, s.fromZ) + 3, y1 = Math.max(0, ground(s.x, s.z))
+        const apex = distant ? 0 : Math.hypot(s.x - s.fromX, s.z - s.fromZ) * 0.06
+        // The ember cell of the explosion atlas, as the clods' sparks use it.
+        blast.add(
+          s.fromX + (s.x - s.fromX) * f, y0 + (y1 - y0) * f + 4 * apex * f * (1 - f), s.fromZ + (s.z - s.fromZ) * f,
+          0.42 - k * 0.1, 0.42 - k * 0.1, 1, 1.6 - k * 0.4, 1 - k * 0.3,
+        )
+      }
+    }
     for (const e of battle.events) {
       const age = battle.time - e.time
       if (e.kind === 'dust') {
@@ -419,7 +438,6 @@ export async function effects(
         if (age < 0.24) blast.add(e.x, y, e.z, 4, 3, 5 + age * 19, 1.35, 1 - age / 0.24)
         smoke.add(e.x + age, y + age, e.z, 2 + age, 1.6 + age, age * 17, 0.94, 0.64 - age * 0.4)
       } else {
-        if (e.time > last) impact(e.x, e.z)
         if (e.kind === 'vehicle') {
           // Metal contact stays above the wash even when the crossing lies in the surf.
           const y = ground(e.x, e.z) + 2.15
@@ -433,17 +451,6 @@ export async function effects(
         } else burst(e.x, e.z, age, e.kind === 'explosion')
       }
     }
-    for (let i = 0; i < 4; i++) {
-      const phase = t + i * 1.63,
-        cycle = Math.floor(phase / 6.7),
-        age = phase - cycle * 6.7
-      if (age >= 3 || cycle === 0) continue
-      const x = 42 * Math.sin(7 * cycle + i * 62 + 1.5),
-        z = i < 2 ? 12 + 8 * Math.sin(cycle * 57 + i * 9) : -8 - 49 * Math.abs(Math.cos(i * 49 + cycle))
-      if (t - age > last + 1e-6) impact(x, z)
-      burst(x, z, age, false)
-    }
-    last = t
     for (const layer of layers) layer.upload()
   }
 }

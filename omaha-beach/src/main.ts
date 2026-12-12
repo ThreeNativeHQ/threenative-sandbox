@@ -3,7 +3,7 @@ import { loadFlora } from './foliage.js'
 import './style.css'
 import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
 import * as T from 'three'
-import { Run, route, sectors, center } from './run.js'
+import { Run, route, sectors, center, blastKick, cameraPitch } from './run.js'
 import { aidPost, ledger, beachExits, roads, villages } from './inland-layout.js'
 import { coast, ground } from './coast.js'
 
@@ -69,6 +69,10 @@ class Landing extends Scene<State, undefined> {
   firstMotion = true
   pitch = -0.04
   playing = false
+  /** Pointer lock was seen during this play, so losing it (Escape) pauses. */
+  locked = false
+  /** Fire waits for the button that resumed play to come up. */
+  armed = false
   map = false
   mapAspect = 0
   sound!:Awaited<ReturnType<typeof soundscape>>
@@ -132,6 +136,7 @@ class Landing extends Scene<State, undefined> {
       button.blur()
       sound.resume()
       this.startingLook = this.firstMotion = true
+      this.locked = this.armed = false
       ctx.input.captureMouse()
     }
   }
@@ -148,6 +153,10 @@ class Landing extends Scene<State, undefined> {
     const r = this.run
     if (this.playing && input.justPressed('KeyM')) this.map = !this.map
     if (this.playing && input.justPressed('KeyP')) this.playing = false
+    // Escape releases the browser's pointer lock. Pause with it instead of running blind.
+    if (this.playing && input.raw.pointer.captured) this.locked = true
+    else if (this.playing && this.locked) this.playing = false
+    if (!input.pressed('fire')) this.armed = true
     const active = this.playing
     if (active && input.justPressed('KeyQ')) r.switchRelay()
     this.focus =
@@ -254,10 +263,14 @@ class Landing extends Scene<State, undefined> {
       const paper = r.step === 7 ? r.note.paper : ledger
       camera.position.x += (paper[0] + (r.step === 7 ? 0.49 : 0.85) - r.x) * this.reading
       camera.position.z += (paper[1] - r.z) * this.reading
+      // Tilt with the real grade along the heading, so the flat draws stay level.
+      const ahead = Math.sin(this.yaw), back = -Math.cos(this.yaw)
+      const grade = (ground(r.x + ahead, r.z + back) - ground(r.x - ahead, r.z - back)) / 2 / 0.7
+      const kick = blastKick(r.kick.x, r.kick.z, this.yaw, r.kick.power, r.kick.age)
       camera.rotation.set(
-        this.pitch + this.surveyPitch + 0.45 * climb * Math.cos(this.yaw),
-        -this.yaw-this.surveyYaw,
-        0.017 * r.shock * Math.sin(this.clock * 46) + 0.14 * r.bob * Math.sin(Math.PI * r.gait) * (1 - this.focus),
+        cameraPitch(this.pitch + this.surveyPitch + kick.pitch, climb, grade),
+        -this.yaw - this.surveyYaw - kick.yaw,
+        kick.roll + 0.017 * r.shock * Math.sin(this.clock * 46) + 0.14 * r.bob * Math.sin(Math.PI * r.gait) * (1 - this.focus),
         'YXZ',
       )
     }
@@ -271,7 +284,7 @@ class Landing extends Scene<State, undefined> {
     camera.updateMatrixWorld()
     const ready = this.playing && !this.map && !keys.has('KeyE')
     if (ready && input.justPressed('refill')) r.refill()
-    if (ready && this.shotAge >= .15 && input.justPressed('fire') && r.spendRound()) {
+    if (ready && this.armed && this.shotAge >= .15 && input.justPressed('fire') && r.spendRound()) {
       this.shotAge = 0
       this.sound.shot()
       if (!r.loaded) this.sound.ping()
@@ -347,7 +360,10 @@ class Landing extends Scene<State, undefined> {
     labelText('#supply sup', String(r.reserve))
     labelText('#supply div', r.refillTime ? 'Reloading' : r.loaded ? 'M1 Garand' : 'Empty')
     get('#timer').hidden = !this.map && r.time > 15
-    get('#shock').style.opacity = String(r.shock)
+    const shock = get('#shock')
+    shock.style.opacity = String(r.shock)
+    // Keep the marker on the blast's bearing as the head turns.
+    if (r.shock) shock.style.transform = 'rotate(' + (Math.atan2(r.shockFrom[0] - r.x, r.z - r.shockFrom[1]) - this.yaw) + 'rad)'
     labelText('h2', String(label))
     labelText('section small', String(Math.min(route.length,r.step+1)).padStart(2,'0') + (r.step<4?'  /  FIELD RUNNER':r.step>=10?'  /  MEDICAL RUN':'  /  INLAND RELAY'))
     labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
@@ -367,15 +383,7 @@ class Landing extends Scene<State, undefined> {
       r.battle,
       r.step,
       r.route,
-      (x, z) => {
-        const d = Math.hypot(r.x - x, r.z - z)
-        this.sound.boom(x,Math.max(0,ground(x,z))+1,z)
-        const force = 1 - d / 28
-        if (force > r.shock) {
-          r.shock = force
-          get('#shock').style.transform = 'rotate(' + (Math.atan2(x-r.x,r.z-z)-this.yaw) + 'rad)'
-        }
-      },
+      (x, z) => this.sound.boom(x, Math.max(0, ground(x, z)) + 1, z),
       this.shotAge === 0 && r.loaded === 0,
       (landed) => this.sound.tink(landed),
     )
@@ -394,7 +402,8 @@ const game = defineGame<State>({
     KeyQ: { keys: ['KeyQ'] },
     KeyP: { keys: ['KeyP'] },
     Enter: { keys: ['Enter'] },
-    aim: { pointerRelative: true },
+    // Only the briefing button locks the pointer: a click behind the menu must not trap it.
+    aim: { pointerRelative: true, captureOnClick: false },
     refill: { keys: ['KeyR'] },
     fire: { mouseButtons: [0], keys: ['Space'] },
     crouch: { keys: ['KeyC'] },

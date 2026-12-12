@@ -463,7 +463,7 @@ test('offshore spray fans out when seen from either shore or sea', async (t) => 
   for (const yaw of [0, Math.PI, Math.PI / 2]) {
     camera.rotation.y = yaw
     const heights = []
-    const at = time => render(time, () => {}, { tanks, time, events: [{ time: 0, x: 0, z: 20 }] },
+    const at = time => render(time, () => {}, { tanks, time, events: [{ time: 0, x: 0, z: 20 }], fresh: [], shells: [] },
       (x, y, z, width) => { if (width >= 0.04) heights.push(y) })
     at(0.6)
     let outward = 0

@@ -31,17 +31,36 @@ function soldier(_, i) {
     mode: enemy ? 'patrol' : 'advance',
     reactAt: 0,
     until: 0,
+    duck: 0,
+    downAt: 0,
+    /** @type {number[] | undefined} Launch velocity of the fall, m/s. */
+    hit: undefined,
     side: i % 2 ? 1 : -1,
   }
 }
+
+// Blast radii in metres. Inside kill a soldier falls; inside reach the blast throws, flinches and shoves.
+const SHELL = { kill: 2.1, reach: 6 }, WRECK = { kill: 5, reach: 10 }
+// Explosive throw clamp, the 3:2 ratio of Enemy Territory's 480/320 u/s cap scaled to a falling body.
+const THROW = 7.5, LIFT = 5
+// The central post (i 0) is the Allied radio objective. Only German casemates fire.
+const casemates = bunkers.filter((b) => b.i !== 0)
 
 export class Battle {
   time = 0
   troops = Array.from({ length: troopCount }, soldier)
   /** @type {{kind:string,x:number,y?:number,z:number,time:number}[]} */
   events = []
+  /** Blast events not yet heard by the renderer. A new run starts with its own list. */
+  fresh = []
+  /** Shells in flight, from muzzle to impact. */
+  shells = []
   volleys = 0
   next = 1.8
+  /** Landing frontage centre: the barrage follows the runner's sector. */
+  center = 0
+  barrage = true
+  player = undefined
   constructor(wrecks) {
     this.tanks = wrecks.map(([x, z], i) => ({
       x,
@@ -54,44 +73,125 @@ export class Battle {
     }))
   }
 
-  strike(x, z, target) {
+  /** True when a vehicle hull other than `except` lies on the line from the blast to the point. */
+  shielded(x, z, px, pz, except) {
+    for (const tank of this.tanks) {
+      if (tank === except) continue
+      const s = Math.sin(tank.yaw), c = Math.cos(tank.yaw)
+      // Slab test in hull axes: 6.6 m long, 2.7 m wide.
+      const a0 = (x - tank.x) * s + (z - tank.z) * c, b0 = (x - tank.x) * c - (z - tank.z) * s
+      const a1 = (px - tank.x) * s + (pz - tank.z) * c, b1 = (px - tank.x) * c - (pz - tank.z) * s
+      let enter = 0, leave = 1
+      for (const [p, q, half] of [[a0, a1, 3.3], [b0, b1, 1.35]]) {
+        const d = q - p
+        if (Math.abs(d) < 1e-9) {
+          if (Math.abs(p) > half) { leave = -1; break }
+          continue
+        }
+        const u = (-half - p) / d, v = (half - p) / d
+        enter = Math.max(enter, Math.min(u, v))
+        leave = Math.min(leave, Math.max(u, v))
+      }
+      if (enter <= leave) return true
+    }
+    return false
+  }
+
+  fell(t, hit) {
+    t.down = true
+    t.mode = 'fallen'
+    t.downAt = this.time
+    t.hit = hit
+  }
+
+  strike(x, z, target, kind) {
     const time = this.time
+    if (target && target.hp <= 0) target = undefined
     if (target) {
       x = target.x
       z = target.z
       if (--target.hp === 0) target.destroyedAt = time
     }
-    this.events.push({ kind: target?.hp === 0 ? 'explosion' : target ? 'vehicle' : 'impact', x, z, time })
+    kind ??= target?.hp === 0 ? 'explosion' : target ? 'vehicle' : 'impact'
+    const event = { kind, x, z, time }
+    this.events.push(event)
+    this.fresh.push(event)
+    const { kill, reach } = kind === 'explosion' ? WRECK : SHELL
     for (const t of this.troops) {
       if (t.down) continue
-      const distanceSq = (t.x - x) ** 2 + (t.z - z) ** 2
-      if (distanceSq < (target?.hp === 0 ? 25 : 4.4) && t.z < 1) {
-        t.down = true
-        t.mode = 'fallen'
-      } else if (distanceSq < 144) {
-        if (time >= t.until) t.reactAt = time + .06 + .021 * t.offset
-        t.until = time + 1.22 + .03 * t.offset
-        t.side = t.x < x ? -1 : 1
+      const dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz)
+      if (d >= 12) continue
+      const hidden = this.shielded(x, z, t.x, t.z, target)
+      // Linear falloff. Cover passes a tenth, and only inside a fifth of the reach (Enemy Territory).
+      const force = d < reach ? (1 - d / reach) * (hidden ? (d < 0.2 * reach ? 0.1 : 0) : 1) : 0
+      if (d < kill && !hidden) {
+        // Push away from the shell with 0.61 m of lift before normalising (Quake III's 24 units).
+        const speed = 14 * (1 - d / reach), n = Math.hypot(d, 0.61)
+        const horizontal = Math.min(THROW, (speed * d) / n)
+        this.fell(t, [d ? (dx / d) * horizontal : 0, Math.min(LIFT, (speed * 0.61) / n), d ? (dz / d) * horizontal : 0])
+        continue
       }
+      if (force > 0) {
+        // Concussion: the soldier drops at once, then runs.
+        t.reactAt = time
+        t.duck = time + 0.45 + 0.8 * force
+        t.until = t.duck + 1.22 + 0.03 * t.offset
+      } else {
+        if (time >= t.until) t.reactAt = time + 0.06 + 0.021 * t.offset
+        t.until = Math.max(t.until, time + 1.22 + 0.03 * t.offset)
+      }
+      t.side = t.x < x ? -1 : 1
     }
+    const p = this.player
+    if (p?.blast) {
+      const d = Math.hypot(p.x - x, p.z - z)
+      const hidden = d < reach && this.shielded(x, z, p.x, p.z, target)
+      p.blast(x, z, d < reach ? (1 - d / reach) * (hidden ? (d < 0.2 * reach ? 0.1 : 0) : 1) : 0)
+    }
+  }
+
+  /** Queue a shell. It strikes when its flight ends. */
+  fire(fromX, fromZ, x, z, flight, aim, target) {
+    this.shells.push({ fromX, fromZ, x, z, aim, target, fired: this.time, land: this.time + flight })
   }
 
   advance(dt, player) {
     const time = (this.time += dt)
+    this.player = player
     while (this.events.length && this.events[0].time < time - 3) this.events.shift()
+    for (let i = 0; i < this.shells.length; i++) {
+      const s = this.shells[i]
+      if (s.land > time + 1e-9) continue
+      this.shells.splice(i--, 1)
+      this.strike(s.x, s.z, s.target)
+    }
+    const allies = this.troops.filter((t, i) => i < 27 && !t.down)
     if (time >= this.next) {
-      const n = this.volleys++,
-        { x, z, angle } = bunkers[3 + n % 3]
-      this.events.push({
-        kind: 'bunker',
-        x: x + 4 * Math.sin(angle),
-        z: z + 4 * Math.cos(angle),
-        time,
-      })
+      const n = this.volleys++
+      // The three casemates closest to the runner's frontage take turns.
+      const near = casemates.slice().sort((a, b) => Math.abs(a.x - player.x) - Math.abs(b.x - player.x))
+      const { x, z, angle } = near[n % 3]
+      const mx = x + 4 * Math.sin(angle), mz = z + 4 * Math.cos(angle)
+      this.events.push({ kind: 'bunker', x: mx, z: mz, time })
       const target = n % 2 === 1 && this.tanks.find((t) => t.hp && !t.enemy)
-      const runner = this.troops[(n * 7) % 27]
-      this.strike(runner.x + 2, runner.z, target)
+      const close = allies.filter((t) => Math.abs(t.x - player.x) < 60)
+      const pool = close.length ? close : allies
+      const runner = pool.length ? pool[(n * 7) % pool.length] : undefined
+      const ax = target ? target.x : runner ? runner.x + 2 : player.x + 12 * Math.sin(n),
+        az = target ? target.z : runner ? runner.z : 8
+      // About 1.9 s across the 115 m from the bluff, so the flash leads the impact.
+      this.fire(mx, mz, ax, az, Math.min(2.5, 0.6 + Math.hypot(ax - mx, az - mz) / 90), runner, target || undefined)
       this.next = time + 3.1 + 1.8 * Math.abs(Math.sin(n * 48))
+    }
+    if (this.barrage) {
+      // Off-map batteries keep four shells falling across the frontage on a 6.7 s cycle.
+      for (let i = 0; i < 4; i++) {
+        const phase = time + i * 1.63, cycle = Math.floor(phase / 6.7)
+        if (cycle === 0 || phase - cycle * 6.7 >= dt) continue
+        const x = this.center + 42 * Math.sin(7 * cycle + i * 62 + 1.5),
+          z = i < 2 ? 12 + 8 * Math.sin(cycle * 57 + i * 9) : -8 - 49 * Math.abs(Math.cos(i * 49 + cycle))
+        this.fire(x, -420, x, z, 1.4)
+      }
     }
     for (const t of this.tanks) {
       if (!t.hp) continue
@@ -101,8 +201,10 @@ export class Battle {
       if (time < t.next) continue
       this.events.push({ kind: 'tank', x: t.x, z: t.z, time })
       const target = this.tanks.find((other) => other.enemy !== t.enemy && other.hp)
-      const rival = this.troops[t.enemy ? this.volleys % 27 : 27 + (this.volleys % 6)]
-      this.strike(rival.x, rival.z, target)
+      const rivals = t.enemy ? allies : this.troops.slice(27, 33).filter((r) => !r.down)
+      const rival = rivals[this.volleys % Math.max(1, rivals.length)]
+      const ax = target ? target.x : rival ? rival.x : t.x, az = target ? target.z : rival ? rival.z : t.z - 30
+      this.fire(t.x, t.z, ax, az, 0.15 + Math.hypot(ax - t.x, az - t.z) / 400, rival, target)
       t.next = time + 9 + t.hp
     }
 
@@ -116,6 +218,10 @@ export class Battle {
         // Swing around a player standing in the middle of the square.
         const blocked = Math.abs(player.x - t.x) < 2.4 && Math.abs(player.z - t.line) < 1.3
         dz = t.line - t.z + (blocked ? (player.z < t.line ? 1.6 : -1.6) : 0)
+      } else if (time >= t.reactAt && time < t.duck) {
+        t.mode = 'dive'
+        dx = 0
+        dz = 0
       } else if (time >= t.reactAt && time < t.until) {
         t.mode = 'evade'
         dx = t.side
@@ -133,7 +239,8 @@ export class Battle {
       }
       const cycle = (time + t.offset) % 13
       let action = t.mode === 'advance' || cycle < 1.4 ? 'Run' : 'Walk'
-      if (t.mode === 'evade') action = 'Run'
+      if (t.mode === 'dive') action = 'Crouch'
+      else if (t.mode === 'evade') action = 'Run'
       else if (t.z < 8 && cycle >= 5) {
         if (cycle < 6.5) action = 'Crouch'
         else if (cycle < 7.9) action = 'Aim'

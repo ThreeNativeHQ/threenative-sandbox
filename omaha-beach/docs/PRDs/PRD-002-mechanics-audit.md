@@ -1,0 +1,28 @@
+# PRD-002 Mechanics audit fixes
+Status: In progress
+
+Source: `docs/mechanics-audit-2026-12-12.md`. Each fix has a red-green test in `tests/*.mjs`.
+`src/viewmodel.ts`, `public/prop.glb` and `tools/viewmodel.py` belong to the viewmodel lane (w3B:p2). Do not edit them.
+
+## Tier 1 — blasts and lifecycle
+- [x] 1.1 Remove the surf immunity guard in `Battle.strike`.
+- [x] 1.2 Move the four periodic blasts from `effects.ts` into `Battle`.
+- [x] 1.3 Radial blast impulse for ragdolls, flinch for survivors, tank cover, player shove, lockout, view kick and shake.
+- [x] 1.4 Track processed blast events by identity, so retry keeps booms.
+- [x] 1.5 German casemates only fire, live targets only, shells have flight time.
+- [x] 1.6 Camera pitch stays inside ±1.48 rad on the bluff.
+- [x] 1.7 Pointer-lock loss pauses, resume click does not fire, briefing click does not lock. Shadow refresh on sector switch.
+
+## Tier 2 — weapons and ragdolls
+- [ ] 2.1 Eject brass after the viewmodel pose update (coast side only).
+- [ ] 2.2 Shots hit craft, rocks, fortifications, oriented tank hulls, per-solid heights. Surface-aware impacts.
+- [ ] 2.3 Camera recoil, stance/move spread, shot ends sprint, reload and dry-fire sounds, partial clip eject.
+- [ ] 2.4 Casings sink in water, teleport velocity clamp, clear on retry.
+- [ ] 2.5 Ragdoll impulse input, obstacle collision, water drag, velocity sleep, dropped rifle, culling and shadows.
+
+## Tier 3 — movement, AI, HUD, audio
+- [ ] 3.1 Collision for seawall, sandbags, wire belts (with gaps), hedgerows, rubble.
+- [ ] 3.2 Duck keeps prone, no prone in deep water, shared water depth, low-stamina class, sprint rules, two-pass avoid, corpses do not block.
+- [ ] 3.3 AI gunfire with flashes, sound and hits, thrown grenades, turret aim and cannon sound.
+- [ ] 3.4 Outer sectors get their own squad and shelling.
+- [ ] 3.5 HUD and audio: copied toast, note without Q, table distance, aid pose, radio fallback, kit cue, resume volume, shock bearing, map arrow lock, beach restart.

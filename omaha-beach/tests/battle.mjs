@@ -289,7 +289,8 @@ test('the runner clears the ends of the vehicle but can walk beside its tracks',
 test('nearby allies react to one impact on staggered ticks', () => {
   const r = new Run()
   const b = r.battle
-  b.strike(0, 20)
+  // Between 6 and 12 m from all four: outside the blast reach, inside hearing.
+  b.strike(-1, 10)
   const start = new Map()
   for (let tick = 0; tick < 24; tick++) {
     b.advance(1 / 60, r)
