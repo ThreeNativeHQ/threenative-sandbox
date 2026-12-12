@@ -1,9 +1,11 @@
 /** Timed-fuse heavy AA, tracked short-range autocannon, and visible-torpedo evasion. */
 import { angleDelta, bearing, clamp, distance2, distance3, forward, wrap } from "./math.js";
+import type { IAircraft, IShip } from "./entities.js";
+import type { Battle } from "./battle.js";
 
 type Any = any;
 
-export function updateEvasion(b: Any, s: Any, dt: number): void {
+export function updateEvasion(b: Battle, s: IShip, dt: number): void {
   if (s.kind === "sub" || s.sunk) return;
   s.cruiseHeading ??= s.heading;
   const threat = b.torpedoes.find(
@@ -18,7 +20,7 @@ export function updateEvasion(b: Any, s: Any, dt: number): void {
     if (s.team === "us" && distance2(s, b.player) < 3500)
       b.say(s.name.toUpperCase(), "Torpedoes in the water! Emergency turn. Keep the landing pattern clear.", true);
   }
-  const dest = (s.evadeUntil || 0) > b.time ? s.evadeHeading : s.cruiseHeading;
+  const dest = (s.evadeUntil || 0) > b.time ? s.evadeHeading! : s.cruiseHeading!;
   s.heading = wrap(
     s.heading +
       clamp(angleDelta(dest, s.heading), -(s.kind === "carrier" ? 0.02 : 0.045) * dt, (s.kind === "carrier" ? 0.02 : 0.045) * dt),
@@ -159,7 +161,7 @@ export function coastalEngagement(
   return { engaged: reason === null, reason: reason ?? "in arc and range" };
 }
 
-export function updateGunnery(b: Any, s: Any, dt: number): void {
+export function updateGunnery(b: Battle, s: IShip, dt: number): void {
   if (s.sunk || s.kind === "sub" || s.aa < 0.08) return;
   s.aaTimer -= dt;
   s.lightTimer = (s.lightTimer ?? s.aaTimer) - dt;
@@ -167,11 +169,11 @@ export function updateGunnery(b: Any, s: Any, dt: number): void {
   if (s.directorTick <= 0) {
     s.directorTick = 0.55;
     const planes = b.aircraft.filter(
-      (a: Any) => a.hp > 0 && a.team !== s.team && a.mode !== "launch" && a.y > 5 && distance3({ ...s, y: 15 }, a) < 4400,
+      (a: IAircraft) => a.hp > 0 && a.team !== s.team && a.mode !== "launch" && a.y > 5 && distance3({ ...s, y: 15 }, a) < 4400,
     );
     if (b.player.mode === "flight" && b.player.team !== s.team && b.player.hp > 0 && distance3({ ...s, y: 15 }, b.player) < 4400)
       planes.push(b.player);
-    planes.sort((a: Any, c: Any) => distance2(s, a) - distance2(s, c));
+    planes.sort((a: IAircraft, c: Any) => distance2(s, a) - distance2(s, c));
     const t = planes[0];
     if (t) {
       s.director = { id: t.id, x: t.x, y: t.y, z: t.z, vx: t.vx || 0, vy: t.vy || 0, vz: t.vz || 0, sampled: b.time };
@@ -227,7 +229,7 @@ export function updateGunnery(b: Any, s: Any, dt: number): void {
     s.lightTimer = 0.23 / Math.max(0.2, s.aa);
     const tt = range / 800;
     const f = forward(s.heading);
-    const side = Math.sin(s.aaBearing - s.heading) > 0 ? 1 : -1;
+    const side = Math.sin(s.aaBearing! - s.heading) > 0 ? 1 : -1;
     const origin = {
       x: s.x + Math.cos(s.heading) * s.hullBeam * 0.54 * side + f.x * 30,
       y: s.kind === "carrier" ? 16 : 12,

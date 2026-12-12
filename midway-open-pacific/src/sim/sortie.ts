@@ -5,8 +5,10 @@
  */
 import { baseAviationLost } from "./facilities.js";
 import { estimatePosition } from "./intel.js";
-
-type Any = any;
+import type { IAircraft, IShip } from "./entities.js";
+import type { Facility } from "./facilities.js";
+import type { Survivors } from "./rescue.js";
+import type { IReport } from "./battle.js";
 
 export type Assignment = "strike" | "recon" | "operation" | "surface" | "support";
 export type Objective = "pending" | "achieved" | "unavailable";
@@ -164,7 +166,15 @@ export function stamp(s: ISortie, target: string | null, ordered: boolean): ISta
  * strike takes a cruiser, a destroyer or a *surfaced* submarine — a submerged boat is not a target
  * an aircraft may be pointed at. Every other assignment designates nothing.
  */
-export function targetEligible(assignment: Assignment, ship: Any): boolean {
+/** The three facts the one eligibility rule reads about a hull; a contact's estimate can supply them too. */
+export interface ITargetShip {
+  kind: string;
+  team: string;
+  sunk: boolean;
+  surfaced?: boolean;
+}
+
+export function targetEligible(assignment: Assignment, ship: ITargetShip | null): boolean {
   if (!ship || ship.sunk || ship.team === "us") return false;
   if (assignment === "strike") return ship.kind === "carrier";
   if (assignment !== "surface") return false;
@@ -173,17 +183,17 @@ export function targetEligible(assignment: Assignment, ship: Any): boolean {
 }
 
 /** The `{ kind, id }` pair for a hull record, so every consumer builds the contract the same way. */
-export function targetOf(ship: Any): ITarget | null {
+export function targetOf(ship: IShip | null): ITarget | null {
   return ship ? { kind: ship.kind as TargetKind, id: ship.id as string } : null;
 }
 
 /** The designated target as the contract pair. The kind is read off the hull, never stored twice. */
-export function designatedTarget(s: ISortie, fleet: Any[]): ITarget | null {
-  return targetOf(fleet.find((x: Any) => x && x.id === s.target) ?? null);
+export function designatedTarget(s: ISortie, fleet: IShip[]): ITarget | null {
+  return targetOf(fleet.find((x: IShip) => x && x.id === s.target) ?? null);
 }
 
 /** Cycling order: exactly the hulls selection accepts, so TAB can never land on an illegal one. */
-export function eligibleTargets(assignment: Assignment, fleet: Any[]): ITarget[] {
+export function eligibleTargets(assignment: Assignment, fleet: IShip[]): ITarget[] {
   const out: ITarget[] = [];
   for (const ship of fleet) if (targetEligible(assignment, ship)) out.push(targetOf(ship)!);
   return out;
@@ -194,8 +204,8 @@ export function eligibleTargets(assignment: Assignment, fleet: Any[]): ITarget[]
  * legal hull remains and `unavailable` when none does — this function changes nothing, so the
  * objective can never be quietly swapped for a different one behind the crew's back.
  */
-export function designationStatus(s: ISortie, fleet: Any[]): Designation {
-  const ship = fleet.find((x: Any) => x && x.id === s.target) ?? null;
+export function designationStatus(s: ISortie, fleet: IShip[]): Designation {
+  const ship = fleet.find((x: IShip) => x && x.id === s.target) ?? null;
   if (s.target && targetEligible(s.assignment, ship)) return "eligible";
   return eligibleTargets(s.assignment, fleet).length ? "retask" : "unavailable";
 }
@@ -209,7 +219,7 @@ export function designationStatus(s: ISortie, fleet: Any[]): Designation {
 export function hitQualifies(
   s: ISortie,
   mark: IStamp | null,
-  ship: Any,
+  ship: IShip,
   weapon: string,
   nearMiss: boolean,
 ): boolean {
@@ -229,10 +239,10 @@ export function hitQualifies(
  */
 export function recordObjectiveHit(
   s: ISortie,
-  ship: Any,
+  ship: IShip,
   weapon: string,
   ordered: boolean,
-  contact: Any,
+  contact: IReport | undefined,
   time: number,
 ): void {
   if (s.objective !== "pending") return;
@@ -244,7 +254,7 @@ export function recordObjectiveHit(
  * A later observed or reconnaissance report dated at or after an impact confirms it. Stale reports
  * predating the hit never do.
  */
-export function confirmPending(s: ISortie, contactFor: (id: string) => Any): void {
+export function confirmPending(s: ISortie, contactFor: (id: string) => IReport | undefined): void {
   if (s.objective !== "pending" || !s.pending.length) return;
   for (const hit of s.pending) {
     const contact = contactFor(hit.target);
@@ -298,10 +308,10 @@ export function assignmentComplete(s: ISortie, events: ISupportEvent[], now: num
 
 /** The plain battle records `feasibleSupportDuties` reads. Contacts are the values of Battle's map. */
 export interface ISupportWorld {
-  ships?: Any[];
-  aircraft?: Any[];
-  contacts?: Any[];
-  survivors?: Any[];
+  ships?: IShip[];
+  aircraft?: IAircraft[];
+  contacts?: IReport[];
+  survivors?: Survivors[];
 }
 
 /**
@@ -313,16 +323,16 @@ export function feasibleSupportDuties(world: ISupportWorld, now: number): Suppor
   const ships = world.ships ?? [];
   const aircraft = world.aircraft ?? [];
   const contacts = world.contacts ?? [];
-  const fresh = (id: string) => contacts.some((c: Any) => c && c.id === id && now - c.time <= CONFIRM_WINDOW);
+  const fresh = (id: string) => contacts.some((c: IReport) => c && c.id === id && now - c.time <= CONFIRM_WINDOW);
   const out: SupportDuty[] = [];
-  if (aircraft.some((a: Any) => a && !a.dead && a.team === "us" && a.kind === "recon")) out.push("scout-cover");
+  if (aircraft.some((a: IAircraft) => a && !a.dead && a.team === "us" && a.kind === "recon")) out.push("scout-cover");
   if (
-    aircraft.some((a: Any) => a && !a.dead && a.team === "jp") ||
-    ships.some((s: Any) => s && !s.sunk && s.team === "jp" && s.kind === "carrier" && s.deck > 0)
+    aircraft.some((a: IAircraft) => a && !a.dead && a.team === "jp") ||
+    ships.some((s: IShip) => s && !s.sunk && s.team === "jp" && s.kind === "carrier" && s.deck > 0)
   )
     out.push("air-defence");
-  if (ships.some((s: Any) => s && !s.sunk && s.team === "jp" && s.kind === "sub" && !fresh(s.id))) out.push("sub-report");
-  if ((world.survivors ?? []).some((v: Any) => v && !v.rescued)) out.push("rescue-cover");
+  if (ships.some((s: IShip) => s && !s.sunk && s.team === "jp" && s.kind === "sub" && !fresh(s.id))) out.push("sub-report");
+  if ((world.survivors ?? []).some((v: Survivors) => v && !v.rescued)) out.push("rescue-cover");
   return out;
 }
 
@@ -349,11 +359,11 @@ export function outcomeText(r: IResult): string {
 
 /** The plain records the Open Pacific end conditions read. Contacts are the friendly fleet's own. */
 export interface IOperationWorld {
-  ships?: Any[];
-  aircraft?: Any[];
-  facilities?: Any[];
-  survivors?: Any[];
-  contacts?: Any[];
+  ships?: IShip[];
+  aircraft?: IAircraft[];
+  facilities?: Facility[];
+  survivors?: Survivors[];
+  contacts?: IReport[];
   /** True once the player's own aircraft is lost; `Battle` passes its own lost status in. */
   playerLost?: boolean;
   /** Override for the declared boundary, in metres from the world origin. */
@@ -402,22 +412,22 @@ function baseAviationPreserved(world: IOperationWorld): boolean {
  */
 export function operationOutcome(world: IOperationWorld, now: number): IOperationOutcome {
   const ships = world.ships ?? [];
-  const carriers = ships.filter((s: Any) => s && s.kind === "carrier");
-  const friendly = carriers.filter((s: Any) => s.team === "us" && !s.sunk);
+  const carriers = ships.filter((s: IShip) => s && s.kind === "carrier");
+  const friendly = carriers.filter((s: IShip) => s.team === "us" && !s.sunk);
 
   if (world.playerLost) return { state: "defeat", reason: "The player aircraft was lost." };
-  if (carriers.some((s: Any) => s.team === "us") && friendly.length === 0) {
+  if (carriers.some((s: IShip) => s.team === "us") && friendly.length === 0) {
     return { state: "defeat", reason: "All friendly carriers are sunk." };
   }
 
   const launchCapable = ships.some(
-    (s: Any) => s && s.team === "jp" && s.kind === "carrier" && !s.sunk && (s.deck ?? 1) >= OPERATION_LAUNCH_DECK,
+    (s: IShip) => s && s.team === "jp" && s.kind === "carrier" && !s.sunk && (s.deck ?? 1) >= OPERATION_LAUNCH_DECK,
   );
   const offensiveEnded = !launchCapable || observedWithdrawal(world, now);
   const threatsResolved = !(world.aircraft ?? []).some(
-    (a: Any) => a && a.team === "jp" && !a.dead && (a.hp ?? 1) > 0,
+    (a: IAircraft) => a && a.team === "jp" && !a.dead && (a.hp ?? 1) > 0,
   );
-  const recoveryDeck = friendly.some((s: Any) => (s.deck ?? 0) > OPERATION_RECOVERY_DECK);
+  const recoveryDeck = friendly.some((s: IShip) => (s.deck ?? 0) > OPERATION_RECOVERY_DECK);
   const baseAviation = baseAviationPreserved(world);
 
   if (offensiveEnded && threatsResolved && recoveryDeck && baseAviation) {

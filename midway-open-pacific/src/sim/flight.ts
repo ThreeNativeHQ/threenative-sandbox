@@ -13,7 +13,7 @@ import {
   gearClearance,
   setAttitude,
 } from "@threenative/core";
-import type { IAircraftAirframe, IFlightControls, IFlightModifiers, IFlightState } from "@threenative/core";
+import type { IAircraftAirframe, IFlightControls, IFlightDeck, IFlightModifiers, IFlightState } from "@threenative/core";
 import { damageModifiers } from "./damage.js";
 import { angleDelta, bearing, clamp, distance2, forward } from "./math.js";
 
@@ -222,13 +222,13 @@ export class AircraftFlight {
       z: number;
       heading: number;
       speed: number;
-      length: number;
-      width: number;
+      length?: number;
+      width?: number;
     },
     dt: number,
     controls: IFlightControls,
   ): "liftoff" | "overrun" | null {
-    return this.#model.stepDeck(deck, dt, controls, damageModifiers(this.state));
+    return this.#model.stepDeck(deck as IFlightDeck, dt, controls, damageModifiers(this.state));
   }
 }
 
@@ -286,7 +286,9 @@ const FLIGHT_STATE_DEFAULTS: IFlightState = Object.freeze({
 });
 
 /** Fill in whatever the game's own aircraft record is missing, and repair any non-finite value. */
-export function initFlightState(a: Record<string, unknown>): void {
+export function initFlightState(state: IFlightState): void {
+  // The one dynamic-key site: the defaults table names every field, so each key is a real one.
+  const a = state as unknown as Record<string, number | boolean>;
   for (const [key, value] of Object.entries(FLIGHT_STATE_DEFAULTS)) {
     const have = a[key];
     const bad = typeof value === "boolean" ? typeof have !== "boolean" : !Number.isFinite(have);

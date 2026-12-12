@@ -1,6 +1,7 @@
 /** Local component damage and contact-only wheel dynamics. No renderer dependency. */
 import { clamp, TAU } from "./math.js";
 import type { IFlightState } from "@threenative/core";
+import type { IAircraft } from "./entities.js";
 
 export const DAMAGE_ZONES = ["engine", "leftWing", "rightWing", "tail", "fuselage"] as const;
 export type DamageZone = (typeof DAMAGE_ZONES)[number];
@@ -27,7 +28,7 @@ export interface IDamageState {
   fuselage: IDamagePart;
 }
 
-export function initDamage(a: any): IDamageState {
+export function initDamage(a: IAircraft): IDamageState {
   a.damage = Object.fromEntries(
     DAMAGE_ZONES.map((k) => [k, { integrity: 1, fire: 0, leak: 0 }]),
   ) as unknown as IDamageState;

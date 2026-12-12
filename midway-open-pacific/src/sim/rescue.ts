@@ -14,6 +14,8 @@ type Any = any;
 export interface Survivors extends ISurvivorGroup {
   /** The hull they abandoned, so rescue credit has a source and a report can name it. */
   fromShipId: string;
+  /** Never written by the sim: the sortie's rescue-cover test reads it, so every group counts as unrescued. */
+  rescued?: boolean;
 }
 
 /**

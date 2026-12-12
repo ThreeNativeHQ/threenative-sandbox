@@ -1,8 +1,7 @@
 /** Sortie presets and a game-tuned 1942-style straight-running torpedo envelope. */
 import { clamp, forward } from "./math.js";
 import { FIRING_DEPTH_LIMIT, SUBMERGED_MAX } from "./submarine.js";
-
-type Any = any;
+import type { IAircraft } from "./entities.js";
 
 export interface ILoadout {
   id: string;
@@ -35,7 +34,7 @@ export const LOADOUTS: Record<string, ILoadout> = Object.freeze({
   },
 });
 
-export function applyLoadout(p: Any, id: string): boolean {
+export function applyLoadout(p: IAircraft, id: string): boolean {
   const load = LOADOUTS[id];
   if (!load) return false;
   // A different airframe is a different aircraft and brings its own rear-gun capacity (the SBD's
@@ -66,7 +65,7 @@ export function applyLoadout(p: Any, id: string): boolean {
  * Payload mass and drag the flight model reads, derived from the stores actually left on the racks.
  * Call this after every successful release; calling `applyLoadout` instead would replenish them.
  */
-export function updateStores(p: Any): void {
+export function updateStores(p: IAircraft): void {
   p.payloadMass =
     ((p.bombs ?? 0) >= 3 ? 454 : 0) + Math.min(2, p.bombs ?? 0) * 45 + (p.torpedo ?? 0) * 1000;
   p.payloadDrag = ((p.bombs ?? 0) > 0 ? 0.003 : 0) + ((p.torpedo ?? 0) > 0 ? 0.014 : 0);
@@ -79,7 +78,20 @@ export function updateStores(p: Any): void {
  * envelopes the game has always used (15.5 m / 57 m/s for the Mark 13, 45 m / 88 m/s for the Type 91).
  * Attitude limits stay here because they are the aircraft's, not the weapon's.
  */
-export function torpedoEnvelope(p: Any): {
+/** What the release gate reads off the dropping aircraft; the HUD's player view carries the same. */
+export interface ITorpedoRelease {
+  team: string;
+  y: number;
+  airframe?: string;
+  speed?: number;
+  vx?: number;
+  vy?: number;
+  vz?: number;
+  roll?: number;
+  pitch?: number;
+}
+
+export function torpedoEnvelope(p: ITorpedoRelease): {
   safe: boolean;
   problems: string[];
   maxHeight: number;
@@ -101,8 +113,8 @@ export function torpedoEnvelope(p: Any): {
 }
 
 export function torpedoIntercept(
-  a: Any,
-  target: Any,
+  a: { x: number; z: number },
+  target: { x: number; z: number; heading: number; speed: number },
   speed = 17.25,
 ): { x: number; y: number; z: number; time: number } {
   const tf = forward(target.heading);
@@ -514,18 +526,18 @@ export const REAR_RELOAD_SECONDS = 3.6;
  * `rearAmmo` is and stays the whole sortie's reserve; reloading only moves rounds from the reserve
  * into the gun, so the total never changes and no round is ever created.
  */
-export function initRearState(a: Any): void {
+export function initRearState(a: IAircraft): void {
   a.rearLoaded = Math.min(REAR_BELT_LOADED, a.rearAmmo ?? 0);
   a.rearReloadUntil = 0;
 }
 
 /** True while a belt change is in progress at the given shared sim time. */
-export function rearReloading(a: Any, now: number): boolean {
+export function rearReloading(a: IAircraft, now: number): boolean {
   return (a.rearReloadUntil ?? 0) > now;
 }
 
 /** Spend one round from both the gun and the sortie total. */
-export function spendRearRound(a: Any): void {
+export function spendRearRound(a: IAircraft): void {
   a.rearAmmo = Math.max(0, (a.rearAmmo ?? 0) - 1);
   a.rearLoaded = Math.max(0, (a.rearLoaded ?? 0) - 1);
 }
@@ -534,7 +546,7 @@ export function spendRearRound(a: Any): void {
  * Begin a belt change. A full belt is a no-op, and one with nothing in reserve is refused, so an
  * exhausted sortie total can never be reloaded back into existence. Returns whether one started.
  */
-export function startRearReload(a: Any, now: number): boolean {
+export function startRearReload(a: IAircraft, now: number): boolean {
   if (rearReloading(a, now)) return false;
   if ((a.rearLoaded ?? 0) >= REAR_BELT_LOADED) return false;
   if ((a.rearAmmo ?? 0) - (a.rearLoaded ?? 0) <= 0) return false;
@@ -543,7 +555,7 @@ export function startRearReload(a: Any, now: number): boolean {
 }
 
 /** Complete a belt change whose time has come, filling from the same total. Returns whether it did. */
-export function advanceRearReload(a: Any, now: number): boolean {
+export function advanceRearReload(a: IAircraft, now: number): boolean {
   const until = a.rearReloadUntil ?? 0;
   if (until <= 0 || now < until) return false;
   a.rearReloadUntil = 0;
@@ -552,7 +564,7 @@ export function advanceRearReload(a: Any, now: number): boolean {
 }
 
 /** Whether the gun can produce a round right now (belt loaded, reserve behind it, no belt change). */
-export function rearCanFire(a: Any, now: number): boolean {
+export function rearCanFire(a: IAircraft, now: number): boolean {
   return (a.rearLoaded ?? 0) > 0 && (a.rearAmmo ?? 0) > 0 && !rearReloading(a, now);
 }
 

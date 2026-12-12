@@ -32,9 +32,9 @@ export interface TorpedoRun {
    */
   armedAt: number | null;
   distanceRun: number;
-  sortieId: number;
-  designatedTarget: string | null;
-  orderedWing: boolean;
+  sortieId?: number;
+  designatedTarget?: string | null;
+  orderedWing?: boolean;
 }
 
 /** The releasing platform. `depth` is the depth set on the weapon, positive down. */

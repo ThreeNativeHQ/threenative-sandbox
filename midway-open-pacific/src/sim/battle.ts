@@ -208,6 +208,8 @@ import {
   type AswState,
   type AttackSolution,
 } from "./asw.js";
+import type { ITorpedoSource, IAircraft, IPlayer, IShip, IBullet, IBomb, IAirTorpedo, ITorpedo, IEffect, IRadioLine, IHull, IDeck } from "./entities.js";
+
 
 type Any = any;
 
@@ -276,7 +278,7 @@ const NO_REPAIR_RATES: FacilityRates = { repair: 0, burn: FACILITY_BURN_RATE };
 const FOLLOW_UP_THRESHOLD = 0.5;
 
 /** Any surface escort, by class, never by name: destroyers and cruisers stand the screen. */
-function isEscort(s: Any): boolean {
+function isEscort(s: IShip): boolean {
   return s.kind === "destroyer" || s.kind === "cruiser";
 }
 
@@ -322,13 +324,6 @@ interface ISurfaceGroup extends Group {
  * - `deckHeight`: the horizontal surface above the sea — a carrier's own flight deck datum, and for
  *   every other hull the superstructure plane the weapon code has always used.
  */
-interface IHull {
-  hullLength: number;
-  hullBeam: number;
-  /** m; class draught, positive down. A torpedo running deeper than this passes under the hull. */
-  draught: number;
-}
-
 /** Class references and measured GLB extents; the repaired model is `hullBeam` wide when drawn. */
 const hullOf = (classId: string): IHull => {
   const cls = shipClass(classId);
@@ -389,15 +384,6 @@ const SCOUT_SEARCH_RANGE = 9000;
 const SCOUT_LAUNCH_DELAY = 12;
 /** The states in which a scout is flying and therefore an observer. */
 const SCOUT_AIRBORNE_STATES: ReadonlySet<string> = new Set(["catapult", "outbound", "searching", "returning"]);
-
-interface IDeck {
-  deckLength: number;
-  deckWidth: number;
-  deckHeight: number;
-  deckBeam: number;
-  /** Metres the usable corridor is shifted to starboard of the ship's origin; 0 when the deck is clear on centreline. */
-  deckOffset: number;
-}
 
 /**
  * Flight decks by ship name. Every number is raycast off the model the ship is actually drawn with.
@@ -611,7 +597,7 @@ function storeFamilyOf(airframe: string, role?: string): string {
 }
 
 /** What a hull truly is, in the intel module's vocabulary. Degradation is `classify`'s business. */
-function classOf(ship: Any): Classification {
+function classOf(ship: IShip): Classification {
   if (ship.kind === "carrier") return "carrier";
   if (ship.kind === "cruiser") return "cruiser";
   if (ship.kind === "sub") return "submarine";
@@ -744,14 +730,14 @@ export class Battle {
   serial = 0;
   time = 0;
   status = "briefing";
-  ships: Any[] = [];
+  ships: IShip[] = [];
   /** Surface groups and their stations, built once when the fleet is created. */
   surfaceGroups: ISurfaceGroup[] = [];
-  aircraft: Any[] = [];
-  bullets: Any[] = [];
-  bombs: Any[] = [];
-  torpedoes: Any[] = [];
-  airTorpedoes: Any[] = [];
+  aircraft: IAircraft[] = [];
+  bullets: IBullet[] = [];
+  bombs: IBomb[] = [];
+  torpedoes: ITorpedo[] = [];
+  airTorpedoes: IAirTorpedo[] = [];
   /** Boatloads in the water from sunk hulls; a recovered group leaves once emptied. */
   survivors: Survivors[] = [];
   /** Aircraft that went into the sea, as fading minimap pings. `stepWrecks` drops the old ones. */
@@ -779,7 +765,7 @@ export class Battle {
   get islandStrike(): boolean {
     return this.facilities.length > 0 && this.followUp.worthwhile;
   }
-  effects: Any[] = [];
+  effects: IEffect[] = [];
   /** Reused per step so the hot path never allocates a fresh list: surface hulls, the per-ship
    *  separation list and the repair slots. Cleared before each use, never read across a step. */
   private surfaceScratch: Any[] = [];
@@ -792,7 +778,7 @@ export class Battle {
   reports: IReport[] = [];
   /** When each side last filed on each hull, so a sweep re-files a track rather than every sighting. */
   filed: Record<string, Map<string, number>> = { us: new Map(), jp: new Map() };
-  radio: Any[] = [];
+  radio: IRadioLine[] = [];
   events: Any[] = [];
   reported = 0;
   score = 0;
@@ -819,7 +805,7 @@ export class Battle {
   reconNotice = false;
   threatNotice = false;
   island = { x: 9500, y: 0, z: 1500 };
-  player: Any;
+  player: IPlayer;
   playerFlight: AircraftFlight;
   wind = { ...SEA_WIND };
   search = { x: -4500, y: 1400, z: -9000 };
@@ -883,7 +869,7 @@ export class Battle {
       gunnerYaw: 0,
       gunnerPitch: 0,
       gunnerPrevAutopilot: false,
-    };
+    } as IPlayer;
     Object.assign(this.player, {
       flaps: 0.33,
       assist: true,
@@ -1077,7 +1063,7 @@ export class Battle {
       // A scout-carrying cruiser is found by its hull class (the Tone's measured extents), not its name.
       const scoutCruiser =
         kind === "cruiser" && geometry.hullLength === SCOUT_HULL.hullLength && geometry.hullBeam === SCOUT_HULL.hullBeam;
-      const s: Any = {
+      const s: IShip = {
         id: this.id("ship"),
         name,
         team,
@@ -1266,12 +1252,12 @@ export class Battle {
   updateRadio(): void {
     const p = this.player;
     if (p.mode === "spectator") return;
-    const enterprise = this.ships.find((s: Any) => s.team === "us" && s.kind === "carrier" && radioShipName(s.name) === "Enterprise") ?? this.ships.find((s: Any) => s.team === "us" && s.kind === "carrier");
+    const enterprise = this.ships.find((s: IShip) => s.team === "us" && s.kind === "carrier" && radioShipName(s.name) === "Enterprise") ?? this.ships.find((s: IShip) => s.team === "us" && s.kind === "carrier");
     const eid = enterprise?.id;
-    const near = (a: Any) => (enterprise ? distance3(a, enterprise) < 1600 : false);
-    const liveZero = this.aircraft.some((a: Any) => a.team === "jp" && a.kind === "fighter" && a.airframe === "zero" && a.hp > 0 && a.mode === "flight" && a.tactic !== "rtb" && near(a));
-    const liveDive = eid ? this.aircraft.some((a: Any) => a.team === "jp" && a.kind === "bomber" && a.hp > 0 && a.tactic === "dive" && a.target === eid) : false;
-    const liveTorp = eid ? this.aircraft.some((a: Any) => a.team === "jp" && a.kind === "torpedo" && a.hp > 0 && a.tactic === "torpedo-run" && (a.torpedo ?? 0) > 0 && a.target === eid) : false;
+    const near = (a: IAircraft) => (enterprise ? distance3(a, enterprise) < 1600 : false);
+    const liveZero = this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "fighter" && a.airframe === "zero" && a.hp > 0 && a.mode === "flight" && a.tactic !== "rtb" && near(a));
+    const liveDive = eid ? this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "bomber" && a.hp > 0 && a.tactic === "dive" && a.target === eid) : false;
+    const liveTorp = eid ? this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "torpedo" && a.hp > 0 && a.tactic === "torpedo-run" && (a.torpedo ?? 0) > 0 && a.target === eid) : false;
     const flags = this.voiceFlags;
     const edge = (key: string, condition: boolean, id: string, valid: () => boolean) => {
       if (condition && !flags[key]) {
@@ -1279,9 +1265,9 @@ export class Battle {
         this.voice(id, { valid });
       } else if (!condition) flags[key] = false;
     };
-    edge("r06", liveZero, "R06", () => this.aircraft.some((a: Any) => a.team === "jp" && a.kind === "fighter" && a.airframe === "zero" && a.hp > 0 && a.mode === "flight" && near(a)));
-    edge("r07", liveDive, "R07", () => (eid ? this.aircraft.some((a: Any) => a.team === "jp" && a.kind === "bomber" && a.hp > 0 && a.tactic === "dive" && a.target === eid) : false));
-    edge("r08", liveTorp, "R08", () => (eid ? this.aircraft.some((a: Any) => a.team === "jp" && a.kind === "torpedo" && a.hp > 0 && a.tactic === "torpedo-run" && (a.torpedo ?? 0) > 0 && a.target === eid) : false));
+    edge("r06", liveZero, "R06", () => this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "fighter" && a.airframe === "zero" && a.hp > 0 && a.mode === "flight" && near(a)));
+    edge("r07", liveDive, "R07", () => (eid ? this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "bomber" && a.hp > 0 && a.tactic === "dive" && a.target === eid) : false));
+    edge("r08", liveTorp, "R08", () => (eid ? this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "torpedo" && a.hp > 0 && a.tactic === "torpedo-run" && (a.torpedo ?? 0) > 0 && a.target === eid) : false));
     if (liveZero || liveDive || liveTorp) {
       flags.lastAttack = this.time;
       flags.r10 = false;
@@ -1329,7 +1315,7 @@ export class Battle {
     }
     if (this.time > (flags.r19next ?? 0)) {
       const f = forward(p.heading, p.pitch);
-      const rear = this.aircraft.find((a: Any) => {
+      const rear = this.aircraft.find((a: IAircraft) => {
         if (a.team !== "jp" || a.hp <= 0) return false;
         const d = distance3(a, p);
         return d < 650 && d > 25 && ((a.x - p.x) * f.x + (a.y - p.y) * f.y + (a.z - p.z) * f.z) / (d || 1) < -0.6;
@@ -1339,7 +1325,7 @@ export class Battle {
         const id = rear.id;
         this.voice("R19", {
           valid: () => {
-            const q = this.aircraft.find((a: Any) => a.id === id && a.hp > 0);
+            const q = this.aircraft.find((a: IAircraft) => a.id === id && a.hp > 0);
             if (!q) return false;
             const g = forward(this.player.heading, this.player.pitch);
             const d = distance3(q, this.player);
@@ -1397,28 +1383,28 @@ export class Battle {
     // diversion and the deck announcement. Same edge/one-shot machinery as above, no new state.
     const compass = (h: number) => SPEECH_DIRECTIONS[Math.round(wrap(h) / (Math.PI / 4)) % 8];
     const hostileFighter = (range: number) =>
-      this.aircraft.some((a: Any) => a.team === "jp" && a.kind === "fighter" && a.hp > 0 && a.mode === "flight" && distance3(a, p) < range);
-    if (!flags.r01 && p.mode === "flight" && this.aircraft.some((a: Any) => a.team === "jp" && a.hp > 0 && a.mode === "flight" && distance3(a, p) < 4000)) {
+      this.aircraft.some((a: IAircraft) => a.team === "jp" && a.kind === "fighter" && a.hp > 0 && a.mode === "flight" && distance3(a, p) < range);
+    if (!flags.r01 && p.mode === "flight" && this.aircraft.some((a: IAircraft) => a.team === "jp" && a.hp > 0 && a.mode === "flight" && distance3(a, p) < 4000)) {
       flags.r01 = true;
       this.voice("R01", {
-        valid: () => this.aircraft.some((a: Any) => a.team === "jp" && a.hp > 0 && a.mode === "flight" && distance3(a, this.player) < 4500),
+        valid: () => this.aircraft.some((a: IAircraft) => a.team === "jp" && a.hp > 0 && a.mode === "flight" && distance3(a, this.player) < 4500),
       });
     }
     const intruder = enterprise
-      ? this.aircraft.find((a: Any) => a.team === "jp" && a.hp > 0 && a.mode === "flight" && distance3(a, enterprise) < 8000)
+      ? this.aircraft.find((a: IAircraft) => a.team === "jp" && a.hp > 0 && a.mode === "flight" && distance3(a, enterprise) < 8000)
       : null;
     if (!flags.r02 && intruder) {
       flags.r02 = true;
       const id = intruder.id;
       this.voice("R02", {
-        direction: compass(bearing(enterprise, intruder)),
-        valid: () => this.aircraft.some((a: Any) => a.id === id && a.hp > 0 && a.mode === "flight" && distance3(a, enterprise) < 9000),
+        direction: compass(bearing(enterprise!, intruder)),
+        valid: () => this.aircraft.some((a: IAircraft) => a.id === id && a.hp > 0 && a.mode === "flight" && distance3(a, enterprise!) < 9000),
       });
     }
-    if (!flags.r03 && p.mode === "flight" && this.aircraft.some((a: Any) => a.team === "jp" && a.airframe === "zero" && a.hp > 0 && a.mode === "flight" && distance3(a, p) < 3000)) {
+    if (!flags.r03 && p.mode === "flight" && this.aircraft.some((a: IAircraft) => a.team === "jp" && a.airframe === "zero" && a.hp > 0 && a.mode === "flight" && distance3(a, p) < 3000)) {
       flags.r03 = true;
       this.voice("R03", {
-        valid: () => this.aircraft.some((a: Any) => a.team === "jp" && a.airframe === "zero" && a.hp > 0 && a.mode === "flight" && distance3(a, this.player) < 3500),
+        valid: () => this.aircraft.some((a: IAircraft) => a.team === "jp" && a.airframe === "zero" && a.hp > 0 && a.mode === "flight" && distance3(a, this.player) < 3500),
       });
     }
     if (!flags.r05 && flags.r04id) {
@@ -1455,13 +1441,13 @@ export class Battle {
       this.voice("P02", { valid: () => this.player.mode === "deck" || this.player.mode === "launch" });
     }
     const deckThreat = () =>
-      this.aircraft.some((a: Any) => a.team === "jp" && a.hp > 0 && a.mode === "flight" && this.ships.some((s: Any) => s.team === "us" && s.kind === "carrier" && !s.sunk && distance3(a, s) < 2500));
+      this.aircraft.some((a: IAircraft) => a.team === "jp" && a.hp > 0 && a.mode === "flight" && this.ships.some((s: IShip) => s.team === "us" && s.kind === "carrier" && !s.sunk && distance3(a, s) < 2500));
     edge("p03", deckThreat(), "P03", deckThreat);
     const torpedoInbound = () =>
       this.torpedoes.some((t: Any) => {
         if (t.team !== "jp") return false;
         const f = forward(t.heading);
-        return this.ships.some((s: Any) => {
+        return this.ships.some((s: IShip) => {
           if (s.team !== "us" || s.sunk) return false;
           const dx = s.x - t.x;
           const dz = s.z - t.z;
@@ -1479,7 +1465,7 @@ export class Battle {
   wingmanNear(range = 3200): boolean {
     const p = this.player;
     return this.aircraft.some(
-      (a: Any) => a.wing === true && a.team === "us" && a.hp > 0 && a.mode === "flight" && a.tactic !== "ditching" && distance3(a, p) < range,
+      (a: IAircraft) => a.wing === true && a.team === "us" && a.hp > 0 && a.mode === "flight" && a.tactic !== "ditching" && distance3(a, p) < range,
     );
   }
 
@@ -1491,7 +1477,7 @@ export class Battle {
   enemyOnMyTail(): boolean {
     const p = this.player;
     const f = forward(p.heading, p.pitch);
-    return this.aircraft.some((a: Any) => {
+    return this.aircraft.some((a: IAircraft) => {
       if (a.team !== "jp" || a.kind !== "fighter" || a.hp <= 0 || a.mode !== "flight" || a.airTarget !== p.id) return false;
       const d = distance3(a, p);
       if (d > 1400 || d < 25) return false;
@@ -1509,7 +1495,7 @@ export class Battle {
     const q = this.byId(id);
     if (!q || q.sunk) return false;
     return this.aircraft.some(
-      (a: Any) => a.wing === true && a.team === "us" && a.hp > 0 && a.mode === "flight" && a.target === id && (a.tactic === "dive" || a.tactic === "torpedo-run" || a.tactic === "egress"),
+      (a: IAircraft) => a.wing === true && a.team === "us" && a.hp > 0 && a.mode === "flight" && a.target === id && (a.tactic === "dive" || a.tactic === "torpedo-run" || a.tactic === "egress"),
     );
   }
 
@@ -1517,7 +1503,7 @@ export class Battle {
   overAAEnvelope(): boolean {
     const p = this.player;
     if (p.y < 100) return false;
-    return this.ships.some((s: Any) => {
+    return this.ships.some((s: IShip) => {
       if (s.team !== "jp" || s.sunk || s.kind === "sub" || s.aa < 0.08) return false;
       return distance3({ ...s, y: 16 }, p) < 4350;
     });
@@ -1557,7 +1543,7 @@ export class Battle {
   /** The deck this aircraft is actually being recovered by: the assigned one while it is usable. */
   get recoveryCarrier(): Any {
     const p = this.player;
-    const chosen = this.ships.find((s: Any) => s.id === p.home);
+    const chosen = this.ships.find((s: IShip) => s.id === p.home);
     if (chosen && !chosen.sunk && chosen.team === "us" && chosen.kind === "carrier" && chosen.deck > RECOVERY_DECK)
       return chosen;
     return recoveryDeck(this.ships, p, RECOVERY_DECK);
@@ -1604,7 +1590,7 @@ export class Battle {
   updateRecovery(): void {
     const p = this.player;
     if (p.mode !== "flight" || p.nav !== "home") return;
-    const current = this.ships.find((s: Any) => s.id === p.home);
+    const current = this.ships.find((s: IShip) => s.id === p.home);
     if (current && !current.sunk && current.team === "us" && current.deck > RECOVERY_DECK) {
       p.divertNotice = false;
       return;
@@ -1645,7 +1631,7 @@ export class Battle {
    * an executed attack: the counts come from live aircraft, their tactic and their real target.
    */
   wingStatus(): string {
-    const wing = this.aircraft.filter((a: Any) => a.wing === true && a.team === "us" && a.hp > 0);
+    const wing = this.aircraft.filter((a: IAircraft) => a.wing === true && a.team === "us" && a.hp > 0);
     if (!wing.length) return "No wing aircraft airborne.";
     const designated = this.sortie.target;
     const counts = new Map<string, number>();
@@ -1685,7 +1671,7 @@ export class Battle {
 
   /** Live aircraft, which is what the active cap is measured against. */
   get activeAircraft(): number {
-    return this.aircraft.filter((a: Any) => a.hp > 0).length;
+    return this.aircraft.filter((a: IAircraft) => a.hp > 0).length;
   }
 
   /**
@@ -1693,7 +1679,7 @@ export class Battle {
    * the one readable reason. Nothing else anywhere decides whether a deck can work, and the parked
    * aircraft the renderer draws are this same inventory rather than a second count.
    */
-  refreshDeck(s: Any): void {
+  refreshDeck(s: IShip): void {
     if (!s?.deckState) return;
     // `carrier-ops` returns a deck to `available` only when a service or repair completes, but the
     // deck itself is clear the moment the interval a launch or recovery charged has elapsed: the
@@ -1703,11 +1689,11 @@ export class Battle {
     s.evading = (s.evadeUntil || 0) > this.time;
     s.corridorFire = s.fire > 0.6;
     s.deckState.suspended = suspendReason(s);
-    s.reserve = countOf(s.air.ready);
+    s.reserve = countOf(s.air!.ready);
   }
 
   /** The single suspension gate, for the HUD as much as for the simulation. */
-  deckSuspension(s: Any): string | null {
+  deckSuspension(s: IShip): string | null {
     this.refreshDeck(s);
     return s.deckState?.suspended ?? null;
   }
@@ -1719,7 +1705,7 @@ export class Battle {
    * fuel — leaves the aircraft, its store and its fuel aboard, so a queued launch costs nothing and
    * happens later when a slot frees.
    */
-  launch(s: Any, role = "fighter"): Any {
+  launch(s: IShip, role = "fighter"): IAircraft | null {
     if (!s || s.sunk || !s.air || !s.deckState) return null;
     this.refreshDeck(s);
     const airframe = ROLE_AIRFRAMES[role]?.[s.team];
@@ -1740,7 +1726,7 @@ export class Battle {
     const kind = role === "level" ? "bomber" : role;
     s.launchCount += 1;
     const f = forward(s.heading);
-    const a: Any = {
+    const a: IAircraft = {
       id: this.id("air"),
       team: s.team,
       kind,
@@ -1769,7 +1755,7 @@ export class Battle {
       vx: 0,
       vy: 0,
       vz: 0,
-    };
+    } as IAircraft;
     initDamage(a);
     a.section = Math.floor((s.launchCount - 1) / 4);
     s.waveTimes ??= {};
@@ -1818,7 +1804,7 @@ export class Battle {
       vx: 0,
       vy: 0,
       vz: 0,
-    });
+    } as IAircraft);
   }
 
   /**
@@ -1829,7 +1815,7 @@ export class Battle {
    * aircraft is counted again immediately but is *not* ready and carries no store: it waits for the
    * crew.
    */
-  recoverAircraft(s: Any, a: Any): boolean {
+  recoverAircraft(s: IShip, a: IAircraft): boolean {
     if (!s?.air || !s.deckState) return true;
     this.refreshDeck(s);
     const check = canRecover(s.air, s.deckState, a.airframe, this.time);
@@ -1851,7 +1837,7 @@ export class Battle {
    * this ship's airframes — a repair may return them, and a failed repair is where one is finally
    * written off — so nothing here invents or destroys an identity.
    */
-  wreckAircraft(s: Any, n: number): void {
+  wreckAircraft(s: IShip, n: number): void {
     if (!s.air) return;
     const air = s.air;
     if (!deckHasWork(air)) air.serviceSince = this.time;
@@ -1866,7 +1852,7 @@ export class Battle {
   }
 
   /** Ordnance and aviation fuel destroyed outright. Nothing replaces these for the rest of the day. */
-  burnStores(s: Any, rounds: number, fuel: number): void {
+  burnStores(s: IShip, rounds: number, fuel: number): void {
     if (!s.air) return;
     const stores = s.air.stores;
     for (let i = 0; i < rounds; i += 1) {
@@ -1880,10 +1866,10 @@ export class Battle {
   }
 
   /** One airframe that will never come home, charged to the deck that launched it. */
-  recordLoss(a: Any): void {
+  recordLoss(a: IAircraft): void {
     if (!a || a === this.player || a.lossCounted) return;
     a.lossCounted = true;
-    const h = this.ships.find((s: Any) => s.id === a.home);
+    const h = this.ships.find((s: IShip) => s.id === a.home);
     if (h) h.lostAircraft = (h.lostAircraft || 0) + 1;
   }
 
@@ -1893,17 +1879,17 @@ export class Battle {
    * furthest short of. There is no launch timer and no type sequence; a deck that wants nothing
    * launches nothing.
    */
-  updateCarrier(s: Any): void {
+  updateCarrier(s: IShip): void {
     this.refreshDeck(s);
-    if (deckHasWork(s.air)) {
-      const before = totalAircraft(s.air);
-      const stepped = stepService(s.air, s.deckState, this.time, TIMES, this.random());
+    if (deckHasWork(s.air!)) {
+      const before = totalAircraft(s.air!);
+      const stepped = stepService(s.air!, s.deckState!, this.time, TIMES, this.random());
       s.air = stepped.air;
       s.deckState = stepped.deck;
       s.writtenOff += before - totalAircraft(s.air);
       this.refreshDeck(s);
     }
-    if (s.deckState.suspended) return;
+    if (s.deckState!.suspended) return;
     if (!s.mission || this.time >= s.mission.until) {
       const ready: Record<string, number> = {};
       for (const role in ROLE_AIRFRAMES) {
@@ -1913,7 +1899,7 @@ export class Battle {
           continue;
         }
         const store = storeFamilyOf(airframe, role);
-        ready[role] = (s.air.stores[store] ?? 0) > 0 ? (s.air.ready[airframe] ?? 0) : 0;
+        ready[role] = (s.air!.stores[store] ?? 0) > 0 ? (s.air!.ready[airframe] ?? 0) : 0;
       }
       s.mission = chooseCarrierMission(this, s, ready, COMMIT_SECONDS);
       // The Nagumo decision: with no ship contact to answer, a Japanese deck arms for the island
@@ -1956,7 +1942,7 @@ export class Battle {
   }
 
   /** One finite scout and its search sectors, built for a hull that carries them. */
-  equipScoutCruiser(s: Any): void {
+  equipScoutCruiser(s: IShip): void {
     s.scouts = [
       {
         id: `${s.id}-scout`,
@@ -1982,7 +1968,7 @@ export class Battle {
   }
 
   /** The `scouting.ts` view of a hull: its capability, with anything under half damaged grounding it. */
-  scoutView(s: Any): { id: string; sunk: boolean; speed: number; aviation: number; aviationDamage: boolean } {
+  scoutView(s: IShip): { id: string; sunk: boolean; speed: number; aviation: number; aviationDamage: boolean } {
     const aviation = clamp(s.aviation ?? 0, 0, 1);
     return { id: s.id, sunk: !!s.sunk, speed: s.speed ?? 0, aviation, aviationDamage: aviation < 0.5 };
   }
@@ -1998,7 +1984,7 @@ export class Battle {
   }
 
   /** Where an airborne scout's report comes from: its assigned sector, advanced along the centre bearing. */
-  scoutPosition(scout: ScoutAircraft, s: Any): { x: number; z: number } {
+  scoutPosition(scout: ScoutAircraft, s: IShip): { x: number; z: number } {
     const sector = (s.sectors as SearchSector[] | null)?.find((x) => x.id === scout.sectorId);
     if (!sector) return { x: s.x, z: s.z };
     const mid = (sector.fromBearing + sector.toBearing) / 2;
@@ -2181,7 +2167,7 @@ export class Battle {
       time: this.time,
       identified,
       source: observer.id.startsWith("air") ? "aircraft report" : "fleet lookout",
-      observerKind: this.aircraft.find((a: Any) => a.id === observer.id)?.kind,
+      observerKind: this.aircraft.find((a: IAircraft) => a.id === observer.id)?.kind,
       reported: true,
     });
   }
@@ -2221,7 +2207,7 @@ export class Battle {
         else if (
           kept.observerKind === "recon" &&
           this.aircraft.some(
-            (a: Any) => a.team === "us" && a.kind === "fighter" && a.hp > 0 && a.mode !== "launch" && a.mode !== "crashing",
+            (a: IAircraft) => a.team === "us" && a.kind === "fighter" && a.hp > 0 && a.mode !== "launch" && a.mode !== "crashing",
           )
         )
           this.event("support", { duty: "scout-cover" });
@@ -2255,7 +2241,7 @@ export class Battle {
     return { ...next, name: prev.name, kind: prev.kind, identified: true, deckOut: next.deckOut ?? prev.deckOut, sunk };
   }
 
-  dropBomb(a: Any = this.player): boolean {
+  dropBomb(a: IAircraft = this.player): boolean {
     if (a.mode !== "flight" && a.mode !== "attack") return false;
     if (a.bombs <= 0) {
       if (a === this.player) this.event("notice", { text: "NO BOMBS — RETURN TO A FRIENDLY CARRIER" });
@@ -2294,7 +2280,7 @@ export class Battle {
    * neither revoke nor grant this weapon's credit. Only the player and an actually ordered wing
    * aircraft carry a stamp; every other allied weapon damages the ship without scoring the sortie.
    */
-  releaseStamp(a: Any): IStamp | null {
+  releaseStamp(a: IAircraft): IStamp | null {
     const ordered = a !== this.player && a.wing === true && this.command === "strike";
     if (a !== this.player && !ordered) return null;
     return stamp(this.sortie, this.sortie.target, ordered);
@@ -2453,7 +2439,7 @@ export class Battle {
     p.gunnerPitch = 0;
   }
 
-  fire(a: Any, aim: Any = null): void {
+  fire(a: IAircraft, aim: Any = null): void {
     if (a.ammo <= 0 || a.gunTimer > 0 || a.hp <= 0) return;
     a.gunTimer = a === this.player ? 0.075 : 0.2;
     a.ammo = Math.max(0, a.ammo - 2);
@@ -2510,7 +2496,7 @@ export class Battle {
   }
 
   /** The weapon identity a firing aircraft emits: SBD .50 pair, TBD single cowl .30, Zero cannon/MG, other Japanese rifle. */
-  gunFamily(a: Any): string {
+  gunFamily(a: IAircraft): string {
     if (a === this.player) return a.airframe === "tbd" ? "gun30" : "gun50";
     if (a.airframe === "zero") {
       a.cannonToggle = !a.cannonToggle;
@@ -2553,7 +2539,7 @@ export class Battle {
    * target. This is an identified, dated observation **held by the crew** — not yet a transmitted
    * report. `R` is what hands it to the fleet, and only then does the AI know anything about it.
    */
-  recordContact(s: Any, source = "visual"): void {
+  recordContact(s: IShip, source = "visual"): void {
     const prev = this.contacts.get(s.id);
     this.contacts.set(s.id, {
       ...makeContact({
@@ -2592,7 +2578,7 @@ export class Battle {
     }
   }
 
-  damagePlane(a: Any, amount: number, owner: string, zone: DamageZone = "fuselage", point: Any = null, incendiary = true): void {
+  damagePlane(a: IAircraft, amount: number, owner: string, zone: DamageZone = "fuselage", point: Any = null, incendiary = true): void {
     if (a.hp <= 0) return;
     const result = applyAircraftHit(a, amount, zone, this.random, incendiary);
     a.lastAttacker = owner;
@@ -2612,7 +2598,7 @@ export class Battle {
     if (result?.killed) this.planeDestroyed(a, owner);
   }
 
-  planeDestroyed(a: Any, owner: string): void {
+  planeDestroyed(a: IAircraft, owner: string | null | undefined): void {
     if (a.killCredited) return;
     a.killCredited = true;
     if (a === this.player) {
@@ -2647,7 +2633,7 @@ export class Battle {
    * awarding a personal hit. `nearMiss` keeps splash damage from being reported as a direct hit.
    */
   damageShip(
-    s: Any,
+    s: IShip,
     amount: number,
     point: Any,
     weapon = "bomb",
@@ -2658,7 +2644,7 @@ export class Battle {
     const owner = opts.owner ?? null;
     const nearMiss = opts.nearMiss === true;
     const hostile = team !== s.team;
-    const attacker = owner && owner !== "player" ? this.aircraft.find((a: Any) => a.id === owner) : null;
+    const attacker = owner && owner !== "player" ? this.aircraft.find((a: IAircraft) => a.id === owner) : null;
     const byPlayer = owner === "player" && hostile;
     const byWing = !!attacker && attacker.wing === true && hostile;
     // Preserve who last did effective hostile damage, so a fire that finishes the ship later
@@ -2754,7 +2740,7 @@ export class Battle {
    * Sink a ship once, crediting whoever last did effective hostile damage — including a fire lit
    * minutes earlier. No weapon hit is invented for a ship that burns down.
    */
-  sinkShip(s: Any): void {
+  sinkShip(s: IShip): void {
     if (s.sunk) return;
     s.sunk = true;
     s.speed = 0;
@@ -2788,7 +2774,7 @@ export class Battle {
     if (credit.owner === "player") {
       this.score += 700;
       this.stats.shipsSunk += 1;
-    } else if (this.aircraft.find((a: Any) => a.id === credit.owner)?.wing === true)
+    } else if (this.aircraft.find((a: IAircraft) => a.id === credit.owner)?.wing === true)
       this.stats.wingShipsSunk += 1;
   }
 
@@ -2796,7 +2782,7 @@ export class Battle {
    * Keep a bounded list of where a ship was actually hit, in the ship's own frame, so persistent
    * scars and fires can follow the moving hull instead of blooming at its centre.
    */
-  recordImpact(s: Any, point: Any, meta: Any): void {
+  recordImpact(s: IShip, point: Any, meta: Any): void {
     if (!point || !Number.isFinite(point.x)) return;
     const local = localPoint(point, s);
     (s.impacts ??= []).push({
@@ -2993,7 +2979,7 @@ export class Battle {
 
   /** Is any friendly flight deck still in the water? The one defeat condition a shoot-down can meet. */
   get friendlyCarrierAfloat(): boolean {
-    return this.ships.some((s: Any) => s.kind === "carrier" && s.team === "us" && !s.sunk);
+    return this.ships.some((s: IShip) => s.kind === "carrier" && s.team === "us" && !s.sunk);
   }
 
   lose(reason: string, blast = true): void {
@@ -3118,13 +3104,13 @@ export class Battle {
    * out of action, never reported-contact counts.
    */
   battleStatus(): IBattleStatus {
-    const carriers = this.ships.filter((s: Any) => s.kind === "carrier");
-    const friendly = carriers.filter((s: Any) => s.team === "us");
-    const friendlyAfloat = friendly.filter((s: Any) => !s.sunk).length;
-    const friendlyOperational = friendly.filter((s: Any) => !s.sunk && s.deck >= LAUNCH_DECK).length;
+    const carriers = this.ships.filter((s: IShip) => s.kind === "carrier");
+    const friendly = carriers.filter((s: IShip) => s.team === "us");
+    const friendlyAfloat = friendly.filter((s: IShip) => !s.sunk).length;
+    const friendlyOperational = friendly.filter((s: IShip) => !s.sunk && s.deck >= LAUNCH_DECK).length;
     const friendlySunk = friendly.length - friendlyAfloat;
     const friendlyOut = friendlySunk + (friendlyAfloat - friendlyOperational);
-    const airLosses = friendly.reduce((n: number, s: Any) => n + (s.lostAircraft ?? 0), 0) + this.stats.playerLosses;
+    const airLosses = friendly.reduce((n: number, s: IShip) => n + (s.lostAircraft ?? 0), 0) + this.stats.playerLosses;
     const observed = [...this.contacts.values()].filter((c: IReport) => c.kind === "carrier");
     const reported = observed.filter((c: IReport) => !isStale(c, this.time, STALE_SECONDS));
     const enemyReported = reported.length;
@@ -3239,7 +3225,7 @@ export class Battle {
    * without a shipping contact. `distance2` is a plain distance in metres. A crashing or still
    * launching airframe is not a threat: it has its own problems.
    */
-  airThreatNear(s: Any): boolean {
+  airThreatNear(s: IShip): boolean {
     for (const a of this.aircraft) {
       if (a.team === s.team || a.hp <= 0 || a.mode === "crashing" || a.mode === "launch") continue;
       if (distance2(s, a) <= SUB_AIR_THREAT_RANGE) return true;
@@ -3292,7 +3278,7 @@ export class Battle {
         this.refreshDeck(s);
       }
       if (s.kind === "sub") {
-        const state: SubState = s.sub;
+        const state: SubState = s.sub!;
         // A boat attacks what it has been told about, through the same delivered contacts every
         // other attacker uses. No ship name and no live hull are read: with no report it has nothing
         // to steer at, and a stale one puts the aim where the ship was going, not where it is.
@@ -3472,7 +3458,7 @@ export class Battle {
    */
   updateHunts(): void {
     for (const s of this.ships) {
-      const hunt: AswState | null = s.hunt;
+      const hunt: AswState | null | undefined = s.hunt;
       if (!hunt || s.sunk || s.team !== "us" || !isEscort(s)) continue;
       const report = this.huntedContact(s);
       const contact: AswContact = report
@@ -3496,7 +3482,7 @@ export class Battle {
    * and survives. This is what lets the hunt open when no lookout has yet called the boat a
    * submarine, and it owes no transmission delay because the sensor never leaves the ship.
    */
-  sonarContact(s: Any): IReport | null {
+  sonarContact(s: IShip): IReport | null {
     let best: Any = null;
     let bestD = Infinity;
     for (const boat of this.ships) {
@@ -3541,7 +3527,7 @@ export class Battle {
    * delivered report its fleet holds. Both feed the same `aswContact` belief, so the hunt is still
    * built from a range and a bearing, never from the boat's true state.
    */
-  huntedContact(s: Any): IReport | null {
+  huntedContact(s: IShip): IReport | null {
     const sonar = this.sonarContact(s);
     if (sonar) return sonar;
     let best: IReport | null = null;
@@ -3564,7 +3550,7 @@ export class Battle {
    * unrefreshed. `depth` is the escort's own estimate — a report carries none — so the fuse ladder
    * follows a belief, never the boat's true depth.
    */
-  aswContact(s: Any, c: IReport): AswContact {
+  aswContact(s: IShip, c: IReport): AswContact {
     const estimate = estimatePosition(c, this.time);
     const range = distance2(s, estimate);
     const age = this.time - c.observedAt;
@@ -3606,7 +3592,7 @@ export class Battle {
   }
 
   /** The rescue module's view of an escort: its screen contribution is the whole station. */
-  escortView(s: Any): Any {
+  escortView(s: IShip): Any {
     return { id: s.id, neededElsewhere: false, assistFactor: ASSIST_FACTOR, screenCoverage: 1 };
   }
 
@@ -3615,7 +3601,7 @@ export class Battle {
    * and `fire` severities and its class capacity, not a `damage.ts` zone record, so the flooding
    * rate the alongside offsets is the hull's own list and its fire rate its own fire.
    */
-  carrierView(s: Any): Any {
+  carrierView(s: IShip): Any {
     return {
       id: s.id,
       sunk: !!s.sunk,
@@ -3659,7 +3645,7 @@ export class Battle {
   }
 
   /** Drop a finished rescue/assist and send the escort back to reform on the screen. */
-  endTask(s: Any): void {
+  endTask(s: IShip): void {
     s.rescue = null;
     s.assist = null;
     s.task = null;
@@ -3667,7 +3653,7 @@ export class Battle {
   }
 
   /** Record why an alongside ended, then send the escort back to the screen. */
-  recordAssistAbort(s: Any, left: Any): void {
+  recordAssistAbort(s: IShip, left: Any): void {
     s.assistAbort = left;
     if (left.reason === "torpedo threat detected") {
       this.say("BATTLE CONTROL", `${s.name} breaks off alongside — torpedo threat.`, true);
@@ -3677,7 +3663,7 @@ export class Battle {
     this.rejoinScreen(s);
   }
 
-  rejoinScreen(s: Any): void {
+  rejoinScreen(s: IShip): void {
     const group = this.surfaceGroups.find((gr) => gr.id === s.groupId);
     if (group) group.reform = true;
   }
@@ -3689,7 +3675,7 @@ export class Battle {
    * back with `naval.rejoinCourse` rather than snapping. `naval.courseAuthority` decides who owns
    * the course, so no ship overwrites another's. Applies heading and speed; `updateShips` moves.
    */
-  steerSurface(s: Any, dt: number, surface: Any[], hazards: IHazard[]): void {
+  steerSurface(s: IShip, dt: number, surface: Any[], hazards: IHazard[]): void {
     const now = this.time;
     s.task ??= { task: "station", targetId: null, startedAt: now, reason: "station keeping" };
     // Survival outranks station keeping, so a torpedo evasion is expressed as a withdraw task and
@@ -3729,7 +3715,7 @@ export class Battle {
     let heading = s.heading;
     let speed = base;
 
-    const rescueGroup = s.rescue ? this.survivors.find((g: Any) => g.id === s.rescue.targetId) : null;
+    const rescueGroup = s.rescue ? this.survivors.find((g: Any) => g.id === s.rescue!.targetId) : null;
     const assistCarrier = s.assist ? this.byId(s.assist.carrierId) : null;
     if (rescueGroup) {
       // Bear down on the boatload; `steerToStation` bleeds speed off inside its slow radius, which
@@ -3741,7 +3727,7 @@ export class Battle {
     } else if (assistCarrier && !assistCarrier.sunk) {
       const station: FormationStation = {
         shipId: s.id,
-        groupId: s.groupId,
+        groupId: s.groupId!,
         offsetX: (assistCarrier.hullBeam ?? 30) / 2 + 40,
         offsetZ: 0,
       };
@@ -3760,7 +3746,7 @@ export class Battle {
         );
         let course = planned.course;
         const authorityId = courseAuthority(
-          { id: s.id, groupId: s.groupId, guide: true, evading: false },
+          { id: s.id, groupId: s.groupId!, guide: true, evading: false },
           this.courseRecords(group, s.id),
         );
         if (authorityId) {
@@ -3785,7 +3771,7 @@ export class Battle {
           world = { x: s.x + Math.sin(s.heading) * 1000, z: s.z - Math.cos(s.heading) * 1000 };
         }
         const steer =
-          s.rejoinUntil > now
+          s.rejoinUntil! > now
             ? rejoinCourse(s, { x: world.x, z: world.z, dt }, limits)
             : steerToStation(s, world, dt, limits);
         heading = steer.heading;
@@ -3834,7 +3820,7 @@ export class Battle {
 
   /** A ship by id; the group records name their members, so this is the one lookup. */
   byId(id: string): Any {
-    return this.ships.find((s: Any) => s.id === id);
+    return this.ships.find((s: IShip) => s.id === id);
   }
 
   /**
@@ -3866,8 +3852,8 @@ export class Battle {
    * the module's tables, not a second copy. Pure data: nothing here moves a ship.
    */
   setupSurfaceGroups(): void {
-    const surface = this.ships.filter((s: Any) => s.kind !== "sub");
-    const carriers = surface.filter((s: Any) => s.kind === "carrier");
+    const surface = this.ships.filter((s: IShip) => s.kind !== "sub");
+    const carriers = surface.filter((s: IShip) => s.kind === "carrier");
     this.surfaceGroups = carriers.map((guide: Any): ISurfaceGroup => ({
       id: `group-${guide.id}`,
       guideId: guide.id,
@@ -3915,7 +3901,7 @@ export class Battle {
     }
     // Build the detached support group before the shared station pass, so its members receive
     // stations through the same `reformAfter` table as every screen.
-    this.setupSupportGroup(surface.filter((s: Any) => s.support));
+    this.setupSupportGroup(surface.filter((s: IShip) => s.support));
     for (const group of this.surfaceGroups) {
       const assigned = reformAfter(group, group.memberIds.map((id) => ({ id, slot: null })), 0);
       for (const a of assigned) {
@@ -4215,7 +4201,7 @@ export class Battle {
       let finalBank: number | undefined;
       let desiredAlt = p.nav === "home" ? (nav.y ?? 350) : 1800;
       if (p.landingAssist) {
-        const s = this.ships.find((s: Any) => s.id === p.landingAssist);
+        const s = this.ships.find((s: IShip) => s.id === p.landingAssist);
         if (!s || s.sunk || s.deck < RECOVERY_DECK) {
           // Cancel the final, but keep flying the aircraft: `updateRecovery` picks the next
           // available deck and the guidance takes it round again rather than dropping control.
@@ -4333,8 +4319,8 @@ export class Battle {
     } else if (input.fire) {
       const f = attitudeAxes(p).f;
       const aim = this.aircraft
-        .filter((a: Any) => a.team === "jp" && a.hp > 0 && distance3(p, a) < 1400)
-        .find((a: Any) => {
+        .filter((a: IAircraft) => a.team === "jp" && a.hp > 0 && distance3(p, a) < 1400)
+        .find((a: IAircraft) => {
           const d = distance3(p, a);
           return ((a.x - p.x) * f.x + (a.y - p.y) * f.y + (a.z - p.z) * f.z) / (d || 1) > 0.996;
         });
@@ -4384,7 +4370,7 @@ export class Battle {
     }
   }
 
-  touchdown(s: Any): void {
+  touchdown(s: IShip): void {
     const p = this.player;
     const local = localPoint(p, s);
     const f = forward(s.heading);
@@ -4405,7 +4391,7 @@ export class Battle {
     this.say("LANDING SIGNAL OFFICER", "Wire caught. Power idle. Hold straight through arrestment.", true);
   }
 
-  recover(s: Any): void {
+  recover(s: IShip): void {
     // The player's aircraft fouls the straight deck exactly as an AI recovery does, so nothing else
     // launches or lands across it while the crew clears the wires.
     if (s.deckState) s.deckState = { ...s.deckState, mode: "servicing", since: this.time, occupiedUntil: this.time + TIMES.recoveryInterval };
@@ -4481,7 +4467,7 @@ export class Battle {
     for (const a of roster) if (a.removed) this.wrecks.push(wreckMarker(a.x, a.z, a.team));
   }
 
-  dropTorpedo(a: Any = this.player): boolean {
+  dropTorpedo(a: IAircraft = this.player): boolean {
     if (!["flight", "attack"].includes(a.mode) || !a.torpedo) return false;
     const envelope = torpedoEnvelope(a);
     const f = forward(a.heading, a.pitch);
@@ -4519,7 +4505,7 @@ export class Battle {
    * torpedoes a Type 95). The release stamp in `a.stamp` is copied through untouched, as is the
    * `owner`, so `./sortie.ts` credit can neither be granted nor revoked later.
    */
-  spawnTorpedo(a: Any, heading: number, options: Any = {}): Any {
+  spawnTorpedo(a: ITorpedoSource, heading: number, options: { depth?: number; aerial?: boolean } = {}): ITorpedo {
     const variant =
       a.kind === "sub"
         ? torpedoVariant(a.team === "jp" ? "type95" : "mk14")
@@ -4527,7 +4513,7 @@ export class Battle {
     const setting = variant.settings[0];
     const runDepth = actualRunDepth(variant.id, options.depth ?? variant.runDepth.min);
     const f = forward(heading);
-    const t: Any = {
+    const t: ITorpedo = {
       id: this.id("torpedo"),
       variantId: variant.id,
       x: a.x,
@@ -4595,7 +4581,7 @@ export class Battle {
         for (const s of this.ships) {
           if (s.sunk || s.id === b.owner) continue;
           const top = s.deckHeight;
-          let at = b;
+          let at: { x: number; y: number; z: number } = b;
           if (prev.y > top && b.y <= top) {
             const u = (prev.y - top) / (prev.y - b.y || 1);
             at = { x: lerp(prev.x, b.x, u), y: top, z: lerp(prev.z, b.z, u) };
@@ -4603,7 +4589,7 @@ export class Battle {
           if (at.y > 0 && at.y <= top + 0.2 && overHull(at, s, 1)) {
             // Ordinary strafing reaches a boat only inside the shallow blast band; a deep hull is
             // missed outright rather than sharing a surface ship's damage rectangle.
-            const scale = s.kind === "sub" && s.sub ? strafeDamage(s.sub, 0) : 1;
+            const scale = s.kind === "sub" && s.sub ? strafeDamage(s.sub!, 0) : 1;
             if (scale <= 0) continue;
             this.damageShip(s, 0.7 * scale, at, "strafe", b.team, { owner: b.owner });
             // A round clanging on steel is an impact cue, not the player's own damage. The HUD
@@ -4638,8 +4624,8 @@ export class Battle {
       b.y += b.vy * dt - 0.5 * 9.81 * dt * dt;
       b.z += b.vz * dt;
       b.vy -= 9.81 * dt;
-      let hit: Any = null;
-      let point = b;
+      let hit: IShip | null = null;
+      let point: { x: number; y: number; z: number } = b;
       for (const s of this.ships) {
         if (s.sunk) continue;
         // A submarine has no deck worth bombing: its hit plane is the water it is sitting in.
@@ -4650,7 +4636,7 @@ export class Battle {
           if (overHull(at, s, 3)) {
             // A boat below the shallow blast band is not reached by a bomb that bursts on the
             // surface: `strafeDamage` returns zero, so the bomb is a miss and the water takes it.
-            if (s.kind === "sub" && strafeDamage(s.sub, 0) <= 0) continue;
+            if (s.kind === "sub" && strafeDamage(s.sub!, 0) <= 0) continue;
             hit = s;
             point = at;
             break;
@@ -4658,7 +4644,7 @@ export class Battle {
         }
       }
       if (hit) {
-        const scale = hit.kind === "sub" ? strafeDamage(hit.sub, 0) : 1;
+        const scale = hit.kind === "sub" ? strafeDamage(hit.sub!, 0) : 1;
         this.damageShip(hit, (b.damage || 155) * scale, point, "bomb", b.team, { owner: b.owner, stamp: b.stamp });
         b.dead = true;
       } else if (b.y <= 0) {
@@ -4742,7 +4728,7 @@ export class Battle {
       // run's own side never screens it, or a boat would detonate on its own hull at launch.
       const hitId = screenIntercept(t, prev, this.ships, null, dt, t.team);
       if (!hitId) continue;
-      const s = this.ships.find((ship: Any) => ship.id === hitId);
+      const s = this.ships.find((ship: IShip) => ship.id === hitId);
       if (!s) continue;
       const impact = { x: t.x, y: 2, z: t.z };
       if (t.armedAt !== null)

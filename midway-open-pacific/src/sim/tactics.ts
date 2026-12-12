@@ -33,13 +33,15 @@ import {
 } from "./armament.js";
 import { AircraftFlight, DECK_HEIGHT, initFlightState, SEA_WIND, steerToward, type ISteerLimits } from "./flight.js";
 import { DRIFT_RATE, isStale, STALE_SECONDS } from "./intel.js";
+import type { IAircraft, IShip } from "./entities.js";
+import type { Battle } from "./battle.js";
 
 /**
  * `damageModifiers` returns exactly these values for an untouched airframe, and integrity only ever
  * falls. Sharing one frozen object saves an allocation for every undamaged aircraft every step.
  */
 const NEUTRAL_MODIFIERS = Object.freeze({ controls: 1, drag: 0, lift: 1, power: 1, roll: 0 });
-function modifiersFor(a: Any): { power: number; lift: number; drag: number; roll: number; controls: number } {
+function modifiersFor(a: IAircraft): { power: number; lift: number; drag: number; roll: number; controls: number } {
   const d = a.damage;
   if (
     !d ||
@@ -81,7 +83,7 @@ const CLASS_HULL: Readonly<Record<string, { length: number; width: number }>> = 
  * leads and releases against this estimate, so a stale or mistaken report actually sends the attack
  * to the wrong patch of sea rather than quietly reading the ship's true position.
  */
-function believedTarget(b: Any, c: Any): Any {
+function believedTarget(b: Battle, c: Any): Any {
   // Dead-reckoned inline rather than through `estimatePosition`, which would allocate a fresh
   // `{ x, z, radius }` for every attacker every step. `BELIEVED` is scratch, refilled here and read
   // by `selectNavalTarget`'s caller before the next aircraft's turn.
@@ -108,7 +110,7 @@ function believedTarget(b: Any, c: Any): Any {
  * something worth a torpedo, inside strike range. Reads only delivered reports — with none, a
  * submarine or a carrier has nothing to attack, however close the enemy actually is.
  */
-export function strikeContact(b: Any, s: Any): Any {
+export function strikeContact(b: Battle, s: IShip): Any {
   const known = b.teamIntel[s.team];
   if (!known) return null;
   let best: Any = null;
@@ -142,8 +144,8 @@ export function strikeContact(b: Any, s: Any): Any {
  * counted by the caller, which owns the airframe and store tables.
  */
 export function chooseCarrierMission(
-  b: Any,
-  s: Any,
+  b: Battle,
+  s: IShip,
   ready: Record<string, number>,
   commitSeconds: number,
 ): { kind: string; target: string | null; want: Record<string, number>; until: number } {
@@ -182,7 +184,7 @@ export function chooseCarrierMission(
  * base already flattened keeps drawing strikes until somebody flies over and sees it. The aim point
  * is the least damaged facility still standing, so a second wave finishes what the first left.
  */
-function islandTarget(b: Any, a: Any): Any {
+function islandTarget(b: Battle, a: IAircraft): Any {
   if (a.team !== "jp" || !(a.bombs > 0) || !b.islandStrike) return null;
   let best: Any = null;
   for (const f of b.facilities ?? []) {
@@ -199,13 +201,13 @@ function islandTarget(b: Any, a: Any): Any {
   return t;
 }
 
-export function selectNavalTarget(b: Any, a: Any): Any {
+export function selectNavalTarget(b: Battle, a: IAircraft): Any {
   const known = b.teamIntel[a.team];
   if (!known) return null;
   // A player-ordered wing uses the same eligible designation as map/TAB and the sortie.
   // It still needs a delivered report and steers at that estimate, never at the live hull.
   if (a.team === "us" && a.wing && b.command === "strike") {
-    const c = known.get(b.target);
+    const c = known.get(b.target!);
     if (!c || isStale(c, b.time, STALE_SECONDS) || !b.targetContacts().some((r: Any) => r.id === c.id)) return null;
     a.target = c.id;
     return believedTarget(b, c);
@@ -273,8 +275,8 @@ export function selectNavalTarget(b: Any, a: Any): Any {
   return null;
 }
 
-export function chooseFighterTarget(b: Any, a: Any, shipsById?: Map<Any, Any>): Any {
-  const home = shipsById ? shipsById.get(a.home) : b.ships.find((s: Any) => s.id === a.home);
+export function chooseFighterTarget(b: Battle, a: IAircraft, shipsById?: Map<Any, Any>): Any {
+  const home = shipsById ? shipsById.get(a.home) : b.ships.find((s: IShip) => s.id === a.home);
   const attacks = attacksFor(a.team);
   const cx = Math.floor(a.x / FIGHTER_RANGE);
   const cz = Math.floor(a.z / FIGHTER_RANGE);
@@ -340,12 +342,12 @@ const TACTIC_LIMITS: Readonly<Record<string, ISteerLimits>> = Object.freeze({
 const FIGHTER_LIMITS: ISteerLimits = Object.freeze({ bank: 1.02, climb: 11, floor: 55, sink: 18 });
 const ATTACKER_LIMITS: ISteerLimits = Object.freeze({ bank: 0.73, climb: 8, floor: 55, sink: 12 });
 
-function limitsFor(a: Any): ISteerLimits {
+function limitsFor(a: IAircraft): ISteerLimits {
   return TACTIC_LIMITS[a.tactic] ?? (a.kind === "fighter" ? FIGHTER_LIMITS : ATTACKER_LIMITS);
 }
 
 /** Is any live report this aircraft believes within `radius`? A loop, so no array is built per step. */
-function contactNear(b: Any, a: Any, radius: number): boolean {
+function contactNear(b: Battle, a: IAircraft, radius: number): boolean {
   for (const c of b.teamIntel[a.team].values()) {
     if (isStale(c, b.time, STALE_SECONDS)) continue;
     // `estimatePosition` inlined; see `strikeContact`.
@@ -404,7 +406,7 @@ function cellKey(cx: number, cz: number): number {
  * step an aircraft moves a few metres, far less than a cell, so an enemy in range at query time is
  * still in the 3x3 neighbourhood of its step-start cell and the live range test keeps the set exact.
  */
-function prepareFighterTargets(b: Any): void {
+function prepareFighterTargets(b: Battle): void {
   for (const bucket of FIGHTER_GRID.values()) bucket.length = 0;
   for (const m of ATTACKS_BY_TEAM.values()) m.clear();
   const aircraft = b.aircraft;
@@ -424,7 +426,7 @@ function prepareFighterTargets(b: Any): void {
   }
 }
 /** One candidate's rank. The terms and their order are the old ranking loop's, unchanged. */
-function fighterRank(b: Any, a: Any, e: Any, home: Any, attacks: Map<any, number>): number {
+function fighterRank(b: Battle, a: IAircraft, e: Any, home: Any, attacks: Map<any, number>): number {
   const d = distance3(a, e);
   const strike = e.kind === "bomber" || e.kind === "torpedo";
   const danger = home ? (e.x - home.x) * (e.x - home.x) + (e.z - home.z) * (e.z - home.z) < 23040000 : false;
@@ -464,7 +466,7 @@ export const DESTROYED_MODIFIERS = Object.freeze({ power: 0, lift: 0, drag: 0, r
  * and the payload is counted once from the stores this aircraft launched with — `Battle`'s release
  * path owns it from then on, so nothing applies a store twice.
  */
-function flightOf(a: Any): AircraftFlight {
+function flightOf(a: IAircraft): AircraftFlight {
   if (!a.flight) {
     // Endurance arrived in seconds; `IFlightState.fuel` is a percentage of the airframe's fuel mass,
     // which is also the unit `damage.ts` leaks and `aircraftMass` weighs. Keep the endurance the
@@ -486,7 +488,7 @@ function flightOf(a: Any): AircraftFlight {
  * the installed `IFlightControls` fields, and power reaches the engine as `state.throttle`, which is
  * not a control input at all.
  */
-function flyAircraft(a: Any, dest: Any, alt: number, targetSpeed: number, dt: number): void {
+function flyAircraft(a: IAircraft, dest: Any, alt: number, targetSpeed: number, dt: number): void {
   if (!dest) return;
   const fl = flightOf(a);
   const m = modifiersFor(a);
@@ -533,7 +535,7 @@ function flyAircraft(a: Any, dest: Any, alt: number, targetSpeed: number, dt: nu
  * waits with its chocks in — `stepDeck` holds a chocked aircraft still below 55% power — until the
  * aircraft ahead of it is off.
  */
-function deckDeparture(b: Any, a: Any, home: Any, dt: number): void {
+function deckDeparture(b: Battle, a: IAircraft, home: Any, dt: number): void {
   const fl = flightOf(a);
   if (!home || home.sunk || !(home.deckLength > 0)) {
     // Midway's runway is not a carrier deck corridor, and a sinking ship is not one either: the
@@ -617,7 +619,7 @@ function deckDeparture(b: Any, a: Any, home: Any, dt: number): void {
   }
 }
 
-export function fireClear(b: Any, a: Any, t: Any): boolean {
+export function fireClear(b: Battle, a: IAircraft, t: Any): boolean {
   const d = distance3(a, t);
   const lead = d / 950;
   // `FIRE_POINT` and the forward scalars replace a fresh point and a `forward()` result per call.
@@ -656,10 +658,10 @@ export const REAR_GUN_ELEVATION = -0.13;
  * still has none. Keyed on the loaded rounds, not the gun table, because some rear-armed types
  * (the Val) carry their capacity outside `GUN_BATTERIES`.
  */
-function rearMountFor(a: Any): RearGunMount | null {
+function rearMountFor(a: IAircraft): RearGunMount | null {
   const mount = rearGunMountFor(a.airframe);
   if (mount) return mount;
-  return a.rearAmmo > 0 ? REAR_GUN_MOUNTS.sbd! : null;
+  return a.rearAmmo! > 0 ? REAR_GUN_MOUNTS.sbd! : null;
 }
 
 /**
@@ -681,7 +683,7 @@ function sbdBlockedYaw(pitch: number): number {
  * is refused (the shared `gun-mount` guard) rather than fired through the tail. Callers own the gate,
  * cooldown and ammo test. Returns whether a round left the gun.
  */
-function rearShot(b: Any, a: Any, dx: number, dy: number, dz: number, spread: number): boolean {
+function rearShot(b: Battle, a: IAircraft, dx: number, dy: number, dz: number, spread: number): boolean {
   const mount = rearMountFor(a);
   if (!mount) return false;
   const len = Math.hypot(dx, dy, dz) || 1;
@@ -774,7 +776,7 @@ function rearShot(b: Any, a: Any, dx: number, dy: number, dz: number, spread: nu
  * Lazily seed the belt on an aircraft record that never went through `Battle.launch` (a test or a
  * legacy record). An already-seeded aircraft is left untouched, so this can never top a belt up.
  */
-function ensureRearState(a: Any): void {
+function ensureRearState(a: IAircraft): void {
   if (a.rearLoaded === undefined) initRearState(a);
 }
 
@@ -785,8 +787,8 @@ function ensureRearState(a: Any): void {
  * not freeze it; a tight spread and the same tracer speed keep it the same weapon as the AI's.
  */
 export function fireRearManual(
-  b: Any,
-  a: Any,
+  b: Battle,
+  a: IAircraft,
   aim: { x: number; y: number; z: number } | null,
   fire: boolean,
   dt: number,
@@ -823,7 +825,7 @@ export function fireRearManual(
   a.rearTimer = fired ? 0.08 : 0;
 }
 
-export function rearGunner(b: Any, a: Any, dt: number): void {
+export function rearGunner(b: Battle, a: IAircraft, dt: number): void {
   ensureRearState(a);
   const now = b.time;
   advanceRearReload(a, now);
@@ -891,7 +893,7 @@ export function rearGunner(b: Any, a: Any, dt: number): void {
   a.rearTimer = rearShot(b, a, GUN_AIM.x, GUN_AIM.y, GUN_AIM.z, 13) ? 0.28 : 0;
 }
 
-export function navigateHome(b: Any, a: Any, dt: number): void {
+export function navigateHome(b: Battle, a: IAircraft, dt: number): void {
   let h: Any = null;
   for (const s of b.ships) {
     if (s.id === a.home && !s.sunk && s.deck > 0.3) {
@@ -965,7 +967,7 @@ export function navigateHome(b: Any, a: Any, dt: number): void {
   }
 }
 
-export function updateTacticalAircraft(b: Any, dt: number): void {
+export function updateTacticalAircraft(b: Battle, dt: number): void {
   // Home lookup by id, refilled once per step into module scratch: every aircraft used to rescan
   // `b.ships` for its own deck, and the old code rebuilt the Map (and its backing store) every step.
   const shipsById = SHIPS_BY_ID;
@@ -1013,7 +1015,7 @@ export function updateTacticalAircraft(b: Any, dt: number): void {
       continue;
     }
     a.age += dt;
-    a.fuel = Math.max(0, a.fuel - (dt * 100) / a.enduranceSeconds);
+    a.fuel = Math.max(0, a.fuel - (dt * 100) / a.enduranceSeconds!);
     a.gunTimer = Math.max(0, a.gunTimer - dt);
     a.attackCooldown = Math.max(0, a.attackCooldown - dt);
     rearGunner(b, a, dt);
@@ -1036,11 +1038,11 @@ export function updateTacticalAircraft(b: Any, dt: number): void {
       }
     }
     // Endurance is now a percentage, so the seconds a return leg needs are converted the same way.
-    const returnFuel = (100 * (home ? distance2(a, home) / 80 + 50 : 85)) / a.enduranceSeconds;
+    const returnFuel = (100 * (home ? distance2(a, home) / 80 + 50 : 85)) / a.enduranceSeconds!;
     const hurt =
       a.hp < (a.maxHp || 100) * 0.35 ||
-      a.damage.engine.integrity < 0.42 ||
-      a.damage.leftWing.fire + a.damage.rightWing.fire + a.damage.engine.fire > 0.38;
+      a.damage!.engine.integrity < 0.42 ||
+      a.damage!.leftWing.fire + a.damage!.rightWing.fire + a.damage!.engine.fire > 0.38;
     if (a.fuel < returnFuel || hurt || (a.kind === "fighter" && a.ammo <= 0) || (a.wing && b.command === "rtb")) a.mode = "rtb";
     if (a.mode === "rtb") {
       navigateHome(b, a, dt);
@@ -1133,7 +1135,7 @@ export function updateTacticalAircraft(b: Any, dt: number): void {
           a.extendUntil = b.time + 5;
           a.extendPoint = { x: a.x + fx * 1000, z: a.z + fz * 1000 };
         }
-        if (a.tactic === "extend" && b.time < a.extendUntil) {
+        if (a.tactic === "extend" && b.time < a.extendUntil!) {
           dest = a.extendPoint;
           alt = a.y + 150;
           speed = 130;
@@ -1280,5 +1282,5 @@ export function updateTacticalAircraft(b: Any, dt: number): void {
       break;
     }
   }
-  if (anyGone) b.aircraft = b.aircraft.filter((a: Any) => !a.removed && !a.recovered);
+  if (anyGone) b.aircraft = b.aircraft.filter((a: IAircraft) => !a.removed && !a.recovered);
 }

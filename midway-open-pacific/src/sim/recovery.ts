@@ -4,6 +4,7 @@
  * so the guidance the player is shown and the eligibility the game enforces cannot drift apart.
  */
 import { angleDelta, bearing, clamp, distance2, forward, localPoint } from "./math.js";
+import type { IShip } from "./entities.js";
 
 type Any = any;
 
@@ -24,19 +25,19 @@ export const FINAL = Object.freeze({
 });
 
 /** This carrier's flight deck above the sea. Set by `Battle.setupFleet`, never by a renderer. */
-export function deckDatum(s: Any): number {
+export function deckDatum(s: IShip): number {
   const y = s?.deckHeight;
   if (!Number.isFinite(y)) throw new Error(`carrier has no deck datum: ${s?.name ?? s}`);
   return y;
 }
 
 /** Half-width of the line-up corridor for this deck. */
-export function lineUpLimit(s: Any): number {
+export function lineUpLimit(s: IShip): number {
   return (s?.deckWidth ?? 0) / 2 + FINAL.lateralMargin;
 }
 
 /** Metres the line-up centreline sits to starboard of the ship's origin; 0 when the deck is clear. */
-export function deckOffset(s: Any): number {
+export function deckOffset(s: IShip): number {
   return s?.deckOffset ?? 0;
 }
 
@@ -77,7 +78,7 @@ export interface IApproach {
 }
 
 /** A point on the deck's extended centreline, `along` metres from the ship, in its moving frame. */
-export function centrelinePoint(s: Any, along: number): { x: number; z: number } {
+export function centrelinePoint(s: IShip, along: number): { x: number; z: number } {
   const f = forward(s.heading);
   const right = deckOffset(s);
   return {
@@ -87,7 +88,7 @@ export function centrelinePoint(s: Any, along: number): { x: number; z: number }
 }
 
 /** The astern setup point in the carrier's frame, so it moves with the ship. */
-export function setupPoint(s: Any): { x: number; z: number } {
+export function setupPoint(s: IShip): { x: number; z: number } {
   return centrelinePoint(s, -SETUP.astern);
 }
 
@@ -95,11 +96,11 @@ export function setupPoint(s: Any): { x: number; z: number } {
 export const GROOVE_LEAD = 400;
 
 /** Nearest friendly deck that can still take an aircraft. `null` when none can. */
-export function recoveryDeck(ships: Any[], p: Any, minDeck: number): Any {
+export function recoveryDeck(ships: IShip[], p: { x: number; z: number }, minDeck: number): IShip | null {
   return (
     ships
-      .filter((s: Any) => s.team === "us" && s.kind === "carrier" && !s.sunk && s.deck > minDeck)
-      .sort((a: Any, b: Any) => distance2(a, p) - distance2(b, p))[0] ?? null
+      .filter((s: IShip) => s.team === "us" && s.kind === "carrier" && !s.sunk && s.deck > minDeck)
+      .sort((a: IShip, b: IShip) => distance2(a, p) - distance2(b, p))[0] ?? null
   );
 }
 
@@ -107,7 +108,7 @@ export function recoveryDeck(ships: Any[], p: Any, minDeck: number): Any {
  * The single assisted-final gate. `assistRecovery` and the HUD's "ready for L" cue both call this,
  * so the cue can never promise an approach the game will reject.
  */
-export function finalReady(p: Any, s: Any): boolean {
+export function finalReady(p: Any, s: IShip): boolean {
   if (!s || s.sunk || p.mode !== "flight" || !p.gear) return false;
   const local = localPoint(p, s);
   const deck = deckDatum(s);
@@ -126,7 +127,7 @@ export function finalReady(p: Any, s: Any): boolean {
  * Route, phase and the corrections a pilot can act on. Speed is reported as the aircraft's own
  * speed through the air — not a carrier-relative touchdown speed, which is a different number.
  */
-export function approach(p: Any, s: Any): IApproach {
+export function approach(p: Any, s: IShip): IApproach {
   if (!s)
     return {
       carrier: null,
@@ -247,7 +248,7 @@ export function reserveEstimate(fuel: number, burnRate: number, route: number, g
 }
 
 /** Route still to fly: out to the astern setup point, then up the groove to the deck. */
-export function routeLength(p: Any, s: Any): number {
+export function routeLength(p: Any, s: IShip): number {
   if (!s) return 0;
   const local = localPoint(p, s);
   if (local.forward < 0 && distance2(p, s) < SETUP.capture) return distance2(p, s);

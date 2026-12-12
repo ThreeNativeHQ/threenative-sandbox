@@ -14,6 +14,7 @@ import {
   targetEligible,
 } from "./sortie.js";
 import type { Assignment, SupportDuty, TargetKind } from "./sortie.js";
+import type { IShip } from "./entities.js";
 
 type Any = any;
 
@@ -75,7 +76,7 @@ function contactKind(c: IBriefingContact): TargetKind {
 
 function shipOf(world: IBriefingWorld, id: string | null): Any {
   if (!id) return null;
-  return (world.ships ?? []).find((s: Any) => s && s.id === id) ?? null;
+  return (world.ships ?? []).find((s: IShip) => s && s.id === id) ?? null;
 }
 
 function targetOption(assignment: Assignment, c: IBriefingContact): BriefingOption {
@@ -177,7 +178,7 @@ export function offerBriefing(world: IBriefingWorld, now: number): BriefingOptio
   const carriers = knownTargets(world, now, "strike");
   const surface = knownTargets(world, now, "surface");
   const carrierAfloat = (world.ships ?? []).some(
-    (s: Any) => s && s.kind === "carrier" && s.team !== "us" && !s.sunk,
+    (s: IShip) => s && s.kind === "carrier" && s.team !== "us" && !s.sunk,
   );
   const operation = operationOutcome(world, now);
   const support = supportDuty(world, now);
@@ -207,7 +208,7 @@ export function validateSelection(
 ): { ok: boolean; reason: string } {
   if (option.kind === "recon") {
     const afloat = (world.ships ?? []).some(
-      (s: Any) => s && s.kind === "carrier" && s.team !== "us" && !s.sunk,
+      (s: IShip) => s && s.kind === "carrier" && s.team !== "us" && !s.sunk,
     );
     return afloat ? { ok: true, reason: "" } : { ok: false, reason: "No enemy carrier remains to scout." };
   }
