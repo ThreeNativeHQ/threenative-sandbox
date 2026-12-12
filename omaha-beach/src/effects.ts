@@ -14,6 +14,7 @@ export async function effects(
 ) {
   const loader = new T.TextureLoader()
   const pose = new T.Object3D()
+  const right = new T.Vector3()
   // A fine turbulent edge breaks up the very soft stock cloud atlas.
   const grains = new Uint8Array(128 * 128 * 4)
   let seed = 1944
@@ -156,7 +157,10 @@ export async function effects(
   // Keep the rooftop flames in the existing atlas draw, below the ridge fires in scale.
   const fires = ridge.concat(roofFires.map(([x, y, z], i) => [x, y, z, i ? 0.63 : 0.81]))
   let last = 0
-  return (t: number, impact: (x: number, z: number) => void, battle: Battle) => {
+  return (
+    t: number, impact: (x: number, z: number) => void, battle: Battle,
+    drop: (x: number, y: number, z: number, width: number, height: number) => void,
+  ) => {
     for (const layer of layers) layer.reset()
     // At the bluff several overlapping plumes used to blot out the entire fleet.
     const haze = 1 - 0.52 * T.MathUtils.smoothstep(camera.position.y, 18, 29)
@@ -278,23 +282,37 @@ export async function effects(
       if (water) {
         const f = age / 2
         if (f >= 1) return
+        // Project radial motion onto the billboard so the fan opens from either shore.
+        right.set(1, 0, 0).applyQuaternion(camera.quaternion)
+        const close = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 < 32 ** 2
+        const seed = x * 0.37 + z * 1.42
         for (let j = 0; j < 22; j++) {
-          const h = 4 * f * (1 - f) * (2.4 + 1.7 * Math.cos(j * 23))
-          const r = Math.sin(j * 8) * Math.sqrt(f) * 3.35
-          const width = 0.22 + (j % 4) * 0.23 + f * 0.7
+          const angle = seed + j * 2.4
+          const speed = 0.5 + 0.5 * Math.sin(seed + j * 17)
+          const life = age / (1.14 + speed * 0.79)
+          if (life >= 1) continue
+          const h = 4 * life * (1 - life) * (0.8 + 2.5 * speed)
+          const r = life * (1.3 + 3.1 * Math.cos(j * 23 + seed) ** 2)
+          const dx = r * Math.cos(angle), dz = r * Math.sin(angle)
+          if (close) {
+            // Scatter the crest into the same droplet batch as hull and foot wakes.
+            for (let k = 0; k < 14; k++) {
+              const a = j * 73 + k * 17
+              const size = 0.026 + 0.032 * Math.sin(a * 3) ** 2
+              const spread = 0.86 + 0.56 * Math.cos(a)
+              drop(x + dx * spread + life * Math.sin(a), h * (1.09 + 0.38 * Math.sin(a * 5)),
+                z + dz * spread + life * Math.cos(a * 7), size, size * (1 + 2.4 * Math.abs(1 - life * 2)))
+            }
+          }
+          const tilt = Math.atan2(dx * right.x + dz * right.z, h + 0.6)
+          const width = 0.36 + (j % 4) * 0.17 + life * 1.05
           smoke.add(
-            x + r,
-            h * 0.7,
-            z + Math.sin(j * 5) * f,
-            width,
-            0.9 + h,
-            (age * 20 + j) % 64,
-            2.05,
-            0.68 * (1 - f),
-            -r * 0.29,
+            x + dx, h * 0.64, z + dz, width, width + h * (1.07 - life * 0.65),
+            (age * 18 + j * 11) % 64, 1.96, 0.82 * (1 - life) ** 1.5,
+            -tilt,
           )
         }
-        smoke.add(x, 0.25, z, 4 + f * 7, 1.5 + f, age * 18, 1.74, 0.75 * (1 - f))
+        smoke.add(x, 0.25, z, 2 + f * 9, 1.5 + f, age * 18, 1.74, 0.75 * (1 - f))
       } else {
         const scale = large ? 1 : 0.54
         const lift = large ? 2.1 : 0.4

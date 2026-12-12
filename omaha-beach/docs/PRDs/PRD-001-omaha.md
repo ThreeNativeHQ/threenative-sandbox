@@ -265,3 +265,13 @@ Eight closed outer structures now share their placements between the renderer an
 Run 150 after the material and collision changes used Chrome DevTools CPU profiling. Mean FPS was 59.3 in the surf, 81.7 in the lookout, 97.9 in the village and 98.7 at the church. Render p95 was 54.2, 42.4, 40.5 and 43.5 ms respectively. Zero-draw controls measured 18.9–19.6 ms p95. Stable 60 FPS is still unverified. Run 151 completed the eight objectives, pause, timeout and restart.
 
 The last material revision blends smooth and geometric normals on folded scan edges. The five ridge views and eight further coast views rendered without errors. Small angular highlights remain. The last shader revision is covered by the visual checks, 39 passing tests and the typed build. The mission replay and timing figures above predate that revision.
+
+## Offshore spray
+
+The original columns tilted inward when looking back at the fleet. At a half turn the regression test measured zero outward jets. The new spray projects radial offsets onto the camera right vector and staggers the collapse. Nearby droplets share the hull and wading batch with its existing 1,600 instance cap. The engine Billboard3D capability orients individual objects. This effect uses the existing instanced atlas and its custom per-cell animation.
+
+The first review passed the direction change. A second reviewer found that the drops disappeared above the water. At 1.82 seconds the test found zero drops at least 4 cm wide. Holding their width through descent fixed the failure. A fresh review of the third sequence confirmed the visible descent. Some streaks near the edges can still resemble rain. The test covers three yaw angles, the descent and expiration. All 40 tests and the typed production build passed.
+
+Chrome DevTools profile 159 at 1440 × 810 measured 75.8 FPS in the surf, 79.2 at the lookout, 94.0 in the village and 80.9 at the church. Their respective p95 render intervals were 42.4, 42.8, 41.6 and 46.0 ms. Hidden controls reported 0–2 draws. This profile preceded the final size change. An earlier profile dipped to 44.9 FPS at the church. Results vary and the sustained 60 FPS target remains open.
+
+Run 160 passed the eight-objective route, pause, timeout and restart. Its 37 frames include the landing, overview, lookout and church. The local gallery decoded 76 stills, 10 blast frames and 14 spray frames.

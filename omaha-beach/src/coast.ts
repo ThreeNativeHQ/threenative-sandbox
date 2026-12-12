@@ -663,12 +663,24 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     offset: cos(j * 13.1) * 0.24,
     size: 0.008 + 0.022 * sin(j * 67) ** 6,
   }))
+  function drop(x: number, y: number, z: number, width: number, height: number) {
+    if (mist.count >= mist.instanceMatrix.count) return
+    const basis = camera.matrixWorld.elements,
+      m = mist.instanceMatrix.array
+    const start = 16 * mist.count++
+    for (let k = 0; k < 3; k++) {
+      m[start + k] = basis[k] * width
+      m[start + 4 + k] = basis[4 + k] * height
+      m[start + 8 + k] = basis[8 + k]
+    }
+    m[start + 12] = x
+    m[start + 13] = y
+    m[start + 14] = z
+  }
   function spray(x: number, z: number, t: number, id: number, hull = false) {
     if (z < 0 || (camera.position.x - x) ** 2 + (camera.position.z - z) ** 2 > 21 ** 2) return
     const y = sea.heightAt(x, z, t),
       phase = t * 2.8 + id
-    const basis = camera.matrixWorld.elements,
-      m = mist.instanceMatrix.array
     const left = 1 + 0.6 * cos(phase * 6.28 - 1),
       right = 1 + 0.6 * cos(phase * 6.28 + 1)
     for (let j = 0; j < (hull ? 240 : 134) && mist.count < mist.instanceMatrix.count; j++) {
@@ -677,15 +689,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       const rise = (hull ? 0.58 : 0.31) * lift * (side < 0 ? left : right)
       const width = size * (1.12 - 0.73 * q),
         height = width * (1 + 0.64 * Math.abs(1 - 2 * q))
-      const start = 16 * mist.count++
-      for (let k = 0; k < 3; k++) {
-        m[start + k] = basis[k] * width
-        m[start + 4 + k] = basis[4 + k] * height
-        m[start + 8 + k] = basis[8 + k]
-      }
-      m[start + 12] = x + side * (0.14 + q * drift)
-      m[start + 13] = y + 4 * q * (1 - q) * rise - 0.025
-      m[start + 14] = z + offset + q * 0.51
+      drop(x + side * (0.14 + q * drift), y + 4 * q * (1 - q) * rise - 0.025, z + offset + q * 0.51, width, height)
     }
   }
   const view = createViewmodel(ctx, arms, prop)
@@ -723,7 +727,8 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       shadowFrame = frame
     }
     fireTime.value = t
-    animateEffects(t, impact, battle)
+    mist.count = 0
+    animateEffects(t, impact, battle, drop)
     sea.setTime(t, battle.troops)
     for (const b of boats) {
       const { x, z } = b.position
@@ -740,7 +745,6 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       camera.coordinateSystem,
     )
     land(t, camera, frustum)
-    mist.count = 0
     for (const [x, z, angle] of craft.slice(1, 3))
       spray(
         x + 5.13 * sin(angle) + Math.sign(angle) * 1.26 * cos(angle),

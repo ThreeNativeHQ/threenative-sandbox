@@ -297,3 +297,43 @@ test('static batches outside the eye still cast into the light, but distant ones
   cull(camera)
   assert.ok(wall.visible && wall.castShadow && wall.layers.test(camera.layers))
 })
+
+test('offshore spray fans out when seen from either shore or sea', async (t) => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  t.mock.method(T.TextureLoader.prototype, 'loadAsync', async () => new T.Texture())
+  const { effects } = await server.ssrLoadModule('/src/effects.ts')
+  const { wrecks } = await import('../src/run.js')
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera()
+  const tank = new T.Group().add(new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial()))
+  const render = await effects(scene, () => 0, tank, camera, tank.clone())
+  const smoke = scene.children.find(o => o.isInstancedMesh && o.renderOrder === 1)
+  const tanks = wrecks.map(() => ({ x: 0, z: 0, yaw: 0, hp: 1 }))
+  for (const yaw of [0, Math.PI, Math.PI / 2]) {
+    camera.rotation.y = yaw
+    const heights = []
+    const at = time => render(time, () => {}, { tanks, time, events: [{ time: 0, x: 0, z: 20 }] },
+      (x, y, z, width) => { if (width >= 0.04) heights.push(y) })
+    at(0.6)
+    let outward = 0
+    for (let i = 0; i < smoke.count; i++) {
+      const matrix = new T.Matrix4()
+      smoke.getMatrixAt(i, matrix)
+      const [x, y, z] = matrix.elements.slice(12)
+      if (Math.abs(z - 20) > 4 || y < 0.6) continue
+      if (x * matrix.elements[4] + (z - 20) * matrix.elements[6] > 0) outward++
+    }
+    assert.ok(outward >= 10, 'outward jets at yaw ' + yaw + ' = ' + outward)
+    const crest = Math.max(...heights)
+    assert.ok(crest > 3)
+    heights.length = 0
+    at(1.82)
+    assert.ok(heights.length && Math.max(...heights) < crest)
+    heights.length = 0
+    at(2.05)
+    assert.equal(heights.length, 0)
+  }
+})
