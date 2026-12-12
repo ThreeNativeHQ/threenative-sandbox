@@ -407,3 +407,7 @@ The first-person sleeve had a hard step on the forearm. The Blender bake now wel
 Each village now has a furnished ground floor and a separate burning house. The Vierville study has schoolbooks and chalk. The Saint-Laurent ledger retains its mission marker. A shared list drives roof damage and soot, and window light reaches the scattered debris.
 
 The Vierville walking check first failed at x = -95. All 79 tests and the build passed after the change. The first review found unreadable timber. A second review passed the same camera angle with the new light. Chrome WebGPU on NVIDIA Turing at 1440 × 810 measured 26.4 FPS in the study and 24.7 FPS facing the fire. Frame p95 was 44.4 and 49.1 ms respectively. The 60 FPS target remains open.
+
+## Coast visibility from inland
+
+The crest now hides complete static batches from both sides and keeps openings and tall silhouettes. The reverse test failed before the fix. The 15 stone checks and build passed. All 12 matched camera pairs were byte-identical. Excluding streamed scatter, the west, centre and east approaches saved 928,224, 897,023 and 908,049 triangles per frame. Two interleaved browser-paced Chrome runs per version at 1440 × 810 confirmed fewer draws in each view. FPS ranged from 21.4–26.1 before and 22.1–26.1 after. The western and central views averaged fewer frames per second despite lighter geometry. No overall frame rate improvement established.

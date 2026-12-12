@@ -42,10 +42,13 @@ function bluffOcclusion(grid) {
     if (z >= -116 && z <= -76 && (!rows.length || z - rows.at(-1).z >= 6)) rows.push({ i, z })
   }
   return (eye, { min, max }) => {
-    if (eye.z <= -116 || max.z >= -76 || max.z >= eye.z) return false
+    // Use the same crest from either side. A box crossing the eye has no finite projection.
+    const inland = eye.z <= -116
+    const front = inland ? min.z : max.z, back = inland ? max.z : min.z
+    if (inland ? front <= -116 : front >= -76 || front >= eye.z) return false
     for (const { i, z } of rows) {
-      if (z >= eye.z || z <= max.z) continue
-      const near = (eye.z - z) / (eye.z - max.z), far = (eye.z - z) / (eye.z - min.z)
+      if (inland ? z <= eye.z || z >= front : z >= eye.z || z <= front) continue
+      const near = (eye.z - z) / (eye.z - front), far = (eye.z - z) / (eye.z - back)
       const top = eye.y + (max.y - eye.y) * (max.y > eye.y ? near : far) + 0.1
       const lo = eye.x + (min.x - eye.x) * (min.x < eye.x ? near : far)
       const hi = eye.x + (max.x - eye.x) * (max.x > eye.x ? near : far)

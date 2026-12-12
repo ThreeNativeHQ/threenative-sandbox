@@ -462,6 +462,26 @@ test('the bluff hides a whole batch only below its crest and clear of gaps', () 
   assert.equal(tree.visible, true)
 })
 
+test('inland views skip beach batches behind the bluff but retain low passes and tall silhouettes', () => {
+  const ridge = new T.PlaneGeometry(100, 8, 100, 2).rotateX(-Math.PI / 2).translate(0, 0, -90)
+  const p = ridge.attributes.position
+  for (let i = 0; i < p.count; i++) p.setY(i, Math.abs(p.getX(i) - 18) < 5 ? 0 : 9)
+  const details = [0, 36, -15].map((x, i) => {
+    const mesh = new T.Mesh(new T.BoxGeometry(1, i === 2 ? 28 : 6, 1))
+    mesh.position.set(x, 3, -60)
+    return mesh
+  })
+  const camera = new T.PerspectiveCamera(90, 2, 0.1, 200)
+  camera.rotation.y = Math.PI
+  camera.position.set(0, 7, -120)
+  const cull = coastVisibility([], details, new T.DirectionalLight(), ridge)
+  cull(camera)
+  assert.deepEqual(details.map(o => o.visible), [false, true, true])
+  camera.position.y = 20
+  cull(camera)
+  assert.ok(details.every(o => o.visible))
+})
+
 test('all landing sectors have a fine wave grid and foam around hulls and obstacles', async t => {
   const server = await createServer({
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
