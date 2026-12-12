@@ -1,44 +1,50 @@
+import { partition } from './trauma.js'
 import { aidSites } from './run.js'
 import * as T from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { InstancedModel } from '@threenative/core'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const sites = [
   ...aidSites.slice(0, 3),
-  [3, -4],
+  [3, -4, 3],
   [-1, -7],
   [1, -12],
-  [7, -14],
+  [7, -14, 2],
   [10, -21],
-  [14, -28],
+  [14, -28, 2],
   [8, -34],
-  [-8, -50],
+  [-8, -50, 3],
   [-19, -43],
-  [-24, -37],
+  [-24, -37, 2],
   [21, -23],
   ...aidSites.slice(3),
-  [-6.8, -3.9],
+  [-6.8, -3.9, 2],
   [-4.2, -4],
   [-7, -6],
   [1.3, -5.5],
-  [4.2, -9.3],
+  [4.2, -9.3, 3],
   [12.8, -23],
-  [1, -42],
+  [1, -42, 2],
   [4.3, -45.5],
   [-15.7, -102.54],
   [-18.6, -102.39],
 ]
 
-export function fallen(scene: T.Scene, ground: (x: number, z: number) => number, ranger: GLTF) {
+export function fallen(scene: T.Scene, ground: (x: number, z: number) => number, ranger: GLTF, assets: T.Group) {
   // The supplied mesh has a baked rest pose. Splay the limbs once in its local coordinates.
   const patchGrid = new T.PlaneGeometry(2.2, 3.8, 24, 42).rotateX(-Math.PI / 2).translate(0, 0, 0.56)
   const { width, height, widthSegments: cols, heightSegments: rows } = patchGrid.parameters
-  const figures = [-1, 1].map((side) => {
+  const figures = [-1, 1, -1, 1].map((side, variant) => {
+    const wound = ['', '', 'leg', 'waist'][variant]
     const source = new T.Group()
     ranger.scene.traverse((o) => {
       if (!(o instanceof T.Mesh) || !o.name.startsWith('DrawCall_')) return
-      const g = o.geometry.clone()
+      let g = o.geometry.clone()
+      if (wound && o instanceof T.SkinnedMesh && o.name.startsWith('DrawCall_0')) {
+        const [kept] = partition(o, wound, side)
+        g = mergeVertices(g.setIndex(kept))
+      }
       // The inside of one trouser leg crosses the centre line in the rest pose.
       const shinSide = o instanceof T.SkinnedMesh
         ? o.skeleton.bones.map(b => b.name === 'Shin1' ? 1 : b.name === 'Shin-1' ? -1 : 0)
@@ -65,6 +71,11 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
       g.computeBoundingSphere()
       source.add(new T.Mesh(g, o.material))
     })
+    if (wound) {
+      const cap = assets.getObjectByName(wound === 'leg' ? 'Stump' : 'Waist') as T.Mesh
+      const g = cap.geometry.clone().rotateX(Math.PI / 2).translate(wound === 'leg' ? side * .11 : 0, .18, -.035)
+      source.add(new T.Mesh(g, cap.material))
+    }
     // Bake each pose's footprint once into the existing sand decal.
     const grid = patchGrid.attributes.position
     const contact = new Float32Array(grid.count)
@@ -104,7 +115,9 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
       .setFromUnitVectors(up, normal)
       .multiply(new T.Quaternion().setFromAxisAngle(up, yaw))
     const euler = new T.Euler().setFromQuaternion(rotation)
-    const pose = figures[i % 2]
+    // Only marked non-patient sites override the two intact poses.
+    const variant = sites[i][2] ?? i % 2
+    const pose = figures[variant]
     const { model, contact } = pose
     const scale = 0.96 + 0.04 * Math.cos(i)
     pose.sites.push(new T.Sphere(new T.Vector3(x, ground(x, z), z), 1.5))
@@ -134,14 +147,14 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
       const red = Math.max(pool, 0.83 * streak)
       const scuff = Math.max(0, grain) * (1 - T.MathUtils.smoothstep(Math.hypot(u, v * 0.79), 0.62, 0.98))
       const shadow = Math.max(0.64 * contact[j], 1 - T.MathUtils.smoothstep(Math.hypot(u, v * 0.41), 0.13, 0.54))
-      const sand = 1 - 0.65 * shadow - 0.18 * scuff
+      const sand = (1 - 0.65 * shadow - 0.18 * scuff) * (variant >= 2 ? 1 - .55 * red : 1)
       colors.push(sand * (1 + 0.19 * red), sand * (1 - 0.77 * red), sand * (1 - 0.64 * red))
     }
     patch.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     stains.push(patch)
   }
   // The terrain-conforming patches already shade these stationary figures.
-  // Keep both poses in their original draws. Only repack when a site enters or leaves view.
+  // Keep all poses in their original draws. Only repack when a site enters or leaves view.
   const poses = figures.map(({ model, sites }) => {
     const parts = model.build({ parent: scene, receiveShadow: true, castShadow: false })
     const originals = parts.map(mesh => mesh.instanceMatrix.array.slice())

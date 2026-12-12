@@ -14,6 +14,21 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
   t.after(() => server.close())
   const { createRagdoll } = await server.ssrLoadModule('/src/ragdoll.ts')
   const { createCast } = await server.ssrLoadModule('/src/cast.ts')
+  const data = readFileSync('public/blast.glb')
+  const end = 20 + data.readUInt32LE(12)
+  const json = JSON.parse(data.subarray(20, end))
+  for (const name of ['Waist', 'Stump']) {
+    const primitive = json.meshes.find(m => m.name === name).primitives[0]
+    const material = json.materials[primitive.material]
+    assert.ok(primitive.attributes.TEXCOORD_0 != null && material.normalTexture)
+    assert.ok(material.pbrMetallicRoughness.baseColorTexture && material.pbrMetallicRoughness.metallicRoughnessTexture)
+  }
+  // Node has no ImageBitmap decoder. Exercise the real geometry without the textures.
+  json.materials = json.materials.map(() => ({}))
+  data.fill(32, 20, end)
+  data.write(JSON.stringify(json), 20)
+  const trauma = (await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')).scene
+  assert.ok(trauma.getObjectByName('Round').geometry.attributes.color)
   const ground = (x, z) => 4 + 0.13 * x - 0.09 * z
   assert.equal(createRagdoll(new Group(), ground), null)
   for (const path of ['public/field.glb', 'public/ranger.glb', 'public/local/defender.glb']) {
@@ -31,7 +46,7 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
       if (path !== 'public/local/defender.glb') {
         const { fallen } = await server.ssrLoadModule('/src/fallen.ts')
         const beach = new Group()
-        const { meshes: batches, update } = fallen(beach, ground, { scene })
+        const { meshes: batches, update } = fallen(beach, ground, { scene }, trauma)
         assert.equal(batches?.length, beach.children.length)
         const helmets = beach.getObjectByName('Loose helmets')
         assert.ok(helmets, 'missing helmets along the crossing')
@@ -64,10 +79,10 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
         const count = () => groups.reduce((n,mesh) => n + (mesh.visible ? mesh.count : 0), 0)
         const all = groups.reduce((n,mesh) => n + mesh.count, 0)
         const initial = groups.map(mesh => mesh.instanceMatrix.array.slice())
-        if (path === 'public/field.glb') assert.equal(groups.length, 2)
+        if (path === 'public/field.glb') assert.equal(groups.length, 6)
         eye.position.set(0, 22, -86)
         update(cull(eye))
-        assert.equal(count(), groups.length, 'only the two trench figures should remain beyond the radio post')
+        assert.equal(count(), groups.filter((_, i) => initial[i].some((z, k) => k % 16 === 14 && z < -100)).length, 'only the two trench figures should remain beyond the radio post')
         eye.position.set(0, 22, -108)
         update(cull(eye))
         assert.ok(batches.every(mesh => !mesh.visible), 'beach submitted beyond the trenches')
@@ -111,6 +126,38 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
       const knee = scene.getObjectByName('Shin1')
       const thigh = scene.getObjectByName('Thigh1')
       const at = (bone) => bone.getWorldPosition(new Vector3())
+      const world = new Group().add(root)
+      const body = scene.getObjectsByProperty('isSkinnedMesh', true).find(o => o.name.startsWith('DrawCall_0'))
+      const original = body.geometry
+      for (const wound of ['leg', 'waist', 'burst']) {
+        pose({ action: 'Run', phase: .4, elapsed: .43 }, 1/60)
+        const fall = createRagdoll(root, ground, 3, 0, 3, undefined, trauma, wound, 1)
+        const parts = world.children.filter(o => o.name === 'Detached uniform')
+        assert.equal(parts.length, wound === 'burst' ? 2 : 1)
+        for (const part of parts) assert.ok(part.position.distanceTo(at(hips)) < 1, "fragment separated away from its rig")
+        assert.equal(parts.reduce((n, m) => n + m.geometry.attributes.position.count,
+          body.geometry.index.count), original.index.count)
+        assert.ok(hips.getObjectByName(wound === 'leg' ? 'Stump' : 'Waist'))
+        for (let i = 0; i < 361 && !fall(1/60); i++);
+        for (const part of parts) {
+          assert.ok(part.position.distanceTo(fall.center) > .5)
+          const v = new Vector3(), p = part.geometry.attributes.position
+          let gap = Infinity
+          for (let j=0; j<p.count; j++) {
+            part.localToWorld(v.fromBufferAttribute(p, j))
+            gap = Math.min(gap, v.y-ground(v.x,v.z))
+          }
+          assert.ok(Math.abs(gap + .02) < .001)
+        }
+        const pool = world.getObjectByName('Blast stain')
+        assert.ok(pool)
+        const surface = pool.geometry.attributes.position
+        for (let j = 0; j < surface.count; j++)
+          assert.ok(Math.abs(surface.getY(j) - ground(surface.getX(j), surface.getZ(j)) - .018) < .001)
+        fall.reset()
+        assert.equal(body.geometry, original)
+        assert.deepEqual(world.children, [root])
+      }
       for (const [angle, action] of [
         [-0.4, 'Run'],
         [1.7, 'Crouch'],

@@ -33,6 +33,7 @@ dry_river_pebbles_nor_gl_1k.jpg
 escort.glb
 excavated_soil_wall.jpg
 weathered_planks.jpg
+blast.glb
 field.glb
 hedge.glb
 hull-id.png

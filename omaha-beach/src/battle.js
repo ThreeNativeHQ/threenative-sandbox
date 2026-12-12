@@ -50,6 +50,7 @@ function soldier(_, i) {
     planned: 0,
     /** @type {number[] | undefined} Launch velocity of the fall, m/s. */
     hit: undefined,
+    wound: '',
     side: i % 2 ? 1 : -1,
   }
 }
@@ -138,12 +139,13 @@ export class Battle {
     return false
   }
 
-  fell(t, hit) {
+  fell(t, hit, wound = '') {
     t.target = t.memory = t.cover = undefined
     t.down = true
     t.mode = 'fallen'
     t.downAt = this.time
     t.hit = hit
+    t.wound = wound
   }
 
   suppress(t) {
@@ -177,7 +179,9 @@ export class Battle {
         // Push away from the shell with 0.61 m of lift before normalising (Quake III's 24 units).
         const speed = 14 * (1 - d / reach), n = Math.hypot(d, 0.61)
         const horizontal = Math.min(THROW, (speed * d) / n)
-        this.fell(t, [d ? (dx / d) * horizontal : 0, Math.min(LIFT, (speed * 0.61) / n), d ? (dz / d) * horizontal : 0])
+        const severity = d / kill
+        const wound = severity < .15 ? 'burst' : severity < .4 ? 'waist' : severity < .74 ? 'leg' : ''
+        this.fell(t, [d ? (dx / d) * horizontal : 0, Math.min(LIFT, (speed * 0.61) / n), d ? (dz / d) * horizontal : 0], wound)
         continue
       }
       if (force > 0) {
@@ -275,8 +279,8 @@ export class Battle {
   }
 
   /** Queue a shell. It strikes when its flight ends. */
-  fire(fromX, fromZ, x, z, flight, aim, target) {
-    this.shells.push({ fromX, fromZ, x, z, aim, target, fired: this.time, land: this.time + flight })
+  fire(fromX, fromZ, x, z, flight, aim, target, tank = -1) {
+    this.shells.push({ fromX, fromZ, x, z, aim, target, tank, fired: this.time, land: this.time + flight })
   }
 
   advance(dt, player) {
@@ -357,7 +361,7 @@ export class Battle {
       this.events.push(report)
       this.fresh.push(report)
       t.firedAt = time
-      this.fire(mx, mz, ax, az, 0.15 + Math.hypot(ax - mx, az - mz) / 400, rival, target)
+      this.fire(mx, mz, ax, az, 0.15 + Math.hypot(ax - mx, az - mz) / 400, rival, target, report.index)
       t.next = time + 9 + t.hp
     }
 

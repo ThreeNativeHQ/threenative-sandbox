@@ -107,8 +107,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     gltf.loadAsync(import.meta.env.HAS_RANGERS ? '/ranger.glb' : '/field.glb'),
     gltf.loadAsync(new URL('../assets/mg42/mg42-display.glb', import.meta.url).href),
   ])
-  const [hedge, arms, prop, wreck, bunker, escort, radio, landing, armor, transport] = await Promise.all(
-    ['hedge', 'arms', 'prop', 'wreck', 'bunker', 'escort', 'radio', 'landing', 'armor', 'transport'].map(
+  const [hedge, arms, prop, wreck, bunker, escort, radio, landing, armor, transport, trauma] = await Promise.all(
+    ['hedge', 'arms', 'prop', 'wreck', 'bunker', 'escort', 'radio', 'landing', 'armor', 'transport', 'blast'].map(
       (n) => n === 'transport' ? ctx.assets.model<GLTF>('/transport.glb') : gltf.loadAsync('/' + n + '.glb'),
     ),
   )
@@ -563,7 +563,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       receiveShadow: true,
     }))
   }
-  const casualties = fallen(scene, ground, ranger)
+  const casualties = fallen(scene, ground, ranger, trauma.scene)
   staticMeshes.push(...casualties.meshes)
   const rocks = await scans
   hinterland.add(...roadDetails)
@@ -578,7 +578,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     sea.setDistance(Math.max(camera.position.y, -camera.position.z))
     casualties.update(cull(camera))
   })
-  const animateEffects = await effects(scene, ground, wreck.scene, camera, armor.scene)
+  const animateEffects = await effects(scene, ground, wreck.scene, camera, armor.scene, trauma.scene.getObjectByName('Round') as T.Mesh)
   const fabric = surface(wall, 0x747158),
     canvas = surface(stone, 0x797254),
     leather = surface(rust, 0x3a3329)
@@ -965,7 +965,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
           b.rotation.y = yaw
           run(unit, 0)
           const [vx, vy, vz] = unit.hit ?? [unit.side * 0.48, 0.15, 0.3]
-          actor.fall = createRagdoll(b, ground, vx, vz, vy, (point) => clearOfCover(point, battle.tanks))
+          actor.fall = createRagdoll(b, ground, vx, vz, vy, (point) => clearOfCover(point, battle.tanks), trauma.scene, unit.wound, unit.side)
         }
         if (actor.fall && !actor.settled) actor.settled = actor.fall(dt)
         // Cull and shade the fallen like the living, from the pelvis.

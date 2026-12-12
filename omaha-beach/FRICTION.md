@@ -21,3 +21,5 @@ The capability search for terrain occlusion returned no static ridge test. The s
 The installed capability search and detail calls returned AnimationPlayer and NavigationAgent3D. The former would duplicate the existing phase-driven mixer in `src/cast.ts`. The latter needs Rapier, Recast and a baked region. The 6 m direct cover checks in `src/infantry.js` use the mission's existing solids and terrain instead.
 
 The installed capability manifest has no deformable nonuniform beach or boot impression support. `src/sand.js` edits the same stretched triangles sampled by `src/beach.js` and checks falling sand against them on the CPU. The GPU particle emitter cannot read that CPU surface. Shape, sand colour and stride timing belong to this game.
+
+The capability manifest offers GPUParticles3D for smoke and sparks. The tracer in `src/effects.ts` follows the rendered tank mesh and the separation in `src/trauma.ts` uses this game's uniform skin groups. Both are art decisions tied to these Blender assets. The existing ragdoll and atlas still drive motion and explosions.
