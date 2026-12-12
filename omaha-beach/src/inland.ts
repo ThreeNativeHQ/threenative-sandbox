@@ -408,10 +408,10 @@ export async function inland(
   // Fade soot across intact courses, with an irregular edge around each breach.
   const char = p.xz.sub(vec2(-124.6, -205.66)).length()
     .min(p.xz.sub(vec2(20.4, -242.66)).length())
-    .add(slateTone.r.mul(3.2)).smoothstep(0.94, 3.5)
-  shingles.colorNode = slateTone.mul(slateTone.r.mul(2.1).add(0.73)).mul(char.mul(0.84).add(0.16))
+    .add(slateTone.r.mul(2.4)).smoothstep(1.85, 4.1)
+  shingles.colorNode = slateTone.mul(slateTone.r.mul(2.1).add(0.73)).mul(char.mul(0.97).add(0.03))
   shingles.normalNode = normalMap(tiles(slateN), vec2(1.3))
-  shingles.roughnessNode = slateTone.r.smoothstep(0.035, 0.19).mul(-0.16).add(0.89)
+  shingles.roughnessNode = mix(1, slateTone.r.smoothstep(0.035, 0.19).mul(-0.16).add(0.89), char)
   const boards = new MeshStandardNodeMaterial({ roughness: 0.82 })
   const grain = face.div(1.08)
   boards.colorNode = texture(wood, grain).rgb.mul(2.36)
@@ -815,7 +815,12 @@ export async function inland(
     const rise = (nave ? 0.95 : 0.7 + 0.105 * Math.sin(x * z)) * span
     const burning = (x === -123 && z === -207) || (x === 22 && z === -244)
     if (burning) roofFires.push([x - 1.6, y + h + rise * (1 - 1.34 / span), z + 1.34])
-    piece(x, y + h, z, 2 * length, rise, span, paint, 0, gable, yaw)
+    if (burning) {
+      // Leave the loft hollow so the broken courses reveal a recessed floor.
+      for (const side of [-1, 1])
+        piece(x + side * (length - 0.14), y + h, z, 0.28, rise, span, paint, 0, gable)
+      piece(x, y+h, z, length*2, 0.12, span*2, 0x241c17, 0, joinery)
+    } else piece(x, y + h, z, 2 * length, rise, span, paint, 0, gable, yaw)
     // Recessed timber verge boards run down both slopes of each gable.
     if (!nave) for (const side of [-1, 1]) for (const end of [-1, 1]) {
       const rake = end * Math.atan(rise / span)
@@ -840,19 +845,17 @@ export async function inland(
       const edge = z + sign * d
       if (burning && sign === 1) {
         // Torn slate strips expose the blackened rafters beneath the plume.
-        piece(x-1.6, y+h+rise*0.5+0.03, z+span*0.5, 3.57, 0.04, Math.hypot(span,rise),
-          0x342a26, Math.atan(rise/span), joinery)
         const width = (2 * length + 0.6) / 18
         const angle = Math.atan(rise / span)
         for (let i = 0; i < 18; i++) {
           const offset = (i - 8.5) * width
-          const cut = Math.abs(offset + 1.6) < 1.54
-          const lost = cut ? 1.82 + 0.68 * Math.sin(i * 23) : 0
+          const cut = Math.abs(offset + 1.6) < 1.83
+          const lost = cut ? 2.56 + 0.65 * Math.sin(i * 23) : 0
           const at = (span + lost) * 0.5
           piece(x + offset, y + h + rise * (1 - at/span), z + at, width,
             0.23, (span - lost) / Math.cos(angle) + 0.75, tile, angle, roof)
-          if (cut) piece(x + offset, y + h + rise * 0.62 + 0.06, z + span * 0.38,
-            0.114, 0.18, span * 0.72, 0x392a21, angle + Math.sin(i)*0.16, joinery)
+          if (cut) piece(x + offset, y + h + rise * 0.5 - 0.11, z + span * 0.5,
+            0.14, 0.19, Math.hypot(span, rise), 0x38271c, angle, joinery)
         }
       } else piece(
         nave ? x + (sign * w) / 2 : x,

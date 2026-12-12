@@ -442,3 +442,22 @@ test('garden hedges shelter all three villages without growing into roads or eav
   }
   assert.ok(triangles < 115000, 'garden triangles ' + triangles)
 })
+
+test('the bluff hides a whole batch only below its crest and clear of gaps', () => {
+  const ridge = new T.PlaneGeometry(80, 8, 80, 2).rotateX(-Math.PI / 2).translate(0, 0, -90)
+  const p = ridge.attributes.position
+  for (let i = 0; i < p.count; i++) p.setY(i, Math.abs(p.getX(i) - 18) <= 3 ? 0 : 9)
+  const tree = new T.Mesh(new T.BoxGeometry(1, 8, 1))
+  tree.position.set(0, 4, -120)
+  const gap = tree.clone()
+  gap.position.x = 36
+  const camera = new T.PerspectiveCamera(90, 2, 0.1, 200)
+  camera.position.set(0, 2, -60)
+  const cull = coastVisibility([], [tree, gap], new T.DirectionalLight(), ridge)
+  cull(camera)
+  assert.equal(tree.visible, false)
+  assert.equal(gap.visible, true)
+  camera.position.y = 16
+  cull(camera)
+  assert.equal(tree.visible, true)
+})

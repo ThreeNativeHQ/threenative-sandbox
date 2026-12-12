@@ -479,7 +479,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
   const [rocks, hinterland] = await Promise.all([scans,country])
   hinterland.add(...roadDetails)
   const buildings = hinterland.children.filter((o): o is T.Mesh => o instanceof T.Mesh)
-  const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...buildings, ...staticMeshes], sun)
+  const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...buildings, ...staticMeshes], sun, terrainGrids[2])
   ctx.beforeRender(() => {
     sea.setDistance(-camera.position.z)
     cull(camera)

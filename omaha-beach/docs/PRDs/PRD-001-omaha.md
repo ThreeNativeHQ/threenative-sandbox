@@ -361,3 +361,13 @@ The flank tests originally spawned at x = 0. The first Dog Green browser run fai
 Headed WebGPU completed Dog Green via Vierville, Fox Green via Colleville and Easy Green via Colleville. Each passed delivery, timeout, restart and pause. The Dog Green briefing and map passed independent visual review. The gallery decoded 140 stills, 24 effect frames and three videos.
 
 Browser-paced DevTools run 230 on NVIDIA Turing at 1440 × 810 used the central run and moved the camera between the three start positions. Easy, Dog and Fox averaged 24.3, 26.7 and 26.2 FPS, with p95 render intervals of 49.1, 45.9 and 46.2 ms. These are viewpoint comparisons with the same squad simulation. Sustained 60 FPS remains open.
+
+## Damaged roofs and bluff visibility
+
+The two burning farmhouses have hollow lofts, exposed rafters and darkened slate around the openings. Both occupied cottages remain accessible. The blast debris and damaged roofs use separate placements, so the lane stays clear.
+
+At the foot of the bluff, the fixed climb frame went from 3,513,651 to 2,629,453 triangles with identical pixels. The new ridge test leaves batches visible through dips and keeps shadow casting separate. Of 17 matched captures, 15 were identical. Differences were confined to three moving soldiers in the surf and five left-edge pixels in the near view.
+
+Two interleaved pairs of browser-paced Chrome DevTools samples on NVIDIA Turing at 1440 × 810 reduced climb draw calls from 406–407 to 304 and upper slope calls from 371 to 256–257. Post-change samples ranged from 22.5 to 28.4 FPS with p95 render intervals of 43.3–61.5 ms. Timing results overlap and do not establish a consistent speedup. The 60 FPS gate remains open.
+
+All 56 tests passed. The build completed with warnings. The headed WebGPU route through Colleville passed delivery, timeout, restart and pause. Independent still review passed for the roof openings. The church angle shows less depth than the western street.

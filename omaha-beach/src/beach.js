@@ -5,13 +5,7 @@ import { Box3, Frustum, Matrix4, Vector3 } from 'three'
 export function beachHeight(grid, x, z) {
   const p = grid.attributes.position
   const stride = grid.parameters.widthSegments + 1
-  let left = 0,
-    right = stride - 1
-  while (right - left > 1) {
-    const mid = (left + right) >> 1
-    if (p.getX(mid) < x) left = mid
-    else right = mid
-  }
+  const left = column(p, stride, x)
   let row = 0,
     end = grid.parameters.heightSegments
   while (end - row > 1) {
@@ -20,7 +14,7 @@ export function beachHeight(grid, x, z) {
     else end = mid
   }
   const i = row * stride + left
-  const u = (x - p.getX(left)) / (p.getX(right) - p.getX(left))
+  const u = (x - p.getX(left)) / (p.getX(left + 1) - p.getX(left))
   const v = (z - p.getZ(i)) / (p.getZ(i + stride) - p.getZ(i))
   const b = p.getY(i + stride),
     c = p.getY(i + 1)
@@ -29,8 +23,46 @@ export function beachHeight(grid, x, z) {
     : p.getY(i + stride + 1) * (u + v - 1) + b * (1 - u) + c * (1 - v)
 }
 
+function column(p, stride, x) {
+  let left = 0, right = stride - 1
+  while (right - left > 1) {
+    const mid = (left + right) >> 1
+    if (p.getX(mid) < x) left = mid
+    else right = mid
+  }
+  return left
+}
+
+// A continuous grid row blocks the batch only if it clears the entire projected box.
+function bluffOcclusion(grid) {
+  const p = grid.attributes.position, stride = grid.parameters.widthSegments + 1
+  const rows = []
+  for (let i = 0; i < p.count; i += stride) {
+    const z = p.getZ(i)
+    if (z >= -116 && z <= -76 && (!rows.length || z - rows.at(-1).z >= 6)) rows.push({ i, z })
+  }
+  return (eye, { min, max }) => {
+    if (eye.z <= -116 || max.z >= -76 || max.z >= eye.z) return false
+    for (const { i, z } of rows) {
+      if (z >= eye.z || z <= max.z) continue
+      const near = (eye.z - z) / (eye.z - max.z), far = (eye.z - z) / (eye.z - min.z)
+      const top = eye.y + (max.y - eye.y) * (max.y > eye.y ? near : far) + 0.1
+      const lo = eye.x + (min.x - eye.x) * (min.x < eye.x ? near : far)
+      const hi = eye.x + (max.x - eye.x) * (max.x > eye.x ? near : far)
+      if (lo < p.getX(0) || hi > p.getX(stride - 1)) continue
+      let j = i + column(p, stride, lo)
+      while (j < i + stride && p.getY(j) > top) {
+        if (p.getX(j) >= hi) return true
+        j++
+      }
+    }
+    return false
+  }
+}
+
 // Layer 1 keeps off-camera batches in the directional shadow pass.
-export function coastVisibility(strips, details, sun) {
+export function coastVisibility(strips, details, sun, grid) {
+  const hidden = grid && bluffOcclusion(grid)
   sun.shadow.camera.layers.enable(1)
   sun.shadow.camera.updateProjectionMatrix()
   const casters = details.map(mesh => mesh.castShadow)
@@ -43,10 +75,11 @@ export function coastVisibility(strips, details, sun) {
     sun.target.updateWorldMatrix(true, false)
     sun.shadow.updateMatrices(sun)
     const light = sun.shadow.getFrustum()
+    const eye = corner.setFromMatrixPosition(camera.matrixWorld)
     for (let i = 0; i < details.length; i++) {
       const mesh = details[i]
       if (mesh.parent?.visible === false) continue
-      const inView = frustum.intersectsBox(boxes[i])
+      const inView = frustum.intersectsBox(boxes[i]) && !hidden?.(eye, boxes[i])
       mesh.castShadow = casters[i] && light.intersectsBox(boxes[i])
       mesh.visible = inView || mesh.castShadow
       mesh.layers.set(inView ? 0 : 1)
