@@ -310,6 +310,10 @@ export class Midway extends Scene<GameState, undefined> {
       ctx.beforeRender(() => {
         const began = performance.now();
         this.world.update(this.paused ? 0 : this.worldDt, this.wall, this.battle.status === "briefing");
+        // Effect bursts are counted in this draw, so publish them here too: a held trigger over
+        // undrawn fixed-step ticks lands its muzzle flashes in the next draw, after the last tick's
+        // publish, and the counters would read the frame before the one on screen.
+        ctx.state.set(this.effectCounts());
         this.worldDt = 0;
         this.tickTimes.world = performance.now() - began;
         shell.cockpitView(this.world.cockpitView);
@@ -511,6 +515,17 @@ export class Midway extends Scene<GameState, undefined> {
     this.mouseState.ly = y;
     this.world.lookActive = looking;
     return { keys: raw.keys, fire };
+  }
+
+  /** The render-side effect counters a playtest reads to prove an effect reached the screen. */
+  private effectCounts(): Pick<GameState, "particles" | "explosions" | "muzzle" | "splashes"> {
+    const fx = this.world.particles;
+    return {
+      particles: fx.smoke.items.length + fx.glow.items.length,
+      explosions: fx.counts.explosion ?? 0,
+      muzzle: fx.counts.muzzle ?? 0,
+      splashes: fx.counts.splash ?? 0,
+    };
   }
 
   update(_ctx: ICtx<GameState, undefined>, dt: number): void {
@@ -736,13 +751,10 @@ export class Midway extends Scene<GameState, undefined> {
       ias: Math.round(p.ias ?? p.speed ?? 0),
       throttle: Number((p.throttle ?? 0).toFixed(2)),
       airborne: mode === "flight" || mode === "crashing",
-      particles: this.world.particles.smoke.items.length + this.world.particles.glow.items.length,
-      explosions: this.world.particles.counts.explosion ?? 0,
+      ...this.effectCounts(),
       crashReason: String(this.battle.crashReason ?? ""),
       spoken: this.audio.spokenLines,
       radioLines: this.battle.radio.length,
-      muzzle: this.world.particles.counts.muzzle ?? 0,
-      splashes: this.world.particles.counts.splash ?? 0,
       waterAccepted: this.world.ripples.effects.accepted,
       waterRejected: this.world.ripples.effects.rejected,
       ordnance: p.bombs ?? 0,
