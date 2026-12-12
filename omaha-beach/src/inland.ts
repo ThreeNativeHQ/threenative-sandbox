@@ -911,8 +911,42 @@ export async function inland(
   group.add(conduit)
   piece(44.75, y+1.34, -109.64, 0.16, 0.27, 0.22, 0x393535)
   for (const h of [0.74, 1.9, 2.35]) piece(44.77, y+h, -109.64, 0.082, 0.035, 0.087, 0x685d50)
+  // Field glasses on a folding tabletop tripod.
+  const ledge = y + 0.605, stand = 43.12, brass = 0xae8958
+  for (const yaw of [-Math.PI / 3, Math.PI / 3, Math.PI]) {
+    const dx = 0.095 * Math.sin(yaw), dz = 0.095 * Math.cos(yaw)
+    piece(stand+dx, ledge+0.225, -108.67+dz, 0.031, 0.488, 0.031, 0x775037, -0.4, round, yaw)
+    piece(stand+2*dx, ledge+0.016, -108.67+2*dz, 0.041, 0.038, 0.041, iron, -0.4, round, yaw)
+    piece(stand+2*dx, ledge+0.001, -108.67+2*dz, 0.13, 1, 0.12, 0xffffff, 0, contact)
+  }
+  piece(stand, ledge+0.46, -108.67, 0.102, 0.095, 0.102, iron, 0, round)
+  piece(stand, ledge+0.513, -108.67, 0.21, 0.042, 0.085, brass, 0, trim)
+  piece(stand, ledge+0.542, -108.67, 0.046, 0.123, 0.046, iron, Math.PI/2, round)
+  for (const side of [-1, 1]) {
+    const bx = stand + side * 0.079
+    for (const [z, diameter, length, color] of [
+      [-108.595, 0.122, 0.208, 0x5b6054], [-108.50, 0.131, 0.032, iron],
+      [-108.69, 0.125, 0.014, brass], [-108.732, 0.111, 0.073, iron],
+      [-108.78, 0.068, 0.042, brass], [-108.81, 0.078, 0.036, 0x211e1c],
+      [-108.829, 0.051, 0.005, 0x365363],
+    ]) piece(bx, ledge+0.55, z, diameter, length, diameter, color, Math.PI/2, round)
+  }
+  // Leather carrying case and survey notes on the opposite end of the sill.
+  piece(40.74, ledge+0.001, -108.72, 0.64, 1, 0.41, 0xffffff, 0, contact)
+  piece(40.74, ledge+0.124, -108.72, 0.36, 0.248, 0.222, 0x70432b, 0, corner)
+  piece(40.74, ledge+0.253, -108.72, 0.375, 0.066, 0.24, 0x442d20, 0, corner)
+  for (const x of [40.64, 40.84]) {
+    piece(x, ledge+0.153, -108.839, 0.035, 0.241, 0.019, iron, 0, trim)
+    piece(x, ledge+0.185, -108.85, 0.045, 0.026, 0.012, brass, 0, trim)
+  }
+  piece(41.18, ledge+0.004, -108.709, 0.44, 0.008, 0.302, 0xd4b988, 0, trim, 0.16)
+  piece(41.23, ledge+0.01, -108.725, 0.406, 0.005, 0.278, 0xffebbd, 0, trim, -0.09)
+  for (let i = 0; i < 7; i++)
+    piece(41.28, ledge+0.013, -108.766+i*0.021, 0.18+0.051*Math.sin(i*4), 0.002, 0.005, 0x78664c, 0, trim, -0.09)
+  piece(41.11, ledge+0.019, -108.754, 0.013, 0.193, 0.013, 0xb14c21, Math.PI/2, round, -0.54)
   for (let i = 0; i < 68; i++) {
     const x = 42.35 + 2.4 * Math.sin(45.1*i)
+    if (x > 40.51 && x < 41.47) continue
     const r = 0.011 + 0.042 * Math.sin(i*13.2)**6
     piece(x,y+0.606,-108.79+0.18*Math.sin(i*8),r,r*0.62,r*0.79,i%2 ? 0xbaa992 : 0x726757,i)
   }

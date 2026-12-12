@@ -7,6 +7,11 @@ import assert from 'node:assert/strict'
 import { Run } from '../src/run.js'
 import { solids, villages } from '../src/inland-layout.js'
 
+test('permanent wreck fires stay on the beach or in the landing shallows', () => {
+  for (const { x, z, hp } of new Run().battle.tanks)
+    if (!hp) assert.ok(z < 15, 'fire without a vehicle at ' + [x, z])
+})
+
 test('vehicles advance, take damage and explode once, retry restores the fleet', () => {
   const r = new Run(),
     b = r.battle

@@ -15,13 +15,13 @@ export async function effects(
   const loader = new T.TextureLoader()
   const pose = new T.Object3D()
   // A fine turbulent edge breaks up the very soft stock cloud atlas.
-  const grains = new Uint8Array(128 * 128)
+  const grains = new Uint8Array(128 * 128 * 4)
   let seed = 1944
   for (let i = 0; i < grains.length; i++) {
     seed = (seed * 16807) % 2147483647
     grains[i] = seed % 256
   }
-  const grain = new T.DataTexture(grains, 128, 128, T.RedFormat)
+  const grain = new T.DataTexture(grains, 128, 128, T.RGBAFormat)
   grain.wrapS = grain.wrapT = T.RepeatWrapping
   grain.magFilter = grain.minFilter = T.LinearFilter
   grain.needsUpdate = true
@@ -35,11 +35,15 @@ export async function effects(
     )
     plane.setAttribute('atlasFrame', frames)
     const frame = attribute('atlasFrame', 'vec4')
-    const pixel = texture(map, uv().mul(0.98).add(0.01).add(frame.xy).div(vec2(cols, rows)))
+    // Warp the cloud silhouette inside its atlas cell. The turbulence follows each puff.
+    const cellUV = file === 'cloud02'
+      ? uv().add(texture(grain, uv().mul(0.061)).rg.sub(0.5).mul(0.17)).clamp(0.012, 0.988)
+      : uv().mul(0.98).add(0.01)
+    const pixel = texture(map, cellUV.add(frame.xy).div(vec2(cols, rows)))
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
     if (file === 'cloud02') {
       const grit = texture(grain, uv().mul(0.36)).r.sub(0.5)
-      const density = pixel.a.mul(1.36).add(grit.mul(0.33)).sub(0.29).clamp(0, 1)
+      const density = pixel.a.mul(1.14).add(grit.mul(0.29)).sub(0.21).clamp(0, 1)
       const tint = frame.z.lessThan(0).select(vec3(1, 0.78, 0.57), vec3(1, 0.99, 0.98))
       const lit = pixel.rgb.mul(frame.z.abs()).mul(grit.mul(0.48).add(1)).mul(tint)
       material.colorNode = vec4(lit, density.mul(frame.w))
@@ -95,8 +99,7 @@ export async function effects(
   const size = box.getSize(new T.Vector3())
   const center = box.getCenter(new T.Vector3())
   model.position.set(-center.x, -box.min.y, -center.z)
-  const models = wrecks.map(([, z], i) => {
-    if (z >= 15) return null
+  const models = wrecks.map((_, i) => {
     const body = new T.Group()
     if (i === 2) {
       body.add(armor)
@@ -166,79 +169,68 @@ export async function effects(
     for (const i of order) {
       const { x, z, yaw, hp, destroyedAt } = battle.tanks[i],
         y = ground(x, z),
-        vehicle = models[i]
-      if (vehicle) {
-        const { body, paint } = vehicle
-        const char = hp ? 0 : T.MathUtils.smoothstep(t - destroyedAt, 0, 1.2)
-        const tint = (i === 2 ? 0.7 : 0.88) * (1 - 0.75 * char)
-        const glow = hp ? 0 : Math.max(0, 1 - 2 * (battle.time - destroyedAt))
-        for (const mat of paint) {
-          mat.color.setRGB(tint + 1.2 * glow, tint * (1 - char * 0.09) + 0.26 * glow, tint * (1 - char * 0.14))
-          mat.emissive.setRGB(0.024 * glow, 0.008 * glow, 0.002 * glow)
-        }
-        normal
-          .set(ground(x - 1.65, z) - ground(x + 1.65, z), 3.3, ground(x, z - 1.65) - ground(x, z + 1.65))
-          .normalize()
-        body.quaternion.setFromUnitVectors(up, normal)
-        body.rotateY(yaw - Math.PI / 2)
-        pose.quaternion.copy(body.quaternion)
-        pose.position.set(x, y + 0.07, z)
-        pose.scale.setScalar(1 + char * 0.36)
-        pose.updateMatrix()
-        contacts.setMatrixAt(contacts.count++, pose.matrix)
-        body.rotateX(0.094 * char)
-        // Fit both track ends to the triangulated shore, including the wreck's roll.
-        let seat = y
-        for (const dx of i === 2 ? [-1.8, 1.8] : [-1.5, 2.4]) {
-          for (const side of [-1, 1]) {
-            corner.set(dx, 0, side * (i === 2 ? 1.65 : 1.27)).applyQuaternion(body.quaternion)
-            seat = Math.min(seat, ground(x + corner.x, z + corner.z) - corner.y)
-          }
-        }
-        body.position.set(x, seat - 0.09 - char * 0.07, z)
+        { body, paint } = models[i]
+      const char = hp ? 0 : T.MathUtils.smoothstep(t - destroyedAt, 0, 1.2)
+      const tint = (i === 2 ? 0.7 : 0.88) * (1 - 0.75 * char)
+      const glow = hp ? 0 : Math.max(0, 1 - 2 * (battle.time - destroyedAt))
+      for (const mat of paint) {
+        mat.color.setRGB(tint + 1.2 * glow, tint * (1 - char * 0.09) + 0.26 * glow, tint * (1 - char * 0.14))
+        mat.emissive.setRGB(0.024 * glow, 0.008 * glow, 0.002 * glow)
       }
+      normal
+        .set(ground(x - 1.65, z) - ground(x + 1.65, z), 3.3, ground(x, z - 1.65) - ground(x, z + 1.65))
+        .normalize()
+      body.quaternion.setFromUnitVectors(up, normal)
+      body.rotateY(yaw - Math.PI / 2)
+      pose.quaternion.copy(body.quaternion)
+      pose.position.set(x, y + 0.07, z)
+      pose.scale.setScalar(1 + char * 0.36)
+      pose.updateMatrix()
+      contacts.setMatrixAt(contacts.count++, pose.matrix)
+      body.rotateX(0.094 * char)
+      // Fit both track ends to the triangulated shore, including the wreck's roll.
+      let seat = y
+      for (const dx of i === 2 ? [-1.8, 1.8] : [-1.5, 2.4]) {
+        for (const side of [-1, 1]) {
+          corner.set(dx, 0, side * (i === 2 ? 1.65 : 1.27)).applyQuaternion(body.quaternion)
+          seat = Math.min(seat, ground(x + corner.x, z + corner.z) - corner.y)
+        }
+      }
+      body.position.set(x, seat - 0.09 - char * 0.07, z)
       if (hp > 1) continue
-      const base = Math.max(0, y) + (vehicle ? 1.42 : 0)
+      const base = Math.max(0, y) + 1.42
       if (!hp) {
         fire.add(x, base + 1.55, z, 2.55, 5.1, (t * 25 + i * 17) % 64, 1.55, 1)
         fire.add(x + 0.74, base + 0.72, z + 0.54, 1.7, 3.4, (t * 21 + i * 7 + 23) % 64, 1.2, 0.9, -0.17)
       }
-      // Older smoke drifts downwind. Fresh destruction grows a plume from the ground.
-      for (let j = 0; j < 14; j++) {
-        const f = (t * 0.084 + j / 14 + i * 0.31) % 1
-        if (!hp && f > (t - destroyedAt) * 0.084) continue
-        const d = (4.2 + f * 19) * (hp ? 0.48 : 1) * (1 + 0.19 * Math.sin(j * 18 + i))
-        const lift = f * (i % 2 ? 22 : 34) * (hp ? 0.35 : 1)
-        smoke.add(
-          x + f * f * (hp ? 9 : 29) + Math.sin(j * 9 + i + t * 0.29) * d * 0.13,
-          base + 0.86 + lift,
-          z + Math.cos(j * 7) * d * 0.18,
-          d,
-          d * 1.22,
-          (t * 9 + j * 19) % 64,
-          0.048 + f * 0.22 + 0.048 * Math.sin(j * 14) ** 2,
-          (1 - f) ** 0.93 * (hp ? 0.35 : 0.97) * haze,
-          Math.sin(j + t * 0.2) * 0.63,
-        )
-      }
+      // The same offshore gust bends the thin trails sooner than the hot columns.
+      const heat = hp ? 0.24 : 0.52 + 0.48 * Math.sin(i * 3.87 + 0.7) ** 2
+      plume(x, base + 0.86, z, heat, hp ? 0.36 : 1, 14, hp ? Infinity : t - destroyedAt)
     }
-
-    // Catch the light above the ridge, where the ground hides the distant fires.
     for (const [x, y, z, scale] of village?.visible ? fires : ridge) {
       fire.add(x, y + 1.1 * scale, z, 3.9 * scale, 5.8 * scale, (t * 22 + Math.abs(x)) % 64, 1.8, 0.92)
-      for (let j = 0; j < 21; j++) {
-        const f = (t * 0.095 + j / 21 + Math.abs(x) * 0.11) % 1
-        const d = (2.6 + f * 11) * (1 + 0.21 * Math.cos(j * 72)) * scale * (scale < 1 ? 1.32 : 1)
+      const heat = 0.36 + 0.64 * Math.sin(x * 0.72) ** 2
+      plume(x, y + 0.6, z, heat, scale * 0.82, 18, Infinity)
+    }
+    function plume(x: number, y: number, z: number, heat: number, scale: number, count: number, age: number) {
+      const duration = 7 + heat * 6
+      for (let j = 0; j < count; j++) {
+        const f = (t / duration + j / count + Math.abs(z) * 0.31) % 1
+        if (f * duration > age) continue
+        const gust = Math.sin(0.73 * (t - f * duration) + z * 0.063)
+        const eddy = j * 4.73 + x + t * 0.32
+        const width = scale * (4.4 + f * (11 + 9 * heat)) * (1 + 0.22 * Math.cos(eddy))
+        const rise = scale * f * (0.60 + 0.4 * f) * (9 + heat * 29 + 3 * gust)
+        const drift = scale * f * (4 + f * (26 - heat * 12) + gust * 3)
         smoke.add(
-          x + f * f * (16 + 5 * Math.cos(x)) * scale + Math.sin(j * 9 + x + t * 0.42) * d * 0.23,
-          y + f * (28 + 6 * Math.sin(x)) * scale,
-          z,
-          d,
-          d * 1.26,
-          (t * 10 + j * 13) % 64,
-          0.08 + 0.17 * f,
-          (scale < 1 ? 0.57 : 0.77 * haze) * (1 - f),
-          j + t * 0.15,
+          x + drift + width * Math.sin(eddy) * (0.09 + f * 0.28),
+          y + rise,
+          z + width * Math.cos(eddy * 1.3) * 0.22,
+          width, width * (1.33 + 0.22 * gust),
+          (t * (7 + heat * 3) + j * 19 + Math.abs(x)) % 64,
+          0.04 + (1 - heat) * 0.33 + f * 0.21,
+          (1 - f) * (0.37 + 0.38 * heat + 0.11 * gust) * haze,
+          j + Math.sin(eddy) * 0.64,
         )
       }
     }
@@ -362,6 +354,9 @@ export async function effects(
         }
       }
     }
+    // Brief offshore spray, with the far impacts staggered between the near ones.
+    burst(-38, 63, (t + 2.3) % 10.4, false)
+    burst(134, 44, (t + 6.1) % 13.7, false)
     for (const e of battle.events) {
       const age = battle.time - e.time
       if (e.kind === 'tank' || e.kind === 'bunker') {

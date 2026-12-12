@@ -123,3 +123,31 @@ Run 81 completed all eight objectives, rescue, timeout, pause and restart. All 3
 Saint-Laurent has a ledger and a single place setting. Colleville has two settings and blue curtains. The windows frame gathered linen panels. Warm light on the chimney, cooler window spill, ceramic reflections and contact shadows use local materials. The engine lightmap pass needs a self-contained GLB with a punctual light. These rooms are procedural instances, so their lighting stays in the game.
 
 Capture 84 measured a 61.5 mm gap below the rug and reported a WebGPU device loss. Fresh sessions 85, 86 and 88 rendered both cottages and verified floor contact. Keyboard run 87 passed the two-room clearance assertion at 3 mm tolerance and completed the eight objectives with 37 frames, including timeout, restart and pause checks. The subsequent material pass revised clock trim, crockery and contact shading. Its nine camera checks passed on NVIDIA WebGPU. All 34 tests and the typed production build passed. The gallery loaded 28 stills and ten explosion frames. Frame timings above predate the cottage changes.
+
+## Lookout and coastal effects
+
+The survey window now frames field glasses, a case and notes. Nine escorts and 19 offshore boats share a single foam mesh. The escorts sit lower in the water according to hull scale. Two offshore fires without supporting models became intermittent spray. Wind, plume height and light vary by source. The existing atlas handles the new smoke so the renderer can keep a single smoke draw across the fires.
+
+The first follow-up ran out of GPU memory and a second lost the device. The shared 8 GiB GPU had 15 MiB free after the first failure. The six bunker maps now use 1024 px textures and the three offshore maps use 512 px. This reduces their estimated RGBA8 footprint from 144 to 27 MiB before mipmaps. Geometry attributes and indices match the original bytes. Material extension sets are unchanged. Checks at matching ticks found less than 0.01% normalized mean absolute pixel difference in the surf, beach, hill and lookout frames.
+
+All 35 tests and the typed build passed. The new regression test caught an unsupported offshore fire before the correction. Run 93 on NVIDIA WebGPU passed delivery, timeout, restart, pause and both room clearances with no captured browser errors. It included the regular 37 mission frames and nine additional views for the window, fleet and smoke. The passing run does not establish a fix for device loss under concurrent GPU load.
+
+## Coastal frame timing
+
+Runs 89 and 94 used NVIDIA WebGPU at 1440 × 810 with the same nine cameras. Run 89 included the updated interiors. Run 94 added the coastal pass. After each view, the control hid the scene while keeping simulation active. Other workloads shared the host. The runs do not isolate the impact of the graphics changes. The target is 60 FPS with p95 frame time at or below 16.67 ms. Repeat with `tools/capture-lock.sh node tools/profile.mjs --timing-only --control`.
+
+| View | Prior p95 ms | Prior hidden ms | FPS | Current p95 ms | Current hidden ms | Mean triangles | Draws |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| surf | 71.7 | 22.5 | 59.2 | 48.1 | 20.0 | 2,543,124 | 416 |
+| walk | 69.0 | 24.8 | 50.2 | 62.8 | 20.8 | 2,575,789 | 414 |
+| sprint | 70.6 | 22.4 | 46.9 | 59.2 | 21.6 | 2,458,660 | 368 |
+| overview | 68.6 | 21.7 | 42.6 | 47.9 | 20.9 | 4,137,790 | 599 |
+| hill | 73.1 | 22.4 | 51.0 | 63.8 | 21.0 | 2,486,414 | 224 |
+| post | 68.6 | 22.9 | 49.8 | 63.9 | 22.0 | 3,739,982 | 288 |
+| lookout | 55.3 | 24.0 | 41.7 | 59.9 | 24.6 | 4,055,070 | 471 |
+| village | 123.6 | 36.7 | 18.2 | 128.0 | 70.9 | 2,585,431 | 216 |
+| church | 235.3 | 91.2 | 20.6 | 141.9 | 34.2 | 1,844,978 | 154 |
+
+Gameplay missed the p95 budget in all nine views. Hidden controls missed in all nine views.
+
+The gallery loaded 34 stills and ten explosion frames. Independent review passed the smoke and wakes. The lookout still needs a longer diagonal view of activity along the shore.
