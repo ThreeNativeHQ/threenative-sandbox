@@ -6,6 +6,8 @@ const poses = {
   sea:     [10, 3, 15, 10, 12, -90],
   beach:   [20, 1.7, -40, 45, 6, -92],
   shingle: [-30, 1.7, -62, -10, 4, -88],
+  debris:  [60, 1.7, -50, 72, 0.5, -64],
+  debris2: [-70, 1.6, -58, -90, 0.6, -63],
   slope:   [55, 1.7, -78, 85, 3, -95],
   bunker:  [38, 2, -80, 34.4, 2, -93.4],
   crest:   [10, 1.7, -100, 20, -2, -60],
@@ -31,8 +33,9 @@ try {
   page.on('console', m => { if (m.type() === 'error') console.log('console', m.text().slice(0, 300)) })
   await page.goto('http://127.0.0.1:5319/')
   console.log(await page.evaluate(async () => (await navigator.gpu.requestAdapter())?.info.description))
-  await page.locator('button:enabled').waitFor({ timeout: 120000 })
-  await page.click('button')
+  const start = page.locator('button:enabled', { hasText: 'Begin landing' })
+  await start.waitFor({ timeout: 120000 })
+  await start.evaluate((b) => b.click())
   for (const [name, pose] of Object.entries(poses)) {
     if (only && !only.split(',').includes(name)) continue
     await page.evaluate(p => { globalThis.tnPose = p }, pose)

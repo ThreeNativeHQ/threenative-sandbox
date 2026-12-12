@@ -18,3 +18,5 @@
 - vegetation/fern.glb is a reduced 512 px variant of [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel and Rico Cilliers via Poly Haven (CC0).
 - dry_river_pebbles.jpg and dry_river_pebbles_nor_gl_1k.jpg by Amal Kumar via [Poly Haven](https://polyhaven.com/a/dry_river_pebbles) (CC0). Recompressed for the beach.
 - excavated_soil_wall.jpg by Amal Kumar via [Poly Haven](https://polyhaven.com/a/excavated_soil_wall) (CC0). The bluff's eroded clay banks.
+- weathered_planks.jpg by Dario Barresi and Dimitrios Savva via [Poly Haven](https://polyhaven.com/a/weathered_planks) (CC0). Broken boards and posts on the shingle.
+- weathered_planks_diff_1k.jpg: Weathered Planks by Dario Barresi, Dimitrios Savva. Powered by Poly Haven (cc0, https://polyhaven.com/a/weathered_planks)

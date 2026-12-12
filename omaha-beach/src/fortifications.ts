@@ -162,6 +162,15 @@ export async function fortifications(
       }
     }
   }
+  // Ammunition crates and fuel drums dropped by the first waves lie across the sand and shingle.
+  for (let i = 0; i < 46; i++) {
+    const h = (k: number) => { const v = Math.sin(i * k) * 43758.5453; return v - Math.floor(v) }
+    const x = 360 * h(7.31) - 180,
+      z = -14 - 48 * h(3.97) ** 0.6
+    if (exitDistance(x, z) < 5 || ground(x, z) < 0.2) continue
+    if (i % 4) crate(x, ground(x, z) - 0.05, z, 6.3 * h(1.3), 0.55 + 0.25 * h(2.1))
+    else drum(x, ground(x, z) - 0.06, z, 6.3 * h(1.9))
+  }
   floor(0, 16.99, -91, 0)
   bags(-1.6, 17.78, -94.91, 0, 0.72)
   bags(2.1, 17.78, -94.91, 0.07, 0.72)

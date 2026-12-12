@@ -3,7 +3,7 @@ import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { streamInland } from './stream.js'
 import { planVillage, inland, farmMap, gravelBanks, mudRidges } from './inland.js'
-import { aidPost, bunkerBerm, bunkers, inlandHeight, trenchDepth } from './inland-layout.js'
+import { aidPost, bunkerBerm, bunkers, exitDistance, inlandHeight, trenchDepth } from './inland-layout.js'
 import { InstancedModel, lodChainOf, type ICtx } from '@threenative/core'
 import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
@@ -108,7 +108,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     ),
   )
   const wallMap = import.meta.env.HAS_SAND ? 'local/german-concrete-bunker' : 'cracked_concrete_wall'
-  const [sky, ripples, sand, grass, rust, wall, stone, shingle, cliffStone, soil] = await Promise.all([
+  const [sky, ripples, sand, grass, rust, wall, stone, shingle, cliffStone, soil, planks] = await Promise.all([
     ...[
       'sky',
       'ripples',
@@ -120,6 +120,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       'dry_river_pebbles',
       'rock_face_03',
       'excavated_soil_wall',
+      'weathered_planks',
     ].map((n) => n === wallMap
       ? ctx.assets.texture('/' + n + '.jpg', { wrap: T.RepeatWrapping, anisotropy: 4, data: false })
       : loader.loadAsync('/' + n + '.jpg')),
@@ -129,7 +130,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     seed = (seed * 16807) % 2147483647
     return seed / 2147483647
   }
-  for (const t of [sky, sand, grass, rust, wall, stone, shingle, ripples, cliffStone, soil]) {
+  for (const t of [sky, sand, grass, rust, wall, stone, shingle, ripples, cliffStone, soil, planks]) {
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = 4
     if (t !== ripples) t.colorSpace = T.SRGBColorSpace
@@ -363,6 +364,40 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
         rand() * 0.4,
       )
     }
+  }
+  // Broken boards from the sea wall, landing ramps and crates litter the shingle and the upper beach, thinning seaward.
+  // One plank-width strip of the texture runs along each board; a sine hash keeps rand() stable for everything after.
+  const timber = new T.MeshStandardMaterial({ map: planks, color: 0xe6e0d6, roughness: 0.92 })
+  const board = new T.BoxGeometry()
+  const grain = board.attributes.uv
+  for (let k = 0; k < grain.count; k++) grain.setX(k, grain.getX(k) * 0.1)
+  for (let i = 0; i < 820; i++) {
+    const h = (k: number) => { const v = sin(i * k) * 43758.5453; return v - Math.floor(v) }
+    const shingleBand = i < 620
+    const x = 380 * h(12.9898) - 190,
+      z = shingleBand ? -53 - 12 * h(78.233) : -6 - 48 * h(78.233) ** 0.7
+    if (exitDistance(x, z) < 4 || ground(x, z) < 0.15) continue
+    const length = 0.5 + 2.6 * h(37.719) ** 2,
+      width = 0.16 + 0.12 * h(5.13)
+    const wedge = i % 9 === 0 && z > -62 && z < -55
+    const b = piece(batches, timber, x, ground(x, z) + 0.012, z, width, 0.035, length, board)
+    // Some lean against the wall or a pile; the rest lie flat with a slight warp.
+    b.rotation.set(wedge ? -0.55 - 0.4 * h(3.7) : 0.06 * (h(9.1) - 0.5), 6.3 * h(51.3), 0.08 * (h(17.7) - 0.5))
+    if (wedge) b.position.y += 0.5 * length * Math.sin(-b.rotation.x)
+    if (i % 5 === 0) {
+      const s = piece(batches, timber, x + 0.4, ground(x + 0.4, z + 0.3) + 0.012, z + 0.3, 0.07, 0.03, 0.25 + 0.5 * h(2.2), board)
+      s.rotation.y = 6.3 * h(23.1)
+    }
+  }
+  // Snapped wall posts lean out of the shingle where the timber wall was breached.
+  for (let i = 0; i < 70; i++) {
+    const h = (k: number) => { const v = sin(i * k) * 43758.5453; return v - Math.floor(v) }
+    const x = 360 * h(4.898) - 180,
+      z = -61 - 3.5 * h(9.233)
+    if (exitDistance(x, z) < 5) continue
+    const tall = 0.5 + 1.1 * h(1.77)
+    const post = piece(batches, timber, x, ground(x, z) + tall / 2 - 0.25, z, 0.2, tall + 0.5, 0.2, board)
+    post.rotation.set(0.35 * (h(6.1) - 0.5), h(2.9) * 3, 0.35 * (h(8.3) - 0.5))
   }
   for (const { i, x, z, angle } of bunkers) {
     const y = ground(x, z)
