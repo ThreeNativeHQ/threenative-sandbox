@@ -197,6 +197,21 @@ try {
   await shot('crossroads')
   await walkTo(119,-184,6)
   await shot('village')
+  const gaps = await page.evaluate(() => {
+    const inland = window.gameCtx.scene.getObjectByName('Inland')
+    const levels = (name, face) => {
+      const mesh = inland.children.find(o => o.material?.name === name)
+      const matrix = mesh.matrix.clone()
+      return Array.from({ length: mesh.count }, (_, i) => {
+        mesh.getMatrixAt(i, matrix)
+        return matrix.elements[13] + face * matrix.elements[5] / 2
+      })
+    }
+    const floor = levels('Cottage floor', 1)
+    return levels('Cottage rug', -1).map((bottom, i) => bottom - floor[i])
+  })
+  assert.equal(gaps.length, 2)
+  for (const gap of gaps) assert.ok(Math.abs(gap) < 0.003, 'rug clearance ' + gap)
   await walkTo(5,-230,7)
   await hold('e',52)
   await shot('church')

@@ -2,7 +2,7 @@
 
 A fictional WWII field runner mission for ThreeNative. This checkout uses the locally packed ThreeNative core in `../.packages/` with the ScatterField3D tile origin fix. With that package staged, start with `pnpm install && pnpm dev --host 127.0.0.1 --port 5319` in this folder. Open the printed URL in a WebGPU browser. Press Enter, move with WASD, turn with mouse or arrows and sprint with left Shift. Hold right-click to focus. Hold E near a marked casualty for 1.2 seconds to restore stamina and gain five seconds. M toggles reconnaissance. P pauses. Follow the eight markers from the beach to the church. Approach the dispatches to collect them. Hold E for 1.2 seconds at the lookout and the church. The bluff radio post and village relay save checkpoints for retries.
 
-Two open cottages have furnished ground floors. In Saint-Laurent, look left from the church square for a stone house with green shutters and a red rug. In Colleville, follow the road toward Saint-Laurent and look for an open door and a blue-green rug. Walk through either doorway without an interaction key. The burning farmhouses in Vierville and Saint-Laurent are closed.
+Two open cottages have furnished ground floors. In Saint-Laurent, look left from the church square for a stone house with green shutters, a red rug and a ledger. In Colleville, follow the road toward Saint-Laurent and look for an open door, blue curtains and a breakfast table set for two. Walk through either doorway without an interaction key. The burning farmhouses in Vierville and Saint-Laurent are closed.
 
 Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 

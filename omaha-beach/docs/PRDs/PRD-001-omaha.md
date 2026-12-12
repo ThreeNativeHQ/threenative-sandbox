@@ -117,3 +117,9 @@ The table compares two headed NVIDIA WebGPU runs at 1440 × 810 using the same n
 | church | 2,290,826 | 1,630,536 | 127 | 78.5 | 47.6 | 19.6 |
 
 Run 81 completed all eight objectives, rescue, timeout, pause and restart. All 34 tests and the typed production build passed. The capture used the first contact shade strength. Two fixed-tick shots at tick 120 compared the original and final shadow after toning down the bake. The gallery decoded 24 stills and all 10 explosion frames. Frame pacing is open. All nine hidden controls also missed the 16.67 ms p95 target.
+
+## Cottage lighting and decoration
+
+Saint-Laurent has a ledger and a single place setting. Colleville has two settings and blue curtains. The windows frame gathered linen panels. Warm light on the chimney, cooler window spill, ceramic reflections and contact shadows use local materials. The engine lightmap pass needs a self-contained GLB with a punctual light. These rooms are procedural instances, so their lighting stays in the game.
+
+Capture 84 measured a 61.5 mm gap below the rug and reported a WebGPU device loss. Fresh sessions 85, 86 and 88 rendered both cottages and verified floor contact. Keyboard run 87 passed the two-room clearance assertion at 3 mm tolerance and completed the eight objectives with 37 frames, including timeout, restart and pause checks. The subsequent material pass revised clock trim, crockery and contact shading. Its nine camera checks passed on NVIDIA WebGPU. All 34 tests and the typed production build passed. The gallery loaded 28 stills and ten explosion frames. Frame timings above predate the cottage changes.

@@ -2,7 +2,7 @@ import { villageSolids } from './village-sites.js'
 import { addFerns } from './fern.js'
 import { dressVillage } from './village-props.js'
 import * as T from 'three'
-import { MeshLambertNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
+import { MeshBasicNodeMaterial, MeshLambertNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
 import {
   cameraPosition,
   cameraViewMatrix,
@@ -351,15 +351,15 @@ export async function inland(
   const shutters = [0x90b3b3, 0xa5886d, 0x9ba886, 0xb9cfd4]
   // Use room UVs for contact shade and diffuse light from the three openings.
   const floorboards = block.clone(), carpet = block.clone()
-  const floorMat = new MeshStandardNodeMaterial({roughness: 0.87})
-  const along = uv().x.sub(0.5).abs()
+  const floorMat = new MeshStandardNodeMaterial({ name: 'Cottage floor', roughness: 0.87 })
+  const along = uv().x.add(edge.y.mul(0.14)).sub(0.5).abs()
   const opening = along.min(along.sub(0.32).abs()).smoothstep(0.035,0.155).oneMinus()
   const spill = opening.mul(edge.y.smoothstep(0,0.58).oneMinus())
   const contactShade = edge.x.min(edge.y).smoothstep(0.025,0.19).mul(0.74).add(0.26)
-  floorMat.colorNode = texture(wood, grain).rgb.mul(contactShade.mul(2.9).add(spill.mul(3.7)))
+  floorMat.colorNode = texture(wood, grain).rgb.mul(contactShade.mul(2.25).add(spill.mul(vec3(9,10,11))))
   floorMat.normalNode = normalMap(texture(woodN, grain), vec2(0.53))
   finishes.set(floorboards, floorMat)
-  const wool = new MeshStandardNodeMaterial({roughness: 1})
+  const wool = new MeshStandardNodeMaterial({ name: 'Cottage rug', roughness: 1 })
   const border = edge.x.min(edge.y)
   const motif = uv().mul(vec2(9,7)).fract().sub(0.5).abs()
   const thread = motif.x.add(motif.y).sub(0.38).abs().smoothstep(0.02,0.085).oneMinus()
@@ -368,21 +368,67 @@ export async function inland(
   wool.colorNode = nap.mul(thread.mul(0.48).add(band.mul(0.9)).add(0.94))
   finishes.set(carpet, wool)
   const round = new T.CylinderGeometry(0.5,0.5,1,20)
-  finishes.set(round, new T.MeshStandardMaterial({roughness:0.61}))
+  // Soft window reflection on the crockery, wear and darkening at each recessed rim.
+  const glaze = new MeshStandardNodeMaterial({ roughness: 0.39 })
+  const radius = uv().sub(0.5).length()
+  const wearGlaze = texture(render, face.mul(2.4)).r.mul(1.55).add(0.51)
+  const key = n.dot(vec3(-0.68, 0.35, 0.64)).mul(0.5).add(0.71)
+  const rimShade = radius.smoothstep(0.32,0.51).mul(-0.47).add(1)
+  glaze.colorNode = wearGlaze.mul(key).mul(rimShade)
+  glaze.emissiveNode = ray.dot(vec3(-0.79, 0.22, 0.57)).smoothstep(0.955, 0.998).mul(vec3(0.10,0.12,0.14))
+  finishes.set(round, glaze)
+  const contact = new T.PlaneGeometry().rotateX(-Math.PI / 2)
+  const shade = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x100a05 })
+  shade.opacityNode = radius.smoothstep(0.14, 0.5).oneMinus().mul(0.78)
+  finishes.set(contact, shade)
+  // Light from the side windows rakes across worn limewash above the stone plinth.
+  const lining = block.clone()
+  const limewash = new MeshStandardNodeMaterial({ roughness: 0.95 })
+  const bounce = edge.x.smoothstep(0, 0.46).oneMinus().mul(edge.y.smoothstep(0, 0.32))
+  const patina = mix(rubble, lime, lime.r.smoothstep(0.14, 0.28))
+  limewash.colorNode = patina.mul(reveal.mul(0.72).add(0.34).add(bounce.mul(vec3(2.4,2.7,3.2))))
+  limewash.normalNode = normalMap(texture(stoneN, stoneUV), vec2(0.25))
+  finishes.set(lining, limewash)
+  // Candle spill stays on the chimney breast, with no scene-wide light pass.
+  const chimney = block.clone()
+  const soot = new MeshStandardNodeMaterial({ roughness: 0.94 })
+  const dist = uv().x.sub(0.5).abs().sub(0.43).mul(1.88).pow2().add(uv().y.sub(0.35).mul(1.6).pow2())
+  soot.colorNode = rubble.mul(0.67)
+  soot.emissiveNode = rubble.mul(vec3(0.26,0.098,0.028)).mul(edge.x.smoothstep(0,0.063)).div(dist.mul(4).add(0.065))
+  soot.normalNode = masonry.normalNode
+  finishes.set(chimney, soot)
+  // Gather the linen at the tie, leaving the hem free to flare over the sill.
+  const panel = new T.PlaneGeometry(1, 1, 24, 10)
+  const folds = panel.attributes.position
+  for (let i = 0; i < folds.count; i++) {
+    const u = folds.getX(i), v = folds.getY(i)
+    const pull = Math.exp(-21 * (v + 0.14) ** 2)
+    const pleat = Math.sin(21 * u + 0.54 * v + 1.8 * v * v)
+    folds.setXYZ(i, u * (1 - pull * 0.61) + pull * 0.21, v + pleat * (0.5 - v) * 0.008,
+      0.036 * pleat + 0.014 * Math.sin(8 * u + v))
+  }
+  panel.computeVertexNormals()
+  const linen = new MeshStandardNodeMaterial({ roughness: 1, side: T.DoubleSide })
+  const selvedge = edge.x.sub(0.08).abs().smoothstep(0.012,0.034)
+  linen.colorNode = nap.mul(selvedge.mul(0.63).add(0.43))
+  finishes.set(panel, linen)
+  const flame = new T.SphereGeometry(0.5, 8, 6)
+  finishes.set(flame, new T.MeshBasicMaterial({ color: 0xffebbc, toneMapped: false }))
   function furnish(room: (typeof rooms)[number], y: number, h: number, paint: number, wallGeo: T.BufferGeometry) {
     const { home: [x, z, w, d], jamb, wall, table, cupboard, hearth } = room
     const oak = 0xa37f5a, dark = 0x6b5240, iron = 0x38312a
-    const ceiling = 2.81
+    const ceiling = 2.81, floor = y + 0.10
     // House walls return around real window reveals. The windows keep their exterior joinery.
     piece(x, y + (h + ceiling) / 2, z, w * 2, h - ceiling, d * 2, paint, 0, wallGeo)
     piece(x, y + ceiling - 0.04, z, 2 * w - 2 * wall, 0.08, 2 * d - 2 * wall, 0xb8aa93, 0, plaster)
-    piece(x, y - 0.12, z, 2 * w - 0.03, 0.36, 2 * d - 0.03, 0xb39a80, 0, floorboards)
+    piece(x, floor - 0.18, z, 2 * w - 0.03, 0.36, 2 * d - 0.03, 0xb39a80, 0, floorboards)
     for (let i = -3; i <= 3; i++)
       piece(x + i * 1.27, y + ceiling - 0.17, z, 0.19, 0.21, 2 * (d - wall), dark, 0, joinery)
     for (const sign of [-1, 1]) {
       const side = x + sign * (w - wall / 2), edge = z + sign * (d - wall / 2)
       piece(side, y + ceiling / 2, z, wall, ceiling, 2 * (d - wall), paint, 0, wallGeo)
       piece(side, y + 0.27, z, wall + 0.09, 0.54, 2 * (d - wall), 0x928879, 0, block)
+      piece(x + sign * (w - wall - 0.007), y + 1.65, z, 0.014, 2.18, 2 * (d - wall), 0xe2ccb2, 0, lining)
       const bay = (a: number, b: number, lo: number, hi: number, tint = paint, geo = wallGeo) =>
         piece(x + (a + b) / 2, y + (lo + hi) / 2, edge, b - a, hi - lo, wall, tint, 0, geo)
       bay(-w, w, 2.48, ceiling)
@@ -394,10 +440,40 @@ export async function inland(
         segment(jamb, mid - 0.58, 0, 2.48)
         segment(mid + 0.58, w, 0, 2.48)
         segment(mid - 0.58, mid + 0.58, 0, 0.94)
+        const rail = edge - sign * (wall / 2 + 0.106)
+        piece(cx, y + 2.512, rail, 1.58, 0.034, 0.034, dark, 0, joinery)
+        for (const end of [-1, 1]) {
+          piece(cx + end * 0.72, y + 2.512, rail + sign * 0.053, 0.055, 0.06, 0.116, dark, 0, joinery)
+          const shade = x < 0 ? 0xb08e73 : 0x88968d
+          piece(cx + end * 0.51, y + 1.764, rail, 0.425, 1.49, 1, shade, 0, panel, end > 0 ? 0 : Math.PI)
+          piece(cx + end * 0.60, y + 1.555, rail, 0.195, 0.054, 0.101, 0x906235, 0, joinery)
+        }
         piece(cx, y + 0.92, edge - sign * 0.09, 1.36, 0.09, 0.56, sill)
         piece(x + dir * (w + jamb) / 2, y + 0.27, edge, w - jamb, 0.54, wall + 0.09, 0x928879, 0, block)
       }
     }
+
+    // Oak dresser rail with blue-rimmed faience above the table.
+    const left = x - w + wall, back = z - d + wall
+    piece(left + 0.063, y + 0.15, z, 0.036, 0.18, 2 * (d - wall - 0.045), dark, 0, joinery)
+    piece(left + 0.06, y + 0.55, z, 0.12, 0.045, 2 * (d - wall), oak, 0, joinery)
+    piece(left + 0.02, y + 1.83, z, 0.04, 0.5, 2.1, dark, 0, joinery)
+    for (const level of [1.58, 2.08])
+      piece(left + 0.09, y + level, z, 0.18, 0.055, 2.22, oak, 0, joinery)
+    for (const sign of [-1, 1])
+      piece(left + 0.08, y + 1.83, z + sign, 0.16, 0.44, 0.06, oak, 0, joinery)
+    for (let i = -2; i <= 2; i++) {
+      const size = 0.33 - Math.abs(i) * 0.04 + 0.027 * Math.sin(i * 7 + x), at = z + i * 0.38
+      const disc = (offset: number, scale: number, tint: number) =>
+        piece(left + offset, y + 1.608 + size / 2, at, size * scale, 0.012, size * scale, tint, Math.PI / 2, round, Math.PI / 2)
+      disc(0.046, 1, 0xcab798)
+      disc(0.058, 0.92, x < 0 ? 0x67513b : 0x345676)
+      disc(0.07, 0.78, 0xcab798)
+    }
+    piece(left + 0.097, y + 1.66, z, 0.042, 0.032, 2, oak, 0, joinery)
+    // Small carved cross beside the hearth.
+    piece(x + 1.58, y + 1.78, back + 0.024, 0.066, 0.53, 0.048, dark, 0, joinery)
+    piece(x + 1.58, y + 1.87, back + 0.025, 0.34, 0.065, 0.05, dark, 0, joinery)
 
     const [tx, tz, tw] = table
     piece(tx, y + 0.9, tz, tw * 2, 0.095, 1.04, oak, 0, joinery)
@@ -405,12 +481,38 @@ export async function inland(
       piece(tx, y + 0.54, tz + i * 0.84, tw * 1.92, 0.086, 0.34, oak, 0, joinery)
       for (const j of [-1, 1]) {
         piece(tx + j * 0.84, y + 0.48, tz + i * 0.36, 0.106, 0.76, 0.106, dark, 0, joinery)
-        piece(tx + j * 0.74, y + 0.31, tz + i * 0.84, 0.12, 0.4, 0.24, dark, 0, joinery)
+        piece(tx + j * 0.74, y + 0.30, tz + i * 0.84, 0.12, 0.4, 0.24, dark, 0, joinery)
       }
     }
-    // An abandoned ledger and its loose papers.
-    piece(tx + 0.4, y + 0.954, tz, 0.34, 0.011, 0.25, 0xf9ebbe, 0, trim, 0.2)
-    piece(tx + 0.12, y + 0.99, tz - 0.1, 0.25, 0.08, 0.31, 0x653522, 0, joinery, -0.15)
+    // An abandoned ledger in the second cottage, breakfast for two in the first.
+    const surface = y + 0.9475, pair = room === rooms[0]
+    const cream = 0xd6c3a6, rim = pair ? 0x446985 : 0x934c37
+    if (!pair) {
+      piece(tx + 0.4, surface + 0.005, tz, 0.34, 0.01, 0.25, 0xf9ebbe, 0, trim, 0.2)
+      piece(tx + 0.47, surface + 0.044, tz - 0.04, 0.25, 0.068, 0.31, 0x803f28, 0, joinery, -0.15)
+    }
+    const bx = tx - 0.12, bz = tz + 0.08, cider = 0x435233
+    piece(bx, surface + 0.002, bz, 0.26, 1, 0.26, 0xffffff, 0, contact)
+    piece(bx, surface + 0.1, bz, 0.091, 0.2, 0.091, cider, 0, round)
+    piece(bx, surface + 0.106, bz, 0.093, 0.078, 0.093, 0xe7cd93, 0, round)
+    piece(bx, surface + 0.212, bz, 0.068, 0.024, 0.068, cider, 0, round)
+    piece(bx, surface + 0.264, bz, 0.033, 0.08, 0.033, cider, 0, round)
+    piece(bx, surface + 0.312, bz, 0.043, 0.016, 0.043, cider, 0, round)
+    for (const side of pair ? [1, -1] : [1]) {
+      const px = tx - side * 0.49, pz = tz + side * 0.29
+      piece(px, surface + 0.002, pz, 0.49, 1, 0.46, 0xffffff, 0, contact)
+      piece(px, surface + 0.009, pz, 0.26, 0.018, 0.26, cream, 0, round)
+      piece(px, surface + 0.02, pz, 0.25, 0.004, 0.25, rim, 0, round)
+      piece(px, surface + 0.024, pz, 0.23, 0.004, 0.23, cream, 0, round)
+      const mx = px + side * 0.19, mz = pz - side * 0.14
+      piece(mx, surface + 0.002, mz, 0.22, 1, 0.22, 0xffffff, 0, contact)
+      piece(mx, surface + 0.048, mz, 0.099, 0.096, 0.099, cream, 0, round)
+      piece(mx, surface + 0.1, mz, 0.104, 0.008, 0.104, rim, 0, round)
+      piece(mx, surface + 0.105, mz, 0.087, 0.002, 0.087, 0x402719, 0, round)
+      for (const dy of [0.027, 0.081])
+        piece(mx + side * 0.063, surface + dy, mz, 0.038, 0.012, 0.016, cream, 0, trim)
+      piece(mx + side * 0.082, surface + 0.054, mz, 0.012, 0.066, 0.016, cream, 0, trim)
+    }
     const [cx, cz, cw, cd] = cupboard
     for (const sign of [-1, 1])
       piece(cx, y + 1.1, cz + sign * (cd - 0.055), cw * 2, 2.12, 0.11, dark, 0, joinery)
@@ -431,7 +533,7 @@ export async function inland(
     piece(hx, y + 0.72, hz - 0.37, 1.47, 0.92, 0.12, 0x292320)
     for (const i of [-1, 1])
       piece(hx + 0.78 * i, y + 0.73, hz - 0.14, 0.32, 0.96, 0.58, 0x968875, 0, block)
-    piece(hx, y + 1.99, hz - 0.15, 1.88, 1.6, 0.56, 0xb4a794, 0, block)
+    piece(hx, y + 1.99, hz - 0.15, 1.88, 1.6, 0.56, 0xb4a794, 0, chimney)
     piece(hx, y + 1.27, hz + 0.012, 2.04, 0.14, 0.78, oak, 0, joinery)
     for (let i = -4; i <= 4; i++)
       piece(hx + i * 0.13, y + 0.43, hz + 0.11, 0.028, 0.36, 0.028, iron)
@@ -439,29 +541,35 @@ export async function inland(
     // A brass mantel clock, two wax tapers and the unburnt logs.
     const shelfZ = hz + 0.25
     const clockX = hx + (x < 0 ? -0.29 : 0.32)
+    piece(clockX, y+1.342, shelfZ, 0.98, 1, 0.31, 0xffffff, 0, contact)
     piece(clockX, y+1.38, shelfZ, 0.54, 0.08, 0.22, dark, 0, joinery)
     piece(clockX, y+1.59, shelfZ, 0.41, 0.18, 0.41, 0x866038, Math.PI/2, round)
-    piece(clockX, y+1.59, shelfZ+0.091, 0.337, 0.012, 0.337, 0xe9d3a2, Math.PI/2, round)
+    piece(clockX, y+1.59, shelfZ+0.085, 0.385, 0.022, 0.385, 0xd3a053, Math.PI/2, round)
+    piece(clockX, y+1.59, shelfZ+0.094, 0.35, 0.008, 0.35, 0x442d1a, Math.PI/2, round)
+    piece(clockX, y+1.59, shelfZ+0.093, 0.337, 0.012, 0.337, 0xe9d3a2, Math.PI/2, round)
     for (let hour = 0; hour < 12; hour++) {
       const angle = hour * Math.PI/6, size = hour % 3 ? 0.009 : 0.017
       piece(clockX + Math.sin(angle)*0.143, y+1.59+Math.cos(angle)*0.143, shelfZ+0.099,
         size, 0.008, size, iron, Math.PI/2, round)
     }
+    piece(clockX, y+1.59, shelfZ+0.112, 0.026, 0.01, 0.026, 0xc09858, Math.PI/2, round)
     piece(clockX, y+1.65, shelfZ+0.105, 0.012, 0.13, 0.012, iron, 0, joinery)
     piece(clockX-0.04, y+1.59, shelfZ+0.105, 0.094, 0.02, 0.012, iron, 0, joinery)
     for (const side of [-1, 1]) {
       const at = hx + side*0.81
+      piece(at, y+1.342, shelfZ, 0.31, 1, 0.27, 0xffffff, 0, contact)
       piece(at,y+1.354,shelfZ,0.143,0.028,0.143,0x826439,0,round)
       piece(at,y+1.44,shelfZ,0.037,0.15,0.037,0x836039,0,round)
       piece(at,y+1.52,shelfZ,0.084,0.046,0.084,0xa4814c,0,round)
       piece(at,y+1.63+0.017*side,shelfZ,0.044,0.21+0.034*side,0.044,0xf6dbad,0,round)
+      piece(at, y+1.758+0.034*side, shelfZ, 0.019, 0.049, 0.019, 0xfff4d1, 0, flame)
       piece(hx,y+0.35,hz-0.14+0.096*side,0.18,0.99,0.18,0x49372b,Math.PI/2,round,Math.PI/2)
     }
     const rug = x < 0 ? 0x69382d : 0x3d504b
-    piece(x + 0.41, y + 0.13, z + 0.29, 2.92, 0.017, 2.29, rug, 0, carpet)
+    piece(x + 0.41, floor + 0.0085, z + 0.29, 2.92, 0.017, 2.29, rug, 0, carpet)
     for (const sign of [-1, 1]) {
-      piece(x + 0.41 + sign * 1.35, y + 0.14, z + 0.29, 0.055, 0.009, 2.14, sill)
-      piece(x + 0.41, y + 0.14, z + 0.29 + sign * 1.04, 2.64, 0.009, 0.055, sill)
+      piece(x + 0.41 + sign * 1.35, floor + 0.02, z + 0.29, 0.055, 0.009, 2.14, sill)
+      piece(x + 0.41, floor + 0.02, z + 0.29 + sign * 1.04, 2.64, 0.009, 0.055, sill)
     }
   }
   roofFires.length = 0
@@ -850,7 +958,7 @@ export async function inland(
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, new T.Color(tint))
     })
-    mesh.castShadow = mesh.receiveShadow = true
+    mesh.castShadow = mesh.receiveShadow = geo !== contact && geo !== flame
     group.add(mesh)
   }
   dressVillage(group, ground, props.scene, boards, masonry)
