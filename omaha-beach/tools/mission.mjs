@@ -194,7 +194,10 @@ try {
   assert.ok(await page.evaluate(() => {
     const camera = window.gameCtx.camera
     const direction = camera.getWorldDirection(camera.position.clone())
-    return direction.x > .5 && direction.z > .6 && direction.y < -.18 && camera.position.z > -109.8
+    const right = camera.position.clone().set(39.87, 29.2, -107.78).project(camera)
+    const top = camera.position.clone().set(42, 29.645, -108.53).project(camera)
+    return direction.x > .45 && direction.z > .6 && direction.y < -.18 &&
+      right.x > 0 && right.x < 1 && top.y > 0 && top.y < 1
   }), 'survey should look diagonally down the coast from the window')
   assert.match(await page.textContent('#aid'),/SURVEY COAST/)
   await hold('e',24)

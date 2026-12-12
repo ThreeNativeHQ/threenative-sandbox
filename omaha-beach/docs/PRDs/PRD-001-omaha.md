@@ -159,3 +159,23 @@ The survey leans toward the sill and narrows the vertical field of view from 68�
 The first crowd capture reported 2,240 instances for 1,120 buffer slots. Fixed offsets now keep the per-part writes within the allocated capacity. All 36 tests passed, including route clearance, foot height and buffer capacity. The typed production build passed with the existing dependency export warning.
 
 NVIDIA WebGPU run 98 captured 49 frames without browser errors. The keyboard replay passed survey, delivery, pause, timeout, restart and both room clearance checks. Separate holds from 1.26 m either side stayed inside the shelter. The side views are free-look captures. The 80 distant figures are visible only from elevated positions looking toward the beach.
+
+## Survey framing
+
+The final survey uses a 60° vertical field of view. Moving the viewpoint 62 cm back from the earlier 50° version restores the overhead concrete and both sides of the opening. The regression projects the right jamb and upper lintel into screen space. A draft check used the middle of the concrete wall and rejected a frame where the visible edge was inside the screen. The corrected check tests the edge. Run 104 passed live holds from the center and both sides with captures at 72% and 94%. The typed build passed.
+
+The full performance pass stopped at the overview with no main-camera renders recorded. Before it stopped, Chrome recorded 41.5 FPS at the surf, 26.3 walking and 15.4 sprinting. These partial results from run 99 precede the final framing.
+
+The independent reviewer passed the lookout framing at 72% and 94% survey progress. The concrete still lacks some detail compared with the reference. Run 105 passed the eight-objective keyboard route, both room clearances, pause, timeout and restart with 49 captures and no browser errors.
+
+The gallery loaded 36 stills and all ten blast frames. It retains the earlier complete nine-view timing result from run 94.
+
+The targeted Chrome DevTools CPU profile used 1440 × 810 NVIDIA WebGPU with a hidden-scene control after each view. The lookout sampled the new position and heading at normal gameplay FOV. These figures include CPU profiling overhead and shared GPU load.
+
+| View | FPS | p95 ms | Hidden p95 ms | Triangles | Draws |
+|---|---:|---:|---:|---:|---:|
+| lookout | 64.1 | 46.1 | 21.1 | 3,386,175 | 371 |
+| village | 41.4 | 52.5 | 21.7 | 2,485,350 | 205 |
+| church | 53.0 | 63.3 | 19.3 | 1,711,856 | 140 |
+
+All three gameplay samples and hidden controls missed 16.67 ms p95. The 60 FPS target remains open.
