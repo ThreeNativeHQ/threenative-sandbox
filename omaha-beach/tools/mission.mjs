@@ -43,6 +43,11 @@ try {
   )
   await page.waitForSelector('button:enabled', { timeout: 60000 })
   await page.evaluate(() => window.clock.freezeClock(0))
+  // Dead-reckoned key holds need a runner that blasts do not shove. tests/blast.mjs covers the shove.
+  await page.evaluate(() => {
+    const proto = Object.getPrototypeOf(window.landing.run), blast = proto.blast
+    proto.blast = function (x, z) { blast.call(this, x, z, 0) }
+  })
   const shot = async (name) => {
     // A frozen clock needs draws to publish the streamed tree cells.
     if (name === 'map') await page.waitForFunction(() => {
