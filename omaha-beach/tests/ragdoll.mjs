@@ -27,6 +27,23 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
         data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
         '',
       )
+      if (path === 'public/ranger.glb') {
+        const { fallen } = await server.ssrLoadModule('/src/fallen.ts')
+        const beach = new Group()
+        fallen(beach, ground, { scene })
+        const lowest = [Infinity, Infinity, Infinity, Infinity]
+        for (const mesh of beach.children) {
+          if (!mesh.isInstancedMesh) continue
+          const p = mesh.geometry.attributes.position
+          for (let j = 0; j < p.count; j++) {
+            const limb = p.getZ(j) < -0.7 ? 0 : Math.abs(p.getX(j)) > 0.48 ? 2 : -1
+            if (limb < 0) continue
+            const index = limb + Number(p.getX(j) > 0)
+            lowest[index] = Math.min(lowest[index], p.getY(j))
+          }
+        }
+        for (const y of lowest) assert.ok(y >= -0.07 && y <= 0.01, 'boot or hand clearance ' + y)
+      }
       const root = new Group().add(scene)
       scene.scale.setScalar(0.252)
       scene.rotation.y = Math.PI

@@ -2,7 +2,7 @@ import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { inland } from './inland.js'
 import { inlandHeight } from './inland-layout.js'
-import type { ICtx } from '@threenative/core'
+import { InstancedModel, type ICtx } from '@threenative/core'
 import { beachHeight } from './beach.js'
 import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
@@ -60,7 +60,7 @@ function elevation(x: number, z: number) {
   const terrace = clamp((15 - Math.abs(x)) / 8) * clamp((-z - 77) / 14) * clamp((z + 119) / 12)
   return inlandHeight(x,z,height + (17 - height) * terrace * terrace * (3 - 2 * terrace))
 }
-export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>) {
+export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' | 'beforeRender'>) {
   const { scene, camera } = ctx
   const gltf = new GLTFLoader(),
     loader = new T.TextureLoader()
@@ -190,6 +190,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
   const scans = scatterCoast(scene,ground,rand)
   const country = inland(scene,ground)
   const sea = channel(scene, ripples, sky, ground)
+  ctx.beforeRender(() => sea.cull(camera))
   // Combine static details by material so a whole row of landing craft shares draw calls.
   const batches = new T.Group()
   const works = fortifications(batches, ground)
@@ -413,15 +414,20 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     }
   })
   for (const list of groups.values()) {
-    const inst = new T.InstancedMesh(list[0].geometry, list[0].material, list.length)
-    list.forEach((m, i) => inst.setMatrixAt(i, m.matrixWorld))
-    inst.castShadow =
-      list[0].parent === batches &&
-      list[0].material !== shadowMat &&
-      list.length < 1200 &&
-      list[0].geometry.attributes.position.count < 10000
-    inst.receiveShadow = true
-    scene.add(inst)
+    const { geometry, material, parent } = list[0]
+    const vertices = geometry.attributes.position.count
+    const indices = geometry.index?.count ?? vertices
+    // Split costly rows along the beach. Leave small props in one draw.
+    const model = new InstancedModel({
+      source: new T.Mesh(geometry, material),
+      cellSize: indices * list.length >= 150000 ? 64 : false,
+    })
+    for (const mesh of list) model.add(mesh.matrixWorld)
+    model.build({
+      parent: scene,
+      castShadow: parent === batches && material !== shadowMat && list.length < 1200 && vertices < 10000,
+      receiveShadow: true,
+    })
   }
   await Promise.all([scans,country])
   const hinterland = scene.getObjectByName('Inland')

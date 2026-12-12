@@ -319,7 +319,7 @@ export async function inland(
     [corner, ashlar],
   ])
   let base = trim
-  const batches = new Map<T.BufferGeometry, [T.Matrix4, number][]>()
+  const sectors = new Map<number, Map<T.BufferGeometry, [T.Matrix4, number][]>>()
   let quarterTurn: T.Matrix4 | undefined
   function piece(
     x: number,
@@ -338,6 +338,10 @@ export async function inland(
       .scale(new T.Vector3(w, h, d))
       .setPosition(x, y, z)
     if (quarterTurn) matrix.premultiply(quarterTurn)
+    // Cull dense details per village in both camera and shadow passes. Keep sparse shells together.
+    const sector = geo === corner || geo === joinery || geo === trim ? Math.round(x / 120) : 0
+    if (!sectors.has(sector)) sectors.set(sector, new Map())
+    const batches = sectors.get(sector)!
     if (!batches.has(geo)) batches.set(geo, [])
     batches.get(geo)!.push([matrix, tint])
   }
@@ -840,7 +844,7 @@ export async function inland(
       group.add(obj)
     }
   })
-  for (const [geo, items] of batches) {
+  for (const batches of sectors.values()) for (const [geo, items] of batches) {
     const mesh = new T.InstancedMesh(geo, finishes.get(geo)!, items.length)
     items.forEach(([matrix, tint], i) => {
       mesh.setMatrixAt(i, matrix)

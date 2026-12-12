@@ -123,8 +123,24 @@ export function channel(
   const surface = mix(body, mix(color(0x8e9eac), reflection, near.mul(0.76)), fresnel)
   const shallows = mix(color(0x524a40), surface, shoal.mul(0.68).add(0.32))
   water.colorNode = mix(shallows, color(0xf0f5f5), foam)
-  scene.add(new T.Mesh(geo, water))
+  const mesh = new T.Mesh(geo, water)
+  scene.add(mesh)
+  const corner = new T.Vector3()
+  const { widthSegments: columns, heightSegments: rows } = geo.parameters
   return {
+    cull(camera: T.Camera) {
+      // The perspective frustum lies between the eye and its four far corners.
+      camera.updateWorldMatrix(true, false)
+      let maxZ = camera.matrixWorld.elements[14]
+      for (let x = -1; x <= 1; x += 2)
+        for (let y = -1; y <= 1; y += 2)
+          maxZ = Math.max(maxZ, corner.set(x, y, 1).unproject(camera).z)
+      // PlaneGeometry stores whole cross-shore strips in increasing Z order.
+      let end = 0
+      while (end < rows && p.getZ(end * (columns + 1)) <= maxZ) end++
+      mesh.visible = end > 0
+      geo.setDrawRange(0, end * columns * 6)
+    },
     setTime(t: number, troops: { x: number; z: number }[]) {
       sea.setTime(t)
       wakes.forEach((wake, i) => wake.value.set(troops[i].x, troops[i].z))

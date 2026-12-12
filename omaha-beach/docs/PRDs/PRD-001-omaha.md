@@ -97,3 +97,23 @@ Run 73 used a headed NVIDIA WebGPU virtual display at 1440 × 810. Use `tools/ca
 | lookout | 44.5 | 53.6 | 19.9 | 4,326,530 | 439 |
 | village | 60.9 | 48.8 | 21.3 | 2,830,047 | 190 |
 | church | 56.8 | 55.8 | 20.1 | 2,265,485 | 132 |
+
+## Geometry and frame timing
+
+The water mesh skips rows beyond the camera. Heavy beach props use 64 m cells. Corner masonry, trim and joinery can be culled per village. Fallen figures receive scene shadows and use pose-specific contact shading on the sand. The visual review caught a loss of shading beneath the arms in the first version. A terrain check of 20 figures measured hand gaps up to 48 mm before the pose correction and 2 mm after. Some boots still penetrate the uneven sand by up to 77 mm.
+
+The table compares two headed NVIDIA WebGPU runs at 1440 × 810 using the same nine views. Run 79 loaded the previous game modules. Run 82 added a hidden scene after each phase while keeping the simulation active. These are separate runs on a busy shared host, so the triangle counts are more useful than the FPS difference. The frame budget at 60 FPS is 16.67 ms. Repeat with `tools/capture-lock.sh node tools/profile.mjs --timing-only --control`.
+
+| View | Prior triangles | Current triangles | Draws | FPS | Frame p95 ms | Hidden p95 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| surf | 3,018,632 | 2,683,135 | 431 | 22.8 | 129.5 | 39.5 |
+| walk | 2,930,804 | 2,782,381 | 450 | 12.5 | 217.6 | 103.9 |
+| sprint | 2,781,898 | 2,738,775 | 418 | 9.7 | 331.2 | 65.5 |
+| overview | 4,279,776 | 4,052,723 | 593 | 44.4 | 56.3 | 20.8 |
+| hill | 2,845,903 | 2,389,993 | 205 | 74.0 | 43.5 | 19.4 |
+| post | 4,971,683 | 3,609,808 | 272 | 73.4 | 43.4 | 19.4 |
+| lookout | 4,706,050 | 3,943,620 | 469 | 48.0 | 41.9 | 20.8 |
+| village | 2,914,409 | 2,360,559 | 188 | 73.4 | 45.4 | 20.3 |
+| church | 2,290,826 | 1,630,536 | 127 | 78.5 | 47.6 | 19.6 |
+
+Run 81 completed all eight objectives, rescue, timeout, pause and restart. All 34 tests and the typed production build passed. The capture used the first contact shade strength. Two fixed-tick shots at tick 120 compared the original and final shadow after toning down the bake. The gallery decoded 24 stills and all 10 explosion frames. Frame pacing is open. All nine hidden controls also missed the 16.67 ms p95 target.

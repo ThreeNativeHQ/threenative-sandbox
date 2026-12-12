@@ -163,3 +163,26 @@ test('verge grass can extend toward the road without invading its centre', async
   assert.ok(isLane(106.6,-165.2))
   assert.equal(isLane(106.6,-165.2,0),false)
 })
+
+test('the sea trims invisible rows and returns when the camera turns offshore', async (t) => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const { channel } = await server.ssrLoadModule('/src/sea.ts')
+  const scene = new T.Scene()
+  const sea = channel(scene, new T.Texture(), new T.Texture(), () => 0)
+  const mesh = scene.children.find(o => o.geometry?.type === 'PlaneGeometry')
+  const camera = new T.PerspectiveCamera(70, 16 / 9, 0.1, 1200)
+  camera.position.set(0, 18, -230)
+  sea.cull(camera)
+  assert.equal(mesh.visible, false)
+  camera.position.set(0, 1.5, 23)
+  sea.cull(camera)
+  assert.ok(mesh.visible && mesh.geometry.drawRange.count > 0)
+  assert.ok(mesh.geometry.drawRange.count < mesh.geometry.index.count)
+  camera.rotation.y = Math.PI
+  sea.cull(camera)
+  assert.equal(mesh.geometry.drawRange.count, mesh.geometry.index.count)
+})
