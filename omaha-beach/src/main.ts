@@ -189,11 +189,11 @@ class Landing extends Scene<State, undefined> {
       if (!this.startingLook && look.lengthSq()) this.firstMotion = false
       this.startingLook = false
       this.yaw +=
-        (held('ArrowRight') - held('ArrowLeft')) * dt * 1.8 +
+        (this.map ? 0 : held('ArrowRight') - held('ArrowLeft')) * dt * 1.8 +
         (aiming ? look.x * 0.002 : 0)
       this.pitch = T.MathUtils.clamp(
         this.pitch +
-          (held('ArrowUp') - held('ArrowDown')) * dt -
+          (this.map ? 0 : held('ArrowUp') - held('ArrowDown')) * dt -
           (aiming ? look.y * 0.002 : 0),
         -1.2,
         1.2,
@@ -206,7 +206,7 @@ class Landing extends Scene<State, undefined> {
       const saved = r.rescued, message = r.message
       const gait = r.gait, previous = r.step
       const reading = r.step === 8 || r.step === 7
-      const helping = r.needsCourier && r.patient === r.wounded[2]
+      const helping = !!r.patient
       const targetYaw = r.step === 11 ? Math.atan2(aidPost[0] - r.x, r.z - aidPost[1]) : helping ? this.yaw : reading ? -Math.PI / 2 : r.step === 4 ? 2.615 : Math.atan2(5 - r.x, r.z + 232.1)
       const paperPitch = r.step === 7 ? -Math.atan2(r.note.west ? 0.55 : 0.74, 0.49) : -Math.atan2(0.7, 0.85)
       const targetPitch = r.step === 11 ? -0.14 : helping ? -0.78 : reading ? paperPitch : r.step === 4 ? -.245 : -.29
@@ -233,7 +233,8 @@ class Landing extends Scene<State, undefined> {
       input.releaseMouse()
       brief.hidden = false
       this.bus.pause()
-      landings.hidden = r.status === 'Running' || (r.status === 'Time expired' && !!r.checkpoint)
+      // After a checkpoint timeout the sectors stay offered, so the runner can restart from the beach.
+      landings.hidden = r.status === 'Running'
       get('h1').textContent = r.status === 'Running' ? 'Paused' : r.status
       button.textContent = r.status === 'Running' ? 'Resume' : r.status==='Time expired'&&r.checkpoint?'Retry checkpoint':'Retry landing'
       get('p').textContent = r.step + ' of '+route.length+' objectives · ' + r.rescued + ' aided' + (r.message ? ' · ' + r.message + (r.step >= 10 ? ' · Message sent' : '') : '')
@@ -330,7 +331,7 @@ class Landing extends Scene<State, undefined> {
       }
     })
     const aid = get('#aid')
-    aid.hidden = !this.playing || this.map || (!r.patient && !r.prompt && this.clock >= Math.max(this.savedUntil,this.checkpointUntil))
+    aid.hidden = !this.playing || this.map || (!r.patient && !r.prompt && this.clock >= Math.max(this.savedUntil,this.checkpointUntil,this.copiedUntil))
     if (!aid.hidden) {
       aid.classList.toggle('courier', r.needsCourier)
       aid.classList.toggle('note', r.step === 7 && !!r.prompt)

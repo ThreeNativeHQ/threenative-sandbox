@@ -51,3 +51,33 @@ test('footsteps follow the floor and shelter fades outdoor loops independently o
   assert.equal(played.length,8)
   assert.equal(played.at(-1).buffer,'/audio/paper.ogg')
 })
+
+test('objectives without the wireless file key a tone, the kit has its own cue, and resuming indoors stays muffled', async t => {
+  // The public build ships without the local ambience files.
+  const server = await createServer({server:{middlewareMode:true, hmr:false,ws:false,watch:null},optimizeDeps:{noDiscovery:true},define:{'import.meta.env.HAS_AMBIENCE':'false'}})
+  t.after(()=>server.close())
+  t.mock.method(AudioLoader.prototype,'loadAsync',async path=>path)
+  const made=[]
+  globalThis.AudioBuffer ??= class { constructor(o){ this.o=o; made.push(this) } getChannelData(){ return new Float32Array(this.o.length) } }
+  t.after(()=>{ if (made.length) delete globalThis.AudioBuffer })
+  const {soundscape}=await server.ssrLoadModule('/src/sound.ts')
+  const beds=[], played=[]
+  const sound=await soundscape({
+    playAt(buffer,point,options){ const voice={buffer,point,...options,setVolume(v){this.volume=v}}; beds.push(voice); return voice },
+    play(buffer,options){played.push({buffer,...options})},
+    resume(){},
+  })
+  sound.start()
+  const run={x:0,z:-19,gait:0,step:4,depth:0}
+  sound.move(0,run,3)
+  assert.ok(played.at(-1)?.buffer, 'objective 3 completed in silence: ' + JSON.stringify(played))
+  run.step=12
+  sound.move(0,run,11)
+  assert.notEqual(played.at(-1).buffer,'/audio/paper.ogg')
+  // Inside the ledger cottage, then pause and resume.
+  Object.assign(run,{x:-10.7,z:-232.7})
+  sound.move(0,run,12)
+  const bed=beds[0], indoor=bed.volume
+  sound.resume()
+  assert.equal(bed.volume,indoor)
+})

@@ -482,3 +482,32 @@ test('HUD supply tracks shots, timed automatic refill and a partial reserve',()=
   r.advance(1.5,0,0)
   assert.deepEqual([r.loaded,r.reserve],[5,0])
 })
+
+test('the family note reads without the Q detour, once for the bonus; papers read from their table, not the far wall', async () => {
+  const { ledgerRoom, ledger } = await import('../src/inland-layout.js')
+  const r = new Run()
+  r.step = 7
+  const [x, z, w] = r.note.home
+  const [px, pz] = r.note.paper
+  r.x = x; r.z = z
+  assert.equal(r.prompt, 'READ FAMILY NOTE')
+  const before = r.time
+  for (let i = 0; i < 72; i++) r.advance(1 / 60, 0, 0, false, true)
+  assert.ok(r.message, 'the note did not read without Q')
+  assert.ok(r.time - before > 13, 'no bonus')
+  const after = r.time
+  for (let i = 0; i < 72; i++) r.advance(1 / 60, 0, 0, false, true)
+  assert.ok(after - r.time > 1.1, 'the bonus came twice')
+  assert.equal(r.prompt, 'REREAD NOTE')
+  // The far wall from the table.
+  r.x = x + Math.sign(x - px) * (w - 0.3)
+  r.z = z
+  assert.equal(r.prompt, '')
+  const ledgerRun = new Run()
+  ledgerRun.step = 8
+  const [hx, hz, hw] = ledgerRoom.home
+  ledgerRun.x = hx; ledgerRun.z = hz
+  assert.equal(ledgerRun.prompt, 'READ LEDGER')
+  ledgerRun.x = hx + Math.sign(hx - ledger[0]) * (hw - 0.3)
+  assert.equal(ledgerRun.prompt, '')
+})

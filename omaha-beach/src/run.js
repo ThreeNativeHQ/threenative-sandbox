@@ -1,7 +1,7 @@
 import { Box3, Ray, Vector3 } from 'three'
 import { avoidRocks, rocks } from './rocks.js'
 import { drag, avoidTrunks } from './cover.js'
-import { exitDistance, aidPost, supplyTurn, bunkers, ledgerRoom, familyNotes, solids as buildings, seawall, graves, churchyard, rooms, market } from './inland-layout.js'
+import { exitDistance, aidPost, supplyTurn, bunkers, ledgerRoom, ledger, familyNotes, solids as buildings, seawall, graves, churchyard, rooms, market } from './inland-layout.js'
 import { carts, wells, benches, walls as yardWalls } from './village-sites.js'
 import { Battle, crossingEnd } from './battle.js'
 const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
@@ -317,14 +317,15 @@ export class Run {
   }
   get prompt() {
     if (this.status !== 'Running') return ''
-    if (this.step === 7 && (this.detour || this.message)) {
-      const [x,z] = this.note.home
-      if (Math.hypot(this.x-x,this.z-z) > 1.35) return ''
+    // Papers are read at their table: 2.3 m covers the middle of the room, not its far side.
+    if (this.step === 7) {
+      const [x,z] = this.note.paper
+      if (Math.hypot(this.x-x,this.z-z) > 2.3) return ''
       return this.message ? 'REREAD NOTE' : 'READ FAMILY NOTE'
     }
     if (!actions[this.step]) return ''
-    const [x,z] = this.route[this.step]
-    if (Math.hypot(this.x-x,this.z-z) > (this.step === 9 ? 3 : 1.35)) return ''
+    const [x,z] = this.step === 8 ? ledger : this.route[this.step]
+    if (Math.hypot(this.x-x,this.z-z) > (this.step === 9 ? 3 : this.step === 8 ? 2.3 : 1.35)) return ''
     return actions[this.step]
   }
   get patient() {
@@ -454,11 +455,13 @@ export class Run {
     }
     if (this.needsCourier) return
     const [x, z] = this.route[this.step]
-    if (actions[this.step] || this.detour) {
+    // The family note reads without the Q detour; its bonus still comes once, with the message.
+    const unread = this.step === 7 && !this.message && !!this.prompt
+    if (actions[this.step] || this.detour || unread) {
       this.interaction=this.prompt && aidHeld ? this.interaction+dt/1.2 : 0
       if(this.interaction < 1-1e-9)return
       this.interaction=0
-      if (this.detour) {
+      if (this.detour || unread) {
         this.message = this.note.message
         this.detour = false
         this.time += 15

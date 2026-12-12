@@ -39,7 +39,7 @@ export async function soundscape(bus:AudioBus) {
   }
   // The en-bloc clip's ring, and brass on the ground.
   // Built on first use: AudioBuffer exists only in the browser.
-  let clipPing:AudioBuffer|undefined, brassTink:AudioBuffer|undefined, ricochet:AudioBuffer|undefined, loading:AudioBuffer|undefined, dryClick:AudioBuffer|undefined, lastTink=0, lastCrack=0
+  let clipPing:AudioBuffer|undefined, brassTink:AudioBuffer|undefined, ricochet:AudioBuffer|undefined, loading:AudioBuffer|undefined, dryClick:AudioBuffer|undefined, lastTink=0, lastCrack=0, kit:AudioBuffer|undefined, morse:AudioBuffer|undefined
   return {
     start(){
       for(const x of [-144,-72,0,72,144]) bed(waves,new Vector3(x,0,10),.28,24,x*.42)
@@ -49,8 +49,8 @@ export async function soundscape(bus:AudioBus) {
     },
     resume(){
       bus.resume()
-      outdoor=1
-      for(const {voice,volume} of beds) voice.setVolume(volume)
+      // Resuming inside a cottage keeps the walls between the runner and the beach.
+      for(const {voice,volume} of beds) voice.setVolume(volume*outdoor)
     },
     move(gait:number, run:Run, previous:number, copied=false){
       const {x,z}=run
@@ -63,8 +63,10 @@ export async function soundscape(bus:AudioBus) {
       }
       if(copied) bus.play(paper,{volume:.38,detune:-45})
       if(run.step!==previous){
-        if([0,1,2,8,10,11].includes(previous)) bus.play(paper,{volume:.4,detune:previous*23-90})
-        else if(radio) bus.play(radio,{volume:.37,detune:previous*19-60})
+        // The kit's buckles at the aid post; papers elsewhere; the wireless, or a keyed tone when the build has none.
+        if(previous===11) bus.play(kit??=ring(.5,[[1800,.3,30],[2700,.2,40],[420,.25,18]],[0,.18]),{volume:.4})
+        else if([0,1,2,8,10].includes(previous)) bus.play(paper,{volume:.4,detune:previous*23-90})
+        else bus.play(radio??(morse??=ring(1.05,[[780,.35,26],[1560,.08,40]],[0,.14,.28,.5,.64,.86])),{volume:.37,detune:previous*19-60})
       }
       const footfall=Math.floor(run.gait)
       if(Math.floor(gait)===footfall) return
