@@ -1,4 +1,4 @@
-import { beachWire, bunkerBerm, exitDistance, seawall, wireBelts, wireContour } from './inland-layout.js'
+import { beachWire, bunkers, bunkerBerm, exitDistance, seawall, wireBelts, wireContour } from './inland-layout.js'
 import { inRock } from './rocks.js'
 import { rubble } from './village-sites.js'
 
@@ -18,6 +18,11 @@ function nearPlants(x, z, visit) {
     for (let j = -1; j <= 1; j++) for (const p of plants.get(cell(x + i * 8, z + j * 8)) ?? []) visit(p)
 }
 
+export function wireGap(x,z) {
+  return Math.abs(x) < 8 || exitDistance(x,z) < 7 || bunkerBerm(x,z) > .2 ||
+    inRock(x,z,1.4) || bunkers.some(b => (x-b.x)**2 + (z-b.z)**2 < 8**2)
+}
+
 /** True where a concertina section of a bluff belt stands, with the same gaps the renderer leaves. */
 export function beltAt(x, z) {
   for (const [row, phase] of wireBelts) {
@@ -25,7 +30,7 @@ export function beltAt(x, z) {
     // The toe belt has a second row 1.3 m behind the first.
     const offset = z - wireContour(row, phase, x), back = row > -70 ? 1.3 : 0
     if (Math.abs(sx) > 192 || offset > 1.1 || offset < -1.1 - back) continue
-    if (Math.abs(sx) < 8 || exitDistance(sx, sz) < 7 || bunkerBerm(sx, sz) > 0.2 || inRock(sx, sz, 1.4)) continue
+    if (wireGap(sx, sz)) continue
     return true
   }
   return false

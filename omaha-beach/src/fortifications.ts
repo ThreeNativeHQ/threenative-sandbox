@@ -1,5 +1,5 @@
-import { beachWire, bunkerBerm, exitDistance, seawall, trenches, trenchSpacing, wireBelts, wireContour } from './inland-layout.js'
-import { inRock } from './rocks.js'
+import { beachWire, exitDistance, seawall, trenches, trenchZ, trenchSpacing, wireBelts, wireContour } from './inland-layout.js'
+import { wireGap } from './cover.js'
 import * as T from 'three'
 import { lodChainOf, type ICtx } from '@threenative/core'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
@@ -10,8 +10,10 @@ export async function fortifications(
   assets: ICtx['assets'],
   rocksPlaced?: Promise<unknown>,
 ) {
-  const [kit, props] = await Promise.all(
-    ['trench', 'props'].map((name) => assets.model<GLTF>('/' + name + '.glb', { whole: true })),
+  const [props, line] = await Promise.all(
+    ['props', 'trench-line'].map(
+      (name) => assets.model<GLTF>('/' + name + '.glb', { whole: true }),
+    ),
   )
   // Preserve each mesh's authored proportions but discard the sample layout.
   function part(scene: T.Group, id: string) {
@@ -39,11 +41,6 @@ export async function fortifications(
     } else if (id === '3') {
       mat.color.setRGB(0.59, 0.62, 0.64)
       mat.roughness = 0.86
-    } else if (scene === kit.scene) {
-      mat.color.setRGB(0.67, 0.93, 1.24)
-      mat.roughness = .53
-      mat.emissiveMap = mat.map
-      mat.emissive.setRGB(.085,.107,.15)
     } else {
       mat.metalness = 0.36
       mat.roughness = 0.83
@@ -54,15 +51,8 @@ export async function fortifications(
       p = g.attributes.position
     for (let j = 0; j < p.count; j++) {
       const shade = 0.53 + 0.47 * T.MathUtils.smoothstep(p.getY(j), 0, 0.38)
-      if (id === 'Box019_Straight_section_0' && p.getY(j) < 1.4) {
-        // Flatten the corrugated skirt where its folds would pierce the dirt floor.
-        const x = p.getX(j)
-        if (Math.abs(x) > 0.67 && p.getY(j) > 0.19)
-          p.setX(j, Math.sign(x) * Math.max(Math.abs(x), 1.11))
-        colors.push(shade * 0.78, shade * 0.49, shade * 0.28)
-      } else colors.push(shade, shade, shade)
+      colors.push(shade, shade, shade)
     }
-    if (id === 'Box019_Straight_section_0') g.computeVertexNormals()
     const tint = new T.Float32BufferAttribute(colors, 3)
     for (const level of lodChainOf(g)?.levels ?? [g]) level.setAttribute('color', tint)
     mat.vertexColors = true
@@ -75,28 +65,38 @@ export async function fortifications(
       return obj
     }
   }
-  const wood = part(kit.scene, 'Box088_Right_section_0')
-  const floor = part(kit.scene, 'Box092_Floor_section_0')
-  const wall = part(kit.scene, 'Box019_Straight_section_0')
+  // Explicit structural casters include the canopy nested under the bench.
+  line.scene.traverse(o => {
+    if (o instanceof T.Mesh) o.castShadow = o.receiveShadow = true
+  })
+  function section(name: string, x: number, y: number, z: number, yaw = 0) {
+    const mesh = line.scene.getObjectByName(name)!.clone()
+    mesh.position.set(x,y,z)
+    mesh.rotation.y = yaw
+    group.add(mesh)
+    return mesh
+  }
+  const walls = ['straight','bench','tin']
   const bags = part(props.scene, '2'),
     drum = part(props.scene, '1'),
     crate = part(props.scene, '3')
   const fence = part(props.scene, '0'),
     wire = part(props.scene, '0001')
-  for (const [start, count] of trenches) {
+  for (const [start, count, level, slope] of trenches) {
     for (let i = 0; i < count; i++) {
-      const x = start - i * trenchSpacing, z = -102
-      // Sample outside the excavated floor. Fit the kit to both banks without tilting its posts.
-      const a = ground(x - 1.63, z - 2.4), b = ground(x + 1.63, z - 2.4)
-      const c = ground(x - 1.63, z + 2.4), d = ground(x + 1.63, z + 2.4)
-      const section = wall(x, Math.min(a + d, b + c) / 2 - 1.68, z, Math.PI / 2)
-      section.updateMatrix()
-      section.matrixAutoUpdate = false
-      section.matrix.elements[1] = (a + b - c - d) / 9.6
-      section.matrix.elements[9] = (b + d - a - c) / 6.52
+      const x = start - i * trenchSpacing, z = trenchZ
+      const wall = section(walls[i % walls.length], x, level+(x-start)*slope-.012, z, Math.PI/2)
+      wall.updateMatrix()
+      wall.matrixAutoUpdate = false
+      wall.matrix.elements[9] = slope
+      if (i === 1) {
+        const shade = line.scene.getObjectByName('canopy')!.clone()
+        shade.position.set(0,0,0)
+        wall.add(shade)
+      }
       // Match each bank's grade so the wire and sandbags don't bridge the hillside.
       for (const side of [-1, 1]) {
-        const left = side < 0 ? a : c, right = side < 0 ? b : d
+        const left = ground(x-1.57,z+side*2.4), right = ground(x+1.57,z+side*2.4)
         const bank = Math.min((left + right) / 2, ground(x, z + side * 2.4))
         const stacked = (i + side + 1) % 3 !== 0
         for (const place of stacked ? [bags] : [wire, fence]) {
@@ -113,7 +113,7 @@ export async function fortifications(
   }
   for (const [x, z, i] of seawall) {
       const side = Math.sign(x)
-      wood(x, ground(x, z) - 1.33, z, (side * Math.PI) / 2)
+      section('revetment', x, ground(x,z)-.72, z, Math.PI/2)
       if (i % 4 === 2 && exitDistance(x, z) > 7) {
         const y = ground(x, z - 0.65) - 0.08
         for (const place of [wire, fence]) place(x, y, z - 0.65, 0.08 * side).scale.y = 1.6
@@ -125,8 +125,8 @@ export async function fortifications(
       }
   }
   for (const side of [-1, 1]) {
-    bags(side * 3.25, 16.91, -93, 0, 0.89)
-    wood(side * 4.12, 15.97, -91.3, side > 0 ? 0 : Math.PI)
+    bags(side * 4.7, 16.91, -93, 0, 0.62)
+    section('revetment', side*4.12, 16.55, -91.3, side > 0 ? 0 : Math.PI)
     crate(side * 3.1, 16.97, -90.7, 0.2 * side)
     drum(side * 2.2, 16.95, -90.6, side * 1.2)
   }
@@ -143,7 +143,7 @@ export async function fortifications(
     for (let k = 0, x = -192; x <= 192; k++, x = -192 + k * (toe ? 1.525 : 3.05)) {
       const back = toe && k % 2 ? 1.3 : 0
       const z = contour(x, back)
-      if (Math.abs(x) < 8 || exitDistance(x, z) < 7 || bunkerBerm(x, z) > 0.2 || inRock(x, z, 1.4)) continue
+      if (wireGap(x, z)) continue
       // Every sixth section: the coils stay visible and the opening view stays inside its 3.0 M triangle budget.
       if (toe && k % 6 === 1) {
         const coil = wire(x + 0.4, ground(x, z) + 0.35, z + 0.5, 0.3 * Math.sin(k * 7.1))
@@ -172,7 +172,5 @@ export async function fortifications(
     if (i % 4) crate(x, ground(x, z) - 0.05, z, 6.3 * h(1.3), 0.55 + 0.25 * h(2.1))
     else drum(x, ground(x, z) - 0.06, z, 6.3 * h(1.9))
   }
-  floor(0, 16.99, -91, 0)
-  bags(-1.6, 17.78, -94.91, 0, 0.72)
-  bags(2.1, 17.78, -94.91, 0.07, 0.72)
+  section('duckboards', 0, 16.99, -91)
 }

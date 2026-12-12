@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@types/three": "0.187.0",
+    "create-threenative": "0.2.45",
     "playwright": "1.62.1",
     "typescript": "5.9.3",
     "vite": "8.2.0"

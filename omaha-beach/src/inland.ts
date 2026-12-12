@@ -22,7 +22,7 @@ import {
 import type { ICtx } from '@threenative/core'
 import { WorldCells } from '@threenative/core/world'
 import { loadInlandAssets } from './stream.js'
-import { rooms, ledgerRoom, ledger, familyNotes, houses, church, churchyard, graves, market, aidPost, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
+import { yardOrigin, trenchYard, westPost, rooms, ledgerRoom, ledger, familyNotes, houses, church, churchyard, graves, market, aidPost, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
 const bendEast = (v: number) => Math.sin(v * 0.031) * 7
@@ -126,6 +126,11 @@ export function farmMap() {
   }
   for (const [x, z] of villages) track(x, z, 10.5)
   track(5, -237.5, 2.3)
+  // Reuse the ground map for trampled dirt under the timber, between rooms and at the steps.
+  for (const [,x,z] of trenchYard) track(yardOrigin.x+Number(x), yardOrigin.z+Number(z), 2.95)
+  for (let x = yardOrigin.x+3; x <= westPost.x+5; x++)
+    track(x, westPost.z+1.5*Math.sin(x*.35), 2.3)
+  for (let z = 0; z <= 8; z++) track(westPost.x, westPost.z+z, 2.4)
   for (const road of roads)
     for (let i = 1; i < road.length; i++) {
       const [x, z] = road[i - 1],
@@ -406,8 +411,14 @@ export async function inland(
 ) {
   const group = new T.Group()
   group.name = 'Inland'
-  const [render, stone, stoneN, wood, woodN, page, concrete, bush, oak, props, fern, families, gorse, residences] =
+  const [render, stone, stoneN, wood, woodN, page, concrete, bush, oak, props, fern, families, gorse, residences, yard] =
     await loadInlandAssets(ctx.assets)
+  for (const mesh of yard.scene.children) {
+    const section = mesh.clone()
+    section.position.add(yardOrigin)
+    section.castShadow = section.receiveShadow = true
+    group.add(section)
+  }
   // Spend spare beach frames on scenery. A map or inland arrival needs it immediately.
   let start = performance.now()
   async function pace() {

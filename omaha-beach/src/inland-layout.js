@@ -46,7 +46,7 @@ export const roads = [
   [[159, -96], [187, -133], [147, -177], villages[2]],
 ]
 
-// Half-extents shared by the renderer and movement.
+// Shell transforms shared by the renderer and movement.
 export const bunkers = Array.from({ length: 9 }, (_, index) => {
   const i = index - 4
   return { i, x: i === 4 ? 176 : i * 42 + Math.sin(i * 23) * 9, z: -98 - 5 * Math.sin(i * 42), angle: Math.sin(i * 8) * 0.56 }
@@ -75,7 +75,7 @@ export function wireDistance(x, z) {
   return Math.min(...wireBelts.map(([row, phase]) => Math.abs(z - wireContour(row, phase, x))))
 }
 // Earth banked against each casemate's flanks and back, as dug in on the bluff. The gun side stays open.
-// The shell covers x ±6.39, z -6.54..3.64 in its own frame, with the gun toward +z.
+// The two Blender shells have different widths and share an eight-metre depth.
 export function bunkerBerm(x, z) {
   if (z < -115 || z > -81) return 0
   let height = 0
@@ -83,15 +83,13 @@ export function bunkerBerm(x, z) {
     if (!i || Math.abs(x - bx) >= 13 || Math.abs(z - bz) >= 13) continue
     const dx = x - bx, dz = z - bz, c = Math.cos(angle), s = Math.sin(angle)
     const u = dx * c - dz * s, v = dx * s + dz * c
-    const qx = Math.abs(u) - 6.39, qz = Math.abs(v + 1.45) - 5.09
-    if (qx <= 0 && qz <= 0) continue
-    const d = Math.hypot(Math.max(qx, 0), Math.max(qz, 0))
+    const d = Math.hypot(Math.max(Math.abs(u) - (i % 2 ? 5 : 4.7), 0), Math.max(Math.abs(v)-4, 0))
     const lumps = 1 + 0.18 * Math.sin(u * 1.3 + v * 0.7) + 0.1 * Math.cos(v * 2.1 - u)
-    height += 3.2 * lumps * (1 - smooth(1, 4.5, v)) * (1 - smooth(0, 5.2, d))
+    height += smooth(2.4,4,Math.max(Math.abs(u),Math.abs(v))) * 2.25 * lumps * (1 - smooth(0, 3.5, v)) * (1 - smooth(0, 5.2, d))
   }
   if (!height) return 0
   let edge = Infinity
-  if (Math.abs(z + 102) < 6)
+  if (Math.abs(z - trenchZ) < 6)
     for (const [start, count] of trenches) edge = Math.min(edge, Math.max(x - start, start - (count - 1) * trenchSpacing - x))
   // The path from the central post down to the lookout keeps its grade.
   const lane = x > -2 && x < 46 ? Math.abs(19 * x + 42 * (z + 92)) / 46.1 : Infinity
@@ -197,10 +195,51 @@ export const graves = [11.55, 13.45].flatMap((x) =>
 ).concat([[13.45, -244], [13.45, -241], [1.05, -237.59], [8.85, -237.59]]
   .map(([x, z]) => [x, z, 0.39, 0.89]))
 export const market = [111, -182.75, 2, 0.9]
+// East end, section count, deck height and rise per metre. Each run is a single plane.
+export const trenches = [[-9.74, 6, 17, 0], [-43.54, 5, 16.7, .14]]
+export const trenchSpacing = 3.14
+export const trenchZ = -102
+export const trenchWalls = trenches.flatMap(([start,count]) =>
+  [-1,1].map(side => [start-(count-1)*trenchSpacing/2, trenchZ+side*1.34, count*trenchSpacing/2, .24]))
+
+// Local X/Z half extents follow the west-post assembly in tools/bunkers.py.
+export const yardOrigin = { x: -42, y: 20, z: -133 }
+export const westPost = { x: -22, z: -133, floor: 20 }
+export function stairHeight(x, z) {
+  if (Math.abs(x-yardOrigin.x+9.42) < .95 && Math.abs(z-yardOrigin.z) < 4.71)
+    return Math.min(1.74, (4.71-Math.abs(z-yardOrigin.z))*.55)
+  const dz = z-westPost.z
+  if (Math.abs(x-westPost.x-5) > .9 || dz < -6.5 || dz > 2.8) return 0
+  return Math.min(2.32, (2.8-dz)*.625)
+}
+const postWalls = [
+  [-1.8,4.5,.61,2.5],[1.8,4.5,.61,2.5],[-1.78,0,.22,2],[1.78,0,.22,2],
+  [-2.29,-4.5,.21,2.5],[2.29,-4.5,.21,2.5],
+  [-1.39,-3.77,.9,.19],[1.39,-5.23,.9,.19],
+  [-6,-6.3,4,.2],[-6.5,-2.68,1.5,.23],[-3.5,2.22,2,.22],
+  [-7.5,2.22,2,.22],[-5.72,4,.22,2],[-8.5,.32,1.95,.55],
+  [3.95,.3,.16,2.5],[6.05,.3,.16,2.5],
+  [3.4,-4.52,.72,2.32],[6.6,-4.52,.72,2.32],[5,-6.7,1,.18],
+].map(([x,z,w,d]) => [x+westPost.x,z+westPost.z,w,d])
 export const solids = [
+  ...postWalls,
+  ...trenchWalls,
+  ...[
+    [-6.28,-1.34,1.57,.24],[-7.62,0,.24,1.57],[-3.14,1.34,1.57,.24],
+    [3.14,-1.34,1.57,.24],[4.48,0,.24,1.57],[-1.57,-3.14,.24,1.57],
+    [-4.48,-3.14,.24,1.57],[1.34,-3.14,.24,1.57],[-1.57,-4.48,3.14,.24],
+    [5.38,-3.14,.25,1.57],[7.98,-3.14,.25,1.57],[6.68,-4.46,1.3,.25],
+    [-10.49,0,.15,4.71],[-8.35,0,.15,4.71],
+  ].map(([x,z,w,d]) => [x+yardOrigin.x,z+yardOrigin.z,w,d]),
   aidPost,
   [0, -92, 0.625, 0.55],
-  [0, -98, 6, 3.5],
+  // Radio post shell, open leaves, partition and furniture (tools/bunkers.py).
+  [0,-101.46,5,.24], [-4.76,-98.71,.24,2.51], [4.76,-98.71,.24,2.51],
+  [-3.41,-96.44,1.11,.24], [2.41,-96.44,2.11,.24],
+  [-4.52,-95.32,.47,1.02], [4.52,-95.32,.47,1.02],
+  [-1.92,-95.82,.45,.46], [-.05,-95.82,.45,.46],
+  [.92,-97.04,.17,.84], [.92,-100.56,.17,.66],
+  [-3.9,-99.05,.5,1.87], [3.94,-98.51,.5,2.18],
   ...villageSolids,
   ...lookout,
   ...houses.filter((house) => !homes.includes(house)),
@@ -220,17 +259,29 @@ const blend = (n) => {
   const t = Math.min(1, Math.max(0, n))
   return t * t * (3 - 2 * t)
 }
-// Two runs between the bunker foundations. End ramps meet the original grade.
-export const trenches = [[-11.14, 6], [-42.54, 5]]
-export const trenchSpacing = 3.14
 export function trenchDepth(x, z) {
-  if (Math.abs(z + 102) >= 2.12) return 0
+  const across = Math.abs(z - trenchZ)
+  if (across >= 2.2) return 0
   for (const [start, count] of trenches) {
-    const end = start - (count - 1) * trenchSpacing
-    const edge = Math.max(x - start, end - x)
-    if (edge < 1.8) return 1.36 * blend((2.12 - Math.abs(z + 102)) / 0.86) * blend((1.8 - edge) / 1.8)
+    const edge = Math.max(x-start, start-(count-1)*trenchSpacing-x)
+    if (edge < 3.7) return 1.36 * (1-smooth(1.64,2.2,across)) * (1-smooth(2.3,3.7,edge))
   }
   return 0
+}
+
+// Cut the floor into the bank, with level walk-outs beyond both ends.
+export function trenchGrade(x, z, height) {
+  const across = Math.abs(z-trenchZ)
+  if (across > 7) return height
+  for (const [start, count, level, slope] of trenches) {
+    const edge = Math.max(x-start, start-(count-1)*trenchSpacing-x)
+    if (edge > 5) continue
+    const deck = level + (x-start)*slope
+    const bank = 1.36 * (1-smooth(1.5,3.5,edge)) * smooth(1.64,2.2,across)
+    const weight = (1-smooth(2.3,5,edge)) * (1-smooth(2.55,7,across))
+    return height + weight*(deck+bank-height)
+  }
+  return height
 }
 
 export function inlandHeight(x, z, height) {
@@ -257,10 +308,26 @@ export function inlandHeight(x, z, height) {
   const across = Math.abs(19 * x + 42 * (z + 92)) / 46.1
   const lane = blend((13 - across) / 9) * blend((-89 - z) / 5) *
     blend((along + 3) / 6) * blend((57 - along) / 10)
-  return height + (17 + 10.5 * blend((along - 1) / 39) - height) * lane
+  // The access lane starts rising beyond the radio room floor.
+  height += (17 + 10.5 * blend((along - 10) / 35) - height) * lane
+  const distance = Math.max(Math.abs(x-westPost.x+1)-10, Math.abs(z-westPost.z)-8)
+  const yard = Math.max(Math.abs(x-yardOrigin.x+1)-11, Math.abs(z-yardOrigin.z)-8)
+  const siteDistance = Math.min(distance, yard)
+  if (siteDistance >= 5) return height
+  // Earth shoulders on the existing terrain grid. Keep the decks and entrances level.
+  const u = x-yardOrigin.x, v = z-yardOrigin.z
+  const back = blend((-v-4.6)/1.4) * blend((9+v)/2) * blend((10-Math.abs(u))/3)
+  const flank = blend((-u-10.55)/1.45) * blend((15+u)/3) * blend((5-Math.abs(v))/3)
+  const east = blend((x-westPost.x-7.7)/1.5) * blend((westPost.x+12-x)/3) * blend((7-Math.abs(v+2))/3)
+  const side = Math.abs(x-westPost.x)
+  const channel = blend((side-1.9)/1.2) * blend((4.25-side)/1.2) * blend((v-1)/2) * blend((8-v)/2)
+  const bank = Math.max(back,flank,east,channel) * (1.52+.24*Math.sin(x*1.27+v))
+  return height + (westPost.floor+bank-height)*blend(1-siteDistance/5)
 }
 
 export function isLane(x, z, margin = 1) {
+  if (Math.abs(x-yardOrigin.x+1) < 10.6 && Math.abs(z-yardOrigin.z) < 6.7) return true
+  if (Math.abs(x-westPost.x+1) < 9.5 && Math.abs(z-westPost.z) < 7.4) return true
   if (homes.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin)) return true
   if (solids.some(([a, b, w, d]) => Math.abs(x - a) < w + margin && Math.abs(z - b) < d + margin)) return true
   return isRoad(x, z, margin)
@@ -278,3 +345,13 @@ export function isRoad(x, z, margin = 0) {
   }
   return false
 }
+
+// Timbers west of the concrete gallery. Offsets are in metres, turns in quarter circles.
+export const trenchYard = [
+  ['corner',-6.28,0,1], ['tee',-3.14,0,-1], ['cross',0,0], ['corner',3.14,0],
+  ['angled',-6.28,3.14,2], ['storage',-3.14,-3.14], ['dugout',0,-3.14],
+  ['duckboards',0,3.14], ['bend',2.5,2.5,-1], ['alcove',6.68,-3.14],
+  ['ladder',-3.14,1.08], ['pit',-2.98,3.76,2], ['shelter',6.92,2.53,1],
+  ['bags',3.3,-3.44], ['crater',-6.34,6.45],
+  ['steps',-9.42,3.14], ['bridge',-9.42,0,0,1.65], ['steps',-9.42,-3.14,2],
+]

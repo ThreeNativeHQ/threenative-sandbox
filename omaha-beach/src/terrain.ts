@@ -105,15 +105,13 @@ export async function terrainMaterial(
     const paper = mix(color(0xe9cf99), color(0xb4b679), elevation.smoothstep(1, 4))
     const chart = mix(worn.mul(1.75), paper, p.y.smoothstep(75, 138).mul(-0.12).add(0.19))
       .mul(line.mul(-0.35).add(1))
-    const trench = p.y.sub(102).abs().smoothstep(.88,1.85).oneMinus()
-      .mul(p.x.add(19).abs().smoothstep(8,9).min(p.x.add(49).abs().smoothstep(7,8)).oneMinus())
-    const mud = mix(surface, texture(road,p.mul(.34)).rgb.mul(vec3(.45,.76,1.25)).mul(grain.r.mul(5).add(.27)),trench)
-    mat.colorNode = aerial.select(chart, inland ? mud : surface)
+    // The parcel map already marks trampled ground, including both trench runs.
+    mat.colorNode = aerial.select(chart, surface)
     const ray = positionWorld.sub(cameraPosition).normalize()
     const reflected = reflect(ray, vec3(grit.r.sub(0.22).mul(0.36), 1, grit.g.sub(0.17).mul(0.4)).normalize())
     const skyLight = texture(sky, equirectUV(vec3(reflected.x, reflected.y.abs(), reflected.z))).rgb
     const reflectedLight = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.23).add(0.034))
-    mat.emissiveNode = inland ? reflectedLight.add(mud.mul(vec3(.21,.36,.61)).mul(trench)) : reflectedLight
+    mat.emissiveNode = reflectedLight
     const hillNormal = mix(texture(grassN, turf).rgb, texture(rockN, rock).rgb, pockets)
     const stones = texture(shingleN, bank).rgb
     // Rotate tangent-space relief back into the beach grid.

@@ -1,7 +1,7 @@
 import { Box3, Ray, Vector3 } from 'three'
 import { avoidRocks, rocks } from './rocks.js'
 import { drag, avoidTrunks } from './cover.js'
-import { exitDistance, aidPost, supplyTurn, bunkers, ledgerRoom, ledger, familyNotes, solids as buildings, seawall, graves, churchyard, rooms, market } from './inland-layout.js'
+import { exitDistance, aidPost, supplyTurn, bunkers, trenchWalls, ledgerRoom, ledger, familyNotes, solids as buildings, seawall, graves, churchyard, rooms, market } from './inland-layout.js'
 import { carts, wells, benches, walls as yardWalls } from './village-sites.js'
 import { height, sightLines } from './infantry.js'
 import { Battle, crossingEnd } from './battle.js'
@@ -98,9 +98,21 @@ function boardCraft(unit, x, z, yaw) {
   unit.z = z + along * c - side * s
 }
 function avoid(unit, tanks) {
-  // The imported concrete shell reaches 6.54 m. The central post has its own rectangular walls.
+  // Resolve the rotated shell in local space to leave both trench exits walkable.
   if (unit.z < -86 && unit.z > -110)
-    for (const b of bunkers) if (b.i !== 0) separate(unit, b.x, b.z, 6.86)
+    for (const b of bunkers) {
+      const dx = unit.x-b.x, dz = unit.z-b.z
+      if (!b.i || Math.abs(dx)>7 || Math.abs(dz)>7) continue
+      const c = Math.cos(b.angle), s = Math.sin(b.angle)
+      const u = dx*c-dz*s, v = dx*s+dz*c
+      const across = (b.i%2 ? 5 : 4.7)+.31-Math.abs(u)
+      const along = (b.i%2 && v>0 && Math.abs(u)<3.2 ? 4.97 : 4)+.31-Math.abs(v)
+      if (across<=0 || along<=0) continue
+      const a = across<along ? across*(Math.sign(u)||1) : 0
+      const d = across<along ? 0 : along*(Math.sign(v)||1)
+      unit.x += a*c+d*s
+      unit.z += d*c-a*s
+    }
   if (unit.z < -90) for(const [x,z,w,h] of buildings){
     const dx=unit.x-x, dz=unit.z-z
     const px=w+.31-Math.abs(dx), pz=h+.31-Math.abs(dz)
@@ -134,6 +146,7 @@ function avoid(unit, tanks) {
 }
 // Shot heights of low solids, so bullets pass over benches, walls, graves and tables.
 const heights = new Map([
+  ...trenchWalls.map(s => [s, 1.8]),
   ...carts.map((s) => [s, 1.2]), ...wells.map((s) => [s, 0.9]), ...benches.map((s) => [s, 0.48]),
   ...yardWalls.map((s) => [s, 0.78]), ...graves.map((s) => [s, 0.6]), ...churchyard.map((s) => [s, 0.78]),
   ...rooms.flatMap((r) => [[r.table, 0.84], [r.hearth, 1.1], [r.cupboard, 1.9]]), [market, 1.1],

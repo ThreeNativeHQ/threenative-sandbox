@@ -4,7 +4,7 @@ import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { streamInland } from './stream.js'
 import { planVillage, inland, farmMap, gravelBanks, mudRidges } from './inland.js'
-import { aidPost, bunkerBerm, bunkers, exitDistance, inlandHeight, trenchDepth } from './inland-layout.js'
+import { aidPost, westPost, stairHeight, bunkerBerm, bunkers, exitDistance, inlandHeight, trenchGrade } from './inland-layout.js'
 import { InstancedModel, lodChainOf, type ICtx } from '@threenative/core'
 import { beachSand } from './sand.js'
 import { beachHeight, coastVisibility } from './beach.js'
@@ -53,7 +53,7 @@ function burnt(x: number, z: number) {
 const terrainGrids: T.PlaneGeometry[] = []
 export function ground(x:number,z:number) {
   const grid=terrainGrids[z>=-62?0:z>=-66?1:2]
-  return grid && z>=-820 && z<=45 && Math.abs(x)<=865 ? beachHeight(grid,x,z) : elevation(x,z)
+  return grid && z>=-820 && z<=45 && Math.abs(x)<=865 ? beachHeight(grid,x,z) + stairHeight(x,z) : elevation(x,z)
 }
 // Mean toe-to-crest profile of three IGN RGE ALTI transects across the Omaha bluffs (lon -0.893, -0.876, -0.868),
 // normalised in height and width: the face climbs straight off the shingle and rolls over a long shoulder.
@@ -67,12 +67,19 @@ const foundations = bunkers.filter(b => b.i !== 0).map(({ x, z }) => ({ x, z, fl
 function elevation(x: number, z: number) {
   let h = hillside(x, z)
   if (z < -115 || z > -81) return h
+  const berm = bunkerBerm(x,z)
   for (const pad of foundations) {
-    if (h >= pad.floor || Math.abs(x - pad.x) >= 11) continue
+    if (Math.abs(x - pad.x) >= 11) continue
     const r = Math.hypot(x - pad.x, z - pad.z)
-    if (r < 11) h = T.MathUtils.lerp(pad.floor, h, T.MathUtils.smoothstep(r, 7.3, 11))
+    if (r < 11) {
+      if (h < pad.floor) h = T.MathUtils.lerp(pad.floor, h, T.MathUtils.smoothstep(r, 7.3, 11))
+      // Shape the fill to the new shell instead of leaving a vertical rim around the old one.
+      const apron = pad.floor + .55
+      const rim = T.MathUtils.lerp(min(h,apron), h, T.MathUtils.smoothstep(r,5.6,10))
+      h = Math.max(rim, min(apron + berm, rim + berm))
+    }
   }
-  return h + bunkerBerm(x, z) - trenchDepth(x, z)
+  return trenchGrade(x, z, h)
 }
 function hillside(x: number, z: number) {
   const slope = clamp((-z - 61) / 36)
@@ -124,9 +131,10 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     gltf.loadAsync(import.meta.env.HAS_RANGERS ? '/ranger.glb' : '/field.glb'),
     gltf.loadAsync(new URL('../assets/mg42/mg42-display.glb', import.meta.url).href),
   ])
-  const [hedge, arms, prop, wreck, bunker, escort, radio, landing, armor, transport, trauma] = await Promise.all(
-    ['hedge', 'arms', 'prop', 'wreck', 'bunker', 'escort', 'radio', 'landing', 'armor', 'transport', 'blast'].map(
-      (n) => n === 'transport' ? ctx.assets.model<GLTF>('/transport.glb') : gltf.loadAsync('/' + n + '.glb'),
+  const [hedge, arms, prop, wreck, posts, escort, radio, landing, armor, transport, trauma] = await Promise.all(
+    ['hedge', 'arms', 'prop', 'wreck', 'bluff-posts', 'escort', 'radio', 'landing', 'armor', 'transport', 'blast'].map(
+      (n) => n === 'bluff-posts' ? ctx.assets.model<GLTF>('/bluff-posts.glb', { whole: true }) :
+        n === 'transport' ? ctx.assets.model<GLTF>('/transport.glb') : gltf.loadAsync('/' + n + '.glb'),
     ),
   )
   const wallMap = import.meta.env.HAS_SAND ? 'local/german-concrete-bunker' : 'cracked_concrete_wall'
@@ -431,19 +439,21 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     const post = piece(batches, timber, x, ground(x, z) + tall / 2 - 0.25, z, 0.2, tall + 0.5, 0.2, board)
     post.rotation.set(0.35 * (h(6.1) - 0.5), h(2.9) * 3, 0.35 * (h(8.3) - 0.5))
   }
+  const postPart = (name: string) => posts.scene.getObjectByName(name)!.clone()
+  const outpost = postPart('west-post')
+  outpost.position.x = westPost.x
+  outpost.position.y += westPost.floor
+  outpost.position.z += westPost.z
+  outpost.traverse(o => { o.castShadow = true })
+  batches.add(outpost)
   for (const { i, x, z, angle } of bunkers) {
     const y = ground(x, z)
+    const casemate = postPart(i === 0 ? 'entrance' : i % 2 === 0 ? 'lookout' : 'bunker')
+    casemate.traverse(o => { o.castShadow = true })
+    casemate.position.set(x, y - 1.7, z)
+    casemate.rotation.y = angle
+    batches.add(casemate)
     if (i !== 0) {
-      const casemate = bunker.scene.clone()
-      casemate.position.set(x, y - 1.7, z)
-      casemate.rotation.y = angle
-      casemate.traverse((o) => {
-        if (o instanceof T.Mesh) {
-          o.castShadow = true
-          o.receiveShadow = true
-        }
-      })
-      batches.add(casemate)
       // The gun room behind the embrasure: bare concrete lit only through the opening, its floor at the outside grade.
       // Ready rounds stand along one wall and ammunition boxes along the other.
       const room = new T.Group()
@@ -457,12 +467,6 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
         piece(room, khaki, 1.45, 2.27 + h * 0.34, -2.8 + w * 0.62, 0.62, 0.33, 0.5).rotation.y = 0.05 * (h + w)
       piece(room, roomLamp, 0, 4, -3.15, 0.22, 0.14, 0.08)
       batches.add(room)
-    } else {
-      piece(batches, concrete, x, y - 1.8, z, 12, 5.2, 7)
-      piece(batches, dark, x, y + 1.45, z - 2.5, 10, 1.5, 0.3)
-      for (let k = -4; k <= 4; k++) piece(batches, steel, x + k, y + 1.96, z, 0.18, 0.22, 7.3)
-      piece(batches, concrete, x, y + 2.6, z, 12.5, 1.2, 7.5)
-      for (const side of [-5, 5]) piece(batches, concrete, x + side, y + 1, z, 1.6, 3, 7)
     }
   }
   const boats: T.Group[] = []
@@ -581,7 +585,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     for (const mesh of list) model.add(mesh.matrixWorld)
     staticMeshes.push(...model.build({
       parent: scene,
-      castShadow: parent === batches && material !== shadowMat && list.length < 1200 && vertices < 10000,
+      // The size cutoff is for incidental clutter. Keep roofs and walls in the sun pass.
+      castShadow: material !== shadowMat && (list[0].castShadow || (parent === batches && list.length < 1200 && vertices < 10000)),
       receiveShadow: true,
     }))
   }
@@ -740,6 +745,11 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     const tableHeight = crate ? setDown(crate.clone(), x, base - 0.1, z, 1.25) - 0.1 : 0.8
     if (!crate) piece(scene, canvas, x, base + 0.38, z, 1.15, 0.84, 0.8)
     setDown(radio.scene.clone(), x, base + tableHeight, z, 0.68)
+  }
+  for (const x of [-1.52, 2.45]) {
+    const ceiling = new T.PointLight(0xffd9a1, 4, 3.8)
+    ceiling.position.set(x, post + 2.43, -98.84)
+    scene.add(ceiling)
   }
   const lamp = new T.PointLight(0xffd69b, 23, 5)
   lamp.position.set(-1.15, post + 2.08, -90.9)

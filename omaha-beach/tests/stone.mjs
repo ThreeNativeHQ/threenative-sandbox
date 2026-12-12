@@ -66,10 +66,12 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
   })
   await t.test('side structures meet the ground around their downhill corners', async () => {
     const { bunkers } = await import('../src/inland-layout.js')
-    const { scene } = await new GLTFLoader().loadAsync('/bunker.glb')
+    const loader = new GLTFLoader()
+    const shells = await Promise.all(['/bunkers/lookout.glb','/bunker.glb'].map(url => loader.loadAsync(url)))
     const point = new T.Vector3()
     for (const { i, x, z, angle } of bunkers) {
       if (!i) continue
+      const { scene } = shells[Math.abs(i%2)]
       const floor = ground(x, z) - 1.7
       scene.position.set(x, floor, z)
       scene.rotation.y = angle
@@ -93,6 +95,20 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
     works.updateMatrixWorld(true)
     const walls = works.children.filter(o => o.position.z === -102)
     assert.ok(walls.length > 10)
+    const canopies = walls.flatMap(wall => wall.children.filter(o => o.name === 'canopy'))
+    assert.equal(canopies.length, 2)
+    for (const mesh of [...walls, ...canopies]) {
+      assert.ok(mesh.castShadow && mesh.receiveShadow, mesh.name+' must cast and receive daylight shadows')
+    }
+    const deck = new T.Vector3()
+    for (const wall of walls) {
+      assert.ok(['straight','bench','tin'].includes(wall.name))
+      for (const offset of [-1.53, 0, 1.53]) {
+        deck.set(0, .08, offset).applyMatrix4(wall.matrixWorld)
+        const clearance = deck.y - ground(deck.x, deck.z)
+        assert.ok(clearance > 0 && clearance < .13, 'deck clearance '+clearance+' at '+deck.x)
+      }
+    }
     assert.ok(works.children.filter(o => o.position.z < -98 && o.position.z !== -102).length >= 20,
       'trench banks need wire and sandbags')
     for (const wall of walls) {
@@ -696,9 +712,9 @@ test('only deployed trench sections ship and repeated beach props have lighter d
     const levels = part.extensions?.TN_discrete_lod
     assert.ok(levels?.counts.at(-1) <= Math.max(1500, full * .7), 'distant triangle budget for ' + name)
   }
-  const trench = await load('trench')
-  assert.deepEqual(trench.meshes.map(m=>m.name).sort(), [
-    'Box019_Straight section_0', 'Box088_Right section_0', 'Box092_Floor section_0'
+  const trench = await load('trench-line')
+  assert.deepEqual(trench.nodes.map(node=>node.name).sort(), [
+    'bench', 'canopy', 'duckboards', 'revetment', 'straight', 'tin'
   ])
 })
 
@@ -711,6 +727,72 @@ test('terrain scans ship only the geometry used by stoneBatch', async () => {
     assert.deepEqual(Object.keys(part.attributes), ['POSITION'])
     assert.equal(scan.materials[part.material].name, name)
     assert.ok(scan.accessors[part.indices].count > 0)
+  }
+})
+
+test('the bunker kit has embedded textures and ships only the assembled sites', async () => {
+  const shipping = (await readFile('tools/web-assets.txt','utf8')).split(/\r?\n/)
+  const kit = [
+    'aerial','angled-wall','bunk-room','corner','corridor','damaged-wall','dogleg',
+    'door','door-latch','door-slit','entrance','exhaust','gallery','hatch','hedgehog',
+    'ladder','lookout','observation-ring','rubble','sandbags','shutter','shutter-open',
+    'stack','stairs','trench-channel','vent','wall','west-post','wire-coil','wire-fence',
+  ]
+  const indexCount = doc => doc.meshes.flatMap(m => m.primitives).reduce((n,p) => n + doc.accessors[p.indices].count, 0)
+  let indices = 0, images = 0
+  const assembled = ['bunker','bunkers/lookout','bunkers/entrance','bunkers/west-post']
+  for (const name of ['bunker', ...kit.map(part => 'bunkers/' + part)]) {
+    const bytes = await readFile('public/' + name + '.glb')
+    const doc = JSON.parse(bytes.subarray(20,20 + bytes.readUInt32LE(12)))
+    assert.match(doc.asset.generator, /Blender/)
+    assert.ok(doc.images.length && doc.images.every(image => image.bufferView !== undefined), name)
+    assert.ok(!shipping.includes(name + '.glb'))
+    if (name === 'bunkers/entrance') {
+      // A white COLOR_0 channel passes a presence check but leaves the room unshaded.
+      const start = 28 + bytes.readUInt32LE(12)
+      for (const part of doc.meshes[0].primitives) {
+        const color = doc.accessors[part.attributes.COLOR_0]
+        assert.equal(color.componentType, 5126)
+        assert.equal(color.type, 'VEC3')
+        const view = doc.bufferViews[color.bufferView]
+        const values = new Float32Array(bytes.buffer, bytes.byteOffset + start + (view.byteOffset ?? 0) + (color.byteOffset ?? 0), color.count * 3)
+        assert.ok(values.some(v => v < .8), doc.materials[part.material].name+' lacks shade')
+      }
+    }
+    if (assembled.includes(name)) {
+      indices += indexCount(doc)
+      images += doc.images.length
+    }
+  }
+  assert.ok(shipping.includes('bluff-posts.glb'))
+  const b = await readFile('public/bluff-posts.glb')
+  const pack = JSON.parse(b.subarray(20,20+b.readUInt32LE(12)))
+  for (const node of pack.nodes) {
+    const parts = pack.meshes[node.mesh].primitives
+    for (const part of parts) {
+      const color = pack.accessors[part.attributes.COLOR_0]
+      assert.ok(color?.normalized && color.type === 'VEC4' && color.componentType === 5121, node.name+' needs four-byte shading')
+    }
+  }
+  assert.equal(indexCount(pack), indices)
+  assert.ok(pack.images.length < images)
+  assert.deepEqual(pack.nodes.map(n => n.name), assembled.map(path => path.split('/').pop()))
+})
+
+test('bunker aprons stay clear of earth and wire', async t => {
+  const { bunkers } = await import('../src/inland-layout.js')
+  const { beltAt } = await import('../src/cover.js')
+  const server = await createServer({server:{middlewareMode:true,hmr:false,ws:false,watch:null},optimizeDeps:{noDiscovery:true}})
+  t.after(() => server.close())
+  const { ground } = await server.ssrLoadModule('/src/coast.ts')
+  for (const x of [-4,0,4]) for (const z of [-96,-99,-101])
+    assert.ok(ground(x,z) <= ground(0,-98)+.05, "radio floor at "+[x,z])
+  for (const b of bunkers.filter(b=>b.i)) {
+    for (const u of [-2,0,2]) for (const v of [3,4,5]) {
+      const x=b.x+u*Math.cos(b.angle)+v*Math.sin(b.angle), z=b.z-u*Math.sin(b.angle)+v*Math.cos(b.angle)
+      assert.ok(!beltAt(x,z), 'wire at '+[x,z])
+      assert.ok(ground(x,z)<=ground(b.x,b.z)+.09, 'earth at '+[x,z])
+    }
   }
 })
 

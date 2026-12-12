@@ -19,7 +19,7 @@ audio/wind.ogg
 audio/wood-a.ogg
 audio/wood-b.ogg
 boom.ogg
-bunker.glb
+bluff-posts.glb
 coast_land_rocks_03.glb
 coast_rocks_05.glb
 coast_sand_01.jpg
@@ -48,7 +48,8 @@ sky.jpg
 surf.ogg
 tide-tracks.png
 transport.glb
-trench.glb
+trench-line.glb
+trench-yard.glb
 vegetation/beech-1944-lod2.glb
 vegetation/bramble-1944-lod0.glb
 vegetation/bramble-1944-lod1.glb

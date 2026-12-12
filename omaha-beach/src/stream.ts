@@ -16,6 +16,7 @@ const residences = '/village/houses.glb'
 const props = '/props.glb'
 const gorse = '/vegetation/gorse-1944-lod1.glb'
 const fern = '/vegetation/fern.glb'
+const yard = '/trench-yard.glb'
 
 export function loadInlandAssets(assets: Assets) {
   const tile = (path: string) => assets.texture(path, {
@@ -31,6 +32,7 @@ export function loadInlandAssets(assets: Assets) {
     assets.model<GLTF>(fern, { priority: 'soon' }), assets.texture(families, { anisotropy: 4 }),
     assets.model<GLTF>(gorse, { priority: 'soon' }),
     assets.model<GLTF>(residences, { priority: 'soon', whole: true }),
+    assets.model<GLTF>(yard, { priority: 'soon', whole: true }),
   ])
 }
 
@@ -47,7 +49,7 @@ export function streamInland(assets: Assets, build: () => Promise<Group>) {
       if (prefetch === 'idle') {
         if (z > 16 && y <= 7) return
         prefetch = 'pending'
-        void assets.prefetch([...surfaces, ledger, concrete, bush, oak, props, fern, families, gorse, residences])
+        void assets.prefetch([...surfaces, ledger, concrete, bush, oak, props, fern, families, gorse, residences, yard])
           .catch(error => console.warn('Village prefetch failed', error))
           .then(() => { prefetch = 'settled' })
       }

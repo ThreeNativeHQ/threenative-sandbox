@@ -8,6 +8,12 @@ Each village has one open cottage with a furnished ground floor. In Vierville, l
 
 Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 
+## Blender kits
+
+Hover over **DEV** at the lower right in `pnpm dev` and choose **Dashboard**. Search for `bunkers` or `trenches` in the [Asset Library](/__assets/). The project catalog reads `public/`. The store build includes only the deployed assemblies and sections.
+
+From this folder, run `blender -b --factory-startup -P tools/bunkers.py` or `blender -b --factory-startup -P tools/trenches.py` to regenerate the library GLBs. After either bake, set `THREENATIVE_ENGINE` to the engine checkout and run `"$THREENATIVE_ENGINE/node_modules/.bin/tsx" tools/fort-kit.mts`. The Store ships only the three assembled packs for this kit. They share textures within each pack and keep the original near-view triangles. The two trench runs flank the bunker west of the radio post. The radio post uses the same timber walls and duckboards. The radio post has an open room behind the double doors. The western post is inland of the trenches. The eight side structures remain closed.
+
 ## Art credits
 
 - [Rifle Animated](https://sketchfab.com/3d-models/rifle-animated-55e18a2851ba4a23a207015decdbe260) by DJMaesen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Left arm isolated, posed, rescaled and tinted.
@@ -21,7 +27,7 @@ Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 - Local cast from the [Ranger lineup](https://sketchfab.com/3d-models/us-ranger-infantry-call-of-duty-2-hd-fb2e52e95ed341929ccfdfc0f6cae9b6) by Nazar Okruzhko and [WW2 German Wehrmacht Soldier](https://sketchfab.com/3d-models/ww2-german-wehrmacht-soldier-8f519608b01247fbb9d7bc119ce961ff) by Tactical_Gamer. Both files declare CC BY 4.0. Figures isolated, skinned and animated with Quaternius CC0 motion clips and custom poses. Keep the local build private until underlying game asset rights are cleared.
 - Poly Haven CC0 scans sand_rocks_small_01, coast_rocks_05, coastal_cliff_02, coast_land_rocks_03 and wild_rooibos_bush are reduced for real-time rendering and scattered with ThreeNative InstancedModel.
 - [M4A3 Sherman DD](https://sketchfab.com/3d-models/m4a3-sherman-dd-d6c852a6a6d84783b445d9b95d08f587) by 42manako, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scaled and shaded for moving vehicles and wrecks.
-- [Normandy bunker](https://sketchfab.com/3d-models/normandy-landing-nazi-artillery-bunker-ww2-8a079581f69440c89ed0d48fa04c21a6) by 3_COSMO_D, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The six bunker maps use 1024 px textures.
+- Blender bunker kit by the project, built from the supplied concept and formwork texture with Poly Haven concrete, planks and rust. The individual sandbags, wire and hedgehog use the same credited beach models as the game.
 - The local build uses the supplied concrete and sand JPEGs in public/local. The published source defaults to Poly Haven equivalents.
 - The background escort is the sandbox's existing Tripo model from midway-open-pacific/assets/destroyer.hammann.glb. Its three offshore maps use 512 px textures. See that game's docs/asset-provenance.md for the source inventory.
 - [WW2 German Transceiver](https://sketchfab.com/3d-models/ww2-german-transceiver-la6nca-95fd31f16cdd4bc484306cce8cf5dbf2) by patroo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), simplified for the handoff.
@@ -44,8 +50,8 @@ Sources under `~/Downloads/ww2-game/`. A built asset is a processed derivative i
 | `us_ranger_infantry_-_call_of_duty_2_hd.glb`, `ww2_german_wehrmacht_soldier.glb` | Local Ranger and defender figures. |
 | `lcvp_higgins_boat.glb`, `lcvp_higgins_boat_1945.glb` | Built as `transport.glb` near the player and `landing.glb` for the wider fleet. |
 | `m4a3_sherman_dd.glb`, `ww2_german_tiger.glb` | Built as `wreck.glb` and `armor.glb`. |
-| `normandy_landing_nazi_artillery_bunker_ww2.glb`, `hedgehog_tank_trap_and_barbed_wire_obstacles.glb` | Built as `bunker.glb` and `hedge.glb`. |
-| `trench_set.glb`, `war_props.glb` | Built as `trench.glb` and `props.glb`. One shared set of timbers, bags, drums, fencing, wire and crates. |
+| `normandy_landing_nazi_artillery_bunker_ww2.glb`, `hedgehog_tank_trap_and_barbed_wire_obstacles.glb` | The imported bunker was retired. The obstacle remains in `hedge.glb`. |
+| `trench_set.glb`, `war_props.glb` | Built as `trench.glb` and `props.glb`. The legacy trench file is library-only. Bags, drums, fencing, wire and crates still use the props file. |
 | `ww2_german_transceiver__la6nca.glb`, `wooden_crate.glb` | Built `radio.glb` on a local `crate.glb` at the radio post and church. |
 | `textures/german-concrete-bunker.jpeg`, `textures/sand.jpeg`, `textures/stones.jpeg` | Local concrete and sand. The stone photo lacks matching relief and repeats visibly, so both builds use the same scanned shingle. |
 | `sand_bags.glb`, `sandbag.glb`, `sandbags_-_defense_line.glb` | Omitted to keep a single sandbag material and scale across the defenses. |
@@ -74,7 +80,7 @@ git show 8393f07:omaha-beach/public/transport.glb > /tmp/omaha-transport-source.
 ../../threenative-engine/node_modules/.bin/tsx tools/transport.mts /tmp/omaha-transport-source.glb
 ```
 
-The browser and local builds share the three used trench sections and distance meshes for beach clutter. Rebuild from the original game files with the same engine checkout.
+The browser and local builds share distance meshes for beach clutter. This script also rebuilds the archived trench source for the library.
 
 ```sh
 git show 6ff1ecc:omaha-beach/public/trench.glb > /tmp/omaha-trench-source.glb

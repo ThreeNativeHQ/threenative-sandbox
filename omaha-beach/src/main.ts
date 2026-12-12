@@ -13,7 +13,7 @@ function labelText(selector: string, value: string) {
   const element = get(selector)
   if (element.textContent !== value) element.textContent = value
 }
-const button = document.querySelector('button')!,
+const button = document.querySelector<HTMLButtonElement>('#brief button')!,
   brief = get('#brief'),
   landings = document.querySelector('fieldset')!,
   mark = get('#mark')

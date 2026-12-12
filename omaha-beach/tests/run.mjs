@@ -228,13 +228,16 @@ test('the bluff radio and bunker stop forward travel from the checkpoint', () =>
 test('the runner stays outside the eight closed bluff structures without blocking the lookout path', () => {
   const r = new Run()
   assert.equal(bunkers.filter(b => b.i !== 0).length, 8)
-  for (const { i, x, z } of bunkers) {
+  for (const { i, x, z, angle } of bunkers) {
     if (!i) continue
-    r.x = x
-    r.z = z + 9
+    const s = Math.sin(angle), c = Math.cos(angle)
+    r.x = x + 9*s
+    r.z = z + 9*c
     r.vx = r.vz = 0
-    for (let j = 0; j < 100; j++) r.advance(1/60, 0, -1, true)
-    assert.ok(r.z >= z + 4 && r.z <= z + 7, 'structure ' + i + ' clearance ' + (r.z - z))
+    for (let j = 0; j < 100; j++) r.advance(1/60, -s, -c, true)
+    const clearance = (r.x-x)*s + (r.z-z)*c
+    const front = i%2 ? 4.97 : 4
+    assert.ok(Math.abs(clearance-front-.31) < .01, 'structure ' + i + ' clearance ' + clearance)
   }
   r.vx = r.vz = 0
   for (let x = 7; x <= 38; x += 0.5) {
@@ -514,4 +517,45 @@ test('the family note reads without the Q detour, once for the bonus; papers rea
   assert.equal(ledgerRun.prompt, 'READ LEDGER')
   ledgerRun.x = hx + Math.sign(hx - ledger[0]) * (hw - 0.3)
   assert.equal(ledgerRun.prompt, '')
+})
+
+test('radio bunker doorway leads to the bunk room and stops at the back wall', () => {
+  const r = new Run()
+  r.step = 4
+  r.x = -1
+  r.z = -94
+  for (let i=0;i<180;i++) r.advance(1/60,0,-1)
+  assert.ok(r.z < -100 && r.z > -101.4, 'back wall at '+r.z)
+  for (let i=0;i<140;i++) r.advance(1/60,0,1)
+  assert.ok(r.z > -95)
+})
+
+test('west post admits a runner through the channel and up the stairs', async () => {
+  const { westPost, stairHeight } = await import('../src/inland-layout.js')
+  for (const dx of [0,5]) {
+    const r = new Run()
+    r.step=4
+    r.x=westPost.x+dx
+    r.z=westPost.z+8
+    for(let i=0;i<200;i++) r.advance(1/60,0,-1)
+    assert.ok(r.z < westPost.z-1)
+    if(dx) assert.ok(stairHeight(r.x,r.z)>2)
+  }
+})
+
+test('the exterior runs admit a runner at each end and block walking through the boards', async () => {
+  const { trenches, trenchZ, trenchSpacing } = await import('../src/inland-layout.js')
+  for (const [start,count] of trenches) {
+    const end = start-(count-1)*trenchSpacing
+    for (const sign of [-1,1]) {
+      const r = new Run()
+      r.step = 4
+      r.z = trenchZ
+      r.x = (sign > 0 ? end : start) - 1.85*sign
+      for(let i=0;i<80;i++) r.advance(1/60,sign,0)
+      assert.ok(r.x > end+1 && r.x < start-1)
+      for(let i=0;i<55;i++) r.advance(1/60,0,sign)
+      assert.ok(Math.abs(r.z-trenchZ)<1, 'wall at '+[r.x,r.z])
+    }
+  }
 })

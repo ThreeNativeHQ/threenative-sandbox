@@ -1,3 +1,4 @@
+import { createAssetLibraryPlugin, projectSource } from 'create-threenative/asset-library'
 import { existsSync, readFileSync } from 'node:fs'
 // Only reviewed redistributable files enter the Store build.
 export default ({ mode }) => {
@@ -20,7 +21,10 @@ export default ({ mode }) => {
           .split('\n').filter(line=>!line.startsWith('- Local') && !line.startsWith('- The local')).join('\n')
         this.emitFile({ type:'asset', fileName:'credits.txt', source:'Breakwater · Art credits\n' + credits + read('CREDITS.md') })
       },
-    }] : [],
+    }] : [createAssetLibraryPlugin({
+      project: false,
+      sources: [projectSource({ root: process.cwd(), source: 'public' })],
+    })],
     define: {
       'import.meta.env.HAS_AMBIENCE': JSON.stringify(['wade', 'distant', 'steps', 'wireless'].every(name => local('public/local/' + name + '.ogg'))),
       'import.meta.env.HAS_CRATE': JSON.stringify(local('public/local/crate.glb')),
