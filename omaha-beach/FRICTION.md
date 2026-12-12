@@ -9,3 +9,5 @@ The sand stretches nonuniformly along X. A uniform Heightfield cannot reproduce 
 `NavigationObstacle3D` needs a Recast navmesh and physics context. This route uses fixed-step movement and the same scan transforms as the render batches. `src/rocks.js` derives the beach-specific avoidance footprints during `src/foliage.ts` placement. `tests/stone.mjs` also probes elevated scan vertices.
 
 `Joint3D` needs a separate physics context. `measureBodyCapsules` and `SoftBody3D` target cloth. The bone layout, ground contact and settling poses in `src/ragdoll.ts` depend on the two local Blender rigs. The game keeps those visual decisions and verifies their limits in `tests/ragdoll.mjs`.
+
+`InstancedModel` partitions repeated props, but the stretched terrain and sea in `src/beach.js` are continuous strips. Their visible index ranges depend on this map's row order. The same camera check uses Three.js boxes for static cliff and hedge meshes whose enclosing spheres include large areas of empty space. `tests/stone.mjs` covers the turn back offshore.

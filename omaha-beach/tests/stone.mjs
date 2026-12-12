@@ -6,7 +6,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { beachHeight } from '../src/beach.js'
+import { beachHeight, coastVisibility } from '../src/beach.js'
 
 test('hill sampler follows the stretched rows and triangle diagonals', () => {
   const grid = new T.PlaneGeometry(2, 2, 3, 4).rotateX(-Math.PI / 2)
@@ -172,17 +172,30 @@ test('the sea trims invisible rows and returns when the camera turns offshore', 
   t.after(() => server.close())
   const { channel } = await server.ssrLoadModule('/src/sea.ts')
   const scene = new T.Scene()
-  const sea = channel(scene, new T.Texture(), new T.Texture(), () => 0)
+  channel(scene, new T.Texture(), new T.Texture(), () => 0)
   const mesh = scene.children.find(o => o.geometry?.type === 'PlaneGeometry')
+  const land = new T.Mesh(new T.PlaneGeometry(300, 100, 1, 10).rotateX(-Math.PI / 2))
+  const rocks = new T.Mesh(new T.BoxGeometry(400, 8, 4))
+  rocks.position.z = -80
+  const cull = coastVisibility([mesh, land], [rocks])
   const camera = new T.PerspectiveCamera(70, 16 / 9, 0.1, 1200)
   camera.position.set(0, 18, -230)
-  sea.cull(camera)
+  cull(camera)
   assert.equal(mesh.visible, false)
+  assert.equal(land.visible, false)
+  assert.equal(rocks.visible, false)
   camera.position.set(0, 1.5, 23)
-  sea.cull(camera)
+  cull(camera)
+  assert.equal(rocks.visible, true)
+  assert.deepEqual(land.geometry.drawRange, { start: 0, count: 48 })
   assert.ok(mesh.visible && mesh.geometry.drawRange.count > 0)
   assert.ok(mesh.geometry.drawRange.count < mesh.geometry.index.count)
   camera.rotation.y = Math.PI
-  sea.cull(camera)
-  assert.equal(mesh.geometry.drawRange.count, mesh.geometry.index.count)
+  cull(camera)
+  assert.deepEqual(land.geometry.drawRange, { start: 42, count: 18 })
+  assert.equal(rocks.visible, false)
+  camera.position.z = -230
+  cull(camera)
+  assert.deepEqual(mesh.geometry.drawRange, { start: 0, count: mesh.geometry.index.count })
+  assert.equal(rocks.visible, true)
 })

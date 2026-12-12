@@ -4,7 +4,7 @@ import { createCast } from './cast.js'
 import { inland } from './inland.js'
 import { inlandHeight } from './inland-layout.js'
 import { InstancedModel, type ICtx } from '@threenative/core'
-import { beachHeight } from './beach.js'
+import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { texture, positionWorld, mix, vec3, vec2, uv } from 'three/tsl'
@@ -148,6 +148,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     return obj
   }
   const groundMaterial = await terrainMaterial(sand, grass, stone, shingle, sky)
+  const strips: T.Mesh[] = []
   terrainGrids.length = 0
   for (const [lo, hi] of [
     [-62, 45],
@@ -186,12 +187,12 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
 
     const terrain = new T.Mesh(g, groundMaterial)
     terrain.receiveShadow = true
+    strips.push(terrain)
     scene.add(terrain)
   }
   const scans = scatterCoast(scene,ground,rand)
   const country = inland(scene,ground)
   const sea = channel(scene, ripples, sky, ground)
-  ctx.beforeRender(() => sea.cull(camera))
   // Combine static details by material so a whole row of landing craft shares draw calls.
   const batches = new T.Group()
   const works = fortifications(batches, ground)
@@ -449,7 +450,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     // Split costly rows along the beach. Leave small props in one draw.
     const model = new InstancedModel({
       source: new T.Mesh(geometry, material),
-      cellSize: indices * list.length >= 150000 ? 64 : false,
+      cellSize: indices * list.length >= 150000 ? 64 : indices * list.length > 72000 ? 128 : false,
     })
     for (const mesh of list) model.add(mesh.matrixWorld)
     model.build({
@@ -458,7 +459,9 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       receiveShadow: true,
     })
   }
-  await Promise.all([scans,country])
+  const [rocks, hedges] = await Promise.all([scans,country])
+  const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...hedges])
+  ctx.beforeRender(() => cull(camera))
   const hinterland = scene.getObjectByName('Inland')
   fallen(scene, ground, ranger)
   const animateEffects = await effects(scene, ground, wreck.scene, camera, armor.scene)

@@ -185,8 +185,8 @@ export async function inland(
       }
     })
   }
-  const shrubs = new InstancedModel({ source: bush.scene, cellSize: 150 })
-  const trees = new InstancedModel({ source: oak.scene, cellSize: 150 })
+  const shrubs = new InstancedModel({ source: bush.scene, cellSize: 84 })
+  const trees = new InstancedModel({ source: oak.scene, cellSize: 84 })
   // Same oblique axes as the fields, with gaps at gates and road crossings.
   function hedge(u: number, v: number) {
     v += bendSouth(u)
@@ -997,4 +997,5 @@ export async function inland(
   }
   dressVillage(group, ground, props.scene, boards, masonry)
   await ferns
+  return [...shrubs.meshes, ...trees.meshes]
 }

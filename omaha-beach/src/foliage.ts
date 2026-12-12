@@ -95,6 +95,7 @@ export async function scatterCoast(
   const cliff = loader.loadAsync('/coastal_cliff_02.glb')
   const ids = ['sand_rocks_small_01', 'coast_rocks_05', 'coast_land_rocks_03', 'wild_rooibos_bush']
   const models = await Promise.all(ids.map((id) => loader.loadAsync('/' + id + '.glb')))
+  const details: T.Mesh[] = []
   clearRocks()
   models.forEach(({ scene: source }, i) => {
     const bounds = new T.Box3().setFromObject(source)
@@ -185,6 +186,7 @@ export async function scatterCoast(
       : Array.from(stones.values(), (b) => new T.Mesh(b.build(), rock.material))
     for (const mesh of meshes) {
       mesh.castShadow = i === 1
+      if (!mesh.castShadow) details.push(mesh)
       mesh.receiveShadow = true
       scene.add(mesh)
     }
@@ -219,8 +221,10 @@ export async function scatterCoast(
     const rock = new T.Mesh(outcrops.build(), o.material)
     rock.material.color.multiplyScalar(0.57)
     rock.receiveShadow = true
+    details.push(rock)
     scene.add(rock)
   })
+  return details
 }
 
 // Ground cover follows the player. The hedgerows stay on the skyline from the surf.

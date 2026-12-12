@@ -179,3 +179,31 @@ The targeted Chrome DevTools CPU profile used 1440 × 810 NVIDIA WebGPU with a h
 | church | 53.0 | 63.3 | 19.3 | 1,711,856 | 140 |
 
 All three gameplay samples and hidden controls missed 16.67 ms p95. The 60 FPS target remains open.
+
+## Ground and hedgerow visibility
+
+The terrain and water now share one camera check that trims complete rows outside the view. Static cliffs and hedgerows use box bounds. Shadow casters keep their own visibility checks. Hedge cells measure 84 m. Medium beach prop batches use 128 m cells. The same asset files and placement seeds are used throughout.
+
+The table counts unique submissions observed over 12 browser frames per view, including shadow passes. A repeated mesh in the same pass counts once. These totals differ from the renderer's per-frame mean.
+
+| View | Prior triangles | Current triangles | Reduction | Prior draws | Current draws |
+|---|---:|---:|---:|---:|---:|
+| village | 2,646,940 | 1,985,373 | 25.0% | 223 | 223 |
+| church | 1,927,123 | 1,374,878 | 28.7% | 161 | 163 |
+| lookout | 3,777,349 | 3,573,975 | 5.4% | 415 | 422 |
+| beach | 2,367,780 | 2,253,005 | 4.8% | 255 | 259 |
+
+All eight 1440 × 810 fixed-camera comparisons between 108 and 110 matched pixel for pixel. The visual reviewer agreed. A dark mark on one soldier's shoulder remains. The new row test initially failed to import the missing helper. All 36 tests and the typed build passed after implementation. Run 111 captured 49 frames and passed the full keyboard mission with pause, timeout, restart and both cottage floor checks.
+
+Chrome DevTools CPU profiling and two successive timing samples used the same three views with hidden-scene controls. The first profile encountered texture upload work at the lookout. The figures include shared machine load.
+
+| View | CPU profile FPS | Profile p95 ms | Timing FPS | Timing p95 ms | Hidden p95 ms |
+|---|---:|---:|---:|---:|---:|
+| lookout 1 | 14.3 | 79.8 | 31.4 | 62.6 | 19.5 |
+| village 1 | 56.9 | 57.3 | 94.1 | 40.1 | 18.9 |
+| church 1 | 106.3 | 41.8 | 70.7 | 45.6 | 19.0 |
+| lookout 2 | 14.3 | 79.8 | 68.3 | 59.2 | 19.6 |
+| village 2 | 56.9 | 57.3 | 59.5 | 57.4 | 19.0 |
+| church 2 | 106.3 | 41.8 | 76.7 | 46.3 | 18.9 |
+
+The 60 FPS target remains open. The geometry reduction is repeatable. Timing samples vary with load.

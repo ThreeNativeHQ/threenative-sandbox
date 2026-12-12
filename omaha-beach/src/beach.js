@@ -1,3 +1,5 @@
+import { Box3, Frustum, Matrix4, Vector3 } from 'three'
+
 // The beach stretches along X and the inland terrain along Z.
 // Sample the same diagonal as PlaneGeometry so small props sit on the crater rims.
 export function beachHeight(grid, x, z) {
@@ -25,4 +27,34 @@ export function beachHeight(grid, x, z) {
   return u + v <= 1
     ? p.getY(i) * (1 - u - v) + b * v + c * u
     : p.getY(i + stride + 1) * (u + v - 1) + b * (1 - u) + c * (1 - v)
+}
+
+// These static meshes only receive shadows. Keep off-screen shadow casters in the scene.
+export function coastVisibility(strips, details) {
+  const boxes = details.map(mesh => new Box3().setFromObject(mesh))
+  const corner = new Vector3(), frustum = new Frustum(), vp = new Matrix4()
+  return camera => {
+    camera.updateWorldMatrix(true, false)
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
+    for (let i = 0; i < details.length; i++) details[i].visible = frustum.intersectsBox(boxes[i])
+
+    // The perspective frustum lies between the eye and its four far corners.
+    let lo = camera.matrixWorld.elements[14], hi = lo
+    for (let x = -1; x <= 1; x += 2)
+      for (let y = -1; y <= 1; y += 2) {
+        const z = corner.set(x, y, 1).unproject(camera).z
+        lo = Math.min(lo, z)
+        hi = Math.max(hi, z)
+      }
+    // Sea and land share PlaneGeometry row order, even across stretched sections.
+    for (const mesh of strips) {
+      const g = mesh.geometry, p = g.attributes.position
+      const { widthSegments: columns, heightSegments: rows } = g.parameters
+      let start = 0, end = rows
+      while (start < rows && p.getZ((start + 1) * (columns + 1)) < lo) start++
+      while (end > start && p.getZ((end - 1) * (columns + 1)) > hi) end--
+      mesh.visible = end > start
+      g.setDrawRange(start * columns * 6, (end - start) * columns * 6)
+    }
+  }
 }
