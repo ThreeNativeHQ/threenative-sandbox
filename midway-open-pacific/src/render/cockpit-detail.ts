@@ -37,7 +37,36 @@ const LABELS = [
 /** Pilot eye in the interior's native space. */
 export const EYE: [number, number, number] = [0, 1.42, 1.6];
 
-export type CockpitMaterials = Record<string, any> & { textures: Record<string, T.Texture> };
+/** Every material the interior is built from, by role, plus the textures behind them. */
+export interface CockpitMaterials {
+  textures: Record<string, T.Texture>;
+  frame: T.MeshStandardMaterial;
+  olive: T.MeshStandardMaterial;
+  panel: T.MeshStandardMaterial;
+  black: T.MeshStandardMaterial;
+  leather: T.MeshStandardMaterial;
+  rubber: T.MeshStandardMaterial;
+  steel: T.MeshStandardMaterial;
+  red: T.MeshStandardMaterial;
+  seat: T.MeshStandardMaterial;
+  edge: T.MeshStandardMaterial;
+  darkEdge: T.MeshStandardMaterial;
+  bolt: T.MeshStandardMaterial;
+  washer: T.MeshStandardMaterial;
+  slot: T.MeshStandardMaterial;
+  brass: T.MeshStandardMaterial;
+  needle: T.MeshStandardMaterial;
+  canvas: T.MeshStandardMaterial;
+  darkRed: T.MeshStandardMaterial;
+  yellow: T.MeshStandardMaterial;
+  glass: T.MeshPhysicalMaterial;
+  lens: T.MeshPhysicalMaterial;
+  sightGlass: T.MeshPhysicalMaterial;
+  reticle: T.MeshBasicMaterial;
+  reticleGlow: T.MeshBasicMaterial;
+  dials: Record<string, T.MeshStandardMaterial>;
+  labels: Record<string, T.MeshStandardMaterial>;
+}
 
 /** Every cockpit texture as [name, file, sRGB]: what `loadCockpitMaterials` loads. */
 function cockpitTextures(): [string, string, boolean][] {
@@ -172,10 +201,34 @@ export async function loadCockpitMaterials(
   return m;
 }
 
+/** What the cockpit instruments read off an aircraft each frame; every field is optional. */
+export interface ICockpitState {
+  aileron?: number;
+  airframe?: string;
+  brakePos?: number;
+  damage?: { engine?: { integrity?: number } };
+  elevator?: number;
+  fuel?: number;
+  heading?: number;
+  ias?: number;
+  pitch?: number;
+  roll?: number;
+  rpm?: number;
+  rudder?: number;
+  speed?: number;
+  throttle?: number;
+  trim?: number;
+  vy?: number;
+  y?: number;
+}
+
+/** A point as the toolkit takes it: a coordinate triple or a `Vector3`. */
+type Point = number[] | T.Vector3;
+
 export interface CockpitInterior {
   root: T.Group;
   eye: [number, number, number];
-  update(p: any): void;
+  update(p: ICockpitState): void;
   dispose(): void;
 }
 
@@ -298,7 +351,7 @@ export function* cockpitInteriorSteps(m: CockpitMaterials): Generator<void, Cock
   const sub = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   yield;
   const tubeGeo = (pts: number[][], r: number, segments = 48, radial = 10, closed = false) =>
-    new T.TubeGeometry(curve(pts as any, closed), segments, r, radial, closed);
+    new T.TubeGeometry(curve(pts, closed), segments, r, radial, closed);
   yield;
   const boxGeo = (w: number, h: number, d: number, r = 0.008) => extruded(roundedShape(w, h, r), d, Math.min(0.003, r * 0.35, d * 0.15));
 
@@ -733,7 +786,7 @@ export function* cockpitInteriorSteps(m: CockpitMaterials): Generator<void, Cock
       tube(points, j === 2 ? 0.0065 : 0.0082, j === 1 ? m.brass : m.darkEdge, 65, 10);
       if (j === 0) tube(points.map((p) => [p[0] - side * 0.004, p[1] + 0.004, p[2] + 0.004]), 0.0012, m.edge, 60, 5);
       for (const a of [0.19, 0.48, 0.74]) {
-        const c = curve(points as any);
+        const c = curve(points);
         const p = c.getPoint(a);
         const t = c.getTangent(a);
         const collar = cylinder(0.012, 0.022, [p.x, p.y, p.z], m.steel, "y", 12);
@@ -744,7 +797,7 @@ export function* cockpitInteriorSteps(m: CockpitMaterials): Generator<void, Cock
       box(0.112, 0.021, 0.024, [side * 0.813, y, z], m.darkEdge, 0.004);
       bolt([side * 0.813, y, z + 0.016], [0, 0, 1], 0.006, side * y);
     }
-    const hose = curve([[side * 0.83, 0.414, 1.14], [side * 0.769, 0.44, 0.87], [side * 0.738, 0.598, 0.55], [side * 0.758, 0.671, 0.322], [side * 0.743, 0.75, 0.17]] as any);
+    const hose = curve([[side * 0.83, 0.414, 1.14], [side * 0.769, 0.44, 0.87], [side * 0.738, 0.598, 0.55], [side * 0.758, 0.671, 0.322], [side * 0.743, 0.75, 0.17]]);
     tube(hose, 0.016, m.rubber, 72, 12);
     for (let j = 0; j < 51; j += 1) {
       const t = j / 50;
@@ -912,7 +965,7 @@ export function* cockpitInteriorSteps(m: CockpitMaterials): Generator<void, Cock
   root.userData.boltCount = boltCount;
 
   yield;
-  function update(p: any): void {
+  function update(p: ICockpitState): void {
     const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
     const sweep = (v: number, max: number, lo = 190, span = 290) => lo + clamp(v / max, 0, 1) * span;
     const ias = p.ias ?? p.speed ?? 0;
@@ -978,7 +1031,7 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
   const parts: Record<string, T.Group> = {};
   const bolts: Array<{ p: T.Vector3; n: T.Vector3; size: number; angle: number }> = [];
   let current: T.Group | null = null;
-  const V = (p: any) => (p?.isVector3 ? p.clone() : new Tg.Vector3(p[0], p[1], p[2]));
+  const V = (p: Point) => ((p as T.Vector3)?.isVector3 ? (p as T.Vector3).clone() : new Tg.Vector3((p as number[])[0], (p as number[])[1], (p as number[])[2]));
   function part(name: string) {
     if (!parts[name]) {
       parts[name] = new Tg.Group();
@@ -988,7 +1041,7 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
     current = parts[name];
     return current;
   }
-  function add(geometry: T.BufferGeometry, material: any, p: any = [0, 0, 0], rotation: number[] | null = null, name = "") {
+  function add(geometry: T.BufferGeometry, material: T.Material, p: Point = [0, 0, 0], rotation: number[] | null = null, name = "") {
     const o = new Tg.Mesh(geometry, material);
     o.position.copy(V(p));
     if (rotation) o.rotation.set(rotation[0], rotation[1], rotation[2]);
@@ -1044,35 +1097,35 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
   function boxGeo(w: number, h: number, d: number, r = 0.008) {
     return extruded(roundedShape(w, h, r), d, Math.min(0.003, r * 0.35, d * 0.15));
   }
-  function box(w: number, h: number, d: number, p: number[], mat: any, r = 0.008, rotation: number[] | null = null) {
+  function box(w: number, h: number, d: number, p: number[], mat: T.Material, r = 0.008, rotation: number[] | null = null) {
     return add(boxGeo(w, h, d, r), mat, p, rotation);
   }
-  function plate(points: number[][], d: number, p: number[], mat: any, bevel = 0.004) {
+  function plate(points: number[][], d: number, p: number[], mat: T.Material, bevel = 0.004) {
     const s = new Tg.Shape(points.map((a) => new Tg.Vector2(a[0], a[1])));
     return add(extruded(s, d, bevel), mat, p);
   }
-  function cylinder(r: number, h: number, p: number[], mat: any, axis = "z", segments = 48, r2 = r) {
+  function cylinder(r: number, h: number, p: number[], mat: T.Material, axis = "z", segments = 48, r2 = r) {
     const g = new Tg.CylinderGeometry(r, r2, h, segments, 1, false);
     if (axis === "z") g.rotateX(Math.PI / 2);
     if (axis === "x") g.rotateZ(Math.PI / 2);
     return add(g, mat, p);
   }
-  function sphere(r: number, p: number[], mat: any, scale: number[] = [1, 1, 1], segments = 24) {
+  function sphere(r: number, p: number[], mat: T.Material, scale: number[] = [1, 1, 1], segments = 24) {
     const o = add(new Tg.SphereGeometry(r, segments, 16), mat, p);
     o.scale.set(scale[0], scale[1], scale[2]);
     return o;
   }
-  function torus(r: number, t: number, p: number[], mat: any, rotation: number[] | null = null, arc = Math.PI * 2) {
+  function torus(r: number, t: number, p: number[], mat: T.Material, rotation: number[] | null = null, arc = Math.PI * 2) {
     return add(new Tg.TorusGeometry(r, t, 8, 64, arc), mat, p, rotation);
   }
-  function curve(points: any, closed = false) {
+  function curve(points: Point[], closed = false) {
     return new Tg.CatmullRomCurve3(points.map(V), closed, "centripetal", 0.5);
   }
-  function tube(points: any, r: number, mat: any, segments = 48, radial = 10, closed = false) {
-    const c = typeof points.getPoint === "function" ? points : curve(points, closed);
+  function tube(points: Point[] | T.Curve<T.Vector3>, r: number, mat: T.Material, segments = 48, radial = 10, closed = false) {
+    const c = typeof (points as T.Curve<T.Vector3>).getPoint === "function" ? (points as T.Curve<T.Vector3>) : curve(points as Point[], closed);
     return add(new Tg.TubeGeometry(c, segments, r, radial, closed), mat);
   }
-  function rod(a: number[], b: number[], r: number, mat: any, n = 12) {
+  function rod(a: number[], b: number[], r: number, mat: T.Material, n = 12) {
     const av = V(a);
     const bv = V(b);
     const delta = bv.clone().sub(av);
@@ -1080,8 +1133,8 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
     o.quaternion.setFromUnitVectors(new Tg.Vector3(0, 1, 0), delta.normalize());
     return o;
   }
-  function beam(points: any, w: number, d: number, mat: any, segments = 80) {
-    const c = typeof points.getPoint === "function" ? points : curve(points);
+  function beam(points: Point[] | T.Curve<T.Vector3>, w: number, d: number, mat: T.Material, segments = 80) {
+    const c = typeof (points as T.Curve<T.Vector3>).getPoint === "function" ? (points as T.Curve<T.Vector3>) : curve(points as Point[]);
     const b = Math.min(w, d) * 0.16;
     const profile = [[-w / 2 + b, d / 2], [w / 2 - b, d / 2], [w / 2, d / 2 - b], [w / 2, -d / 2 + b], [w / 2 - b, -d / 2], [-w / 2 + b, -d / 2], [-w / 2, -d / 2 + b], [-w / 2, d / 2 - b]];
     const pos: number[] = [];
@@ -1126,7 +1179,7 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
     g.computeVertexNormals();
     return { mesh: add(g, mat), curve: c };
   }
-  function glassPolygon(points: number[][], mat: any) {
+  function glassPolygon(points: number[][], mat: T.Material) {
     const verts = points.map(V);
     const pos: number[] = [];
     const uv: number[] = [];
@@ -1143,7 +1196,7 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
     g.computeVertexNormals();
     return add(g, mat);
   }
-  function lens(r: number, p: number[], mat: any, bulge = 0.006) {
+  function lens(r: number, p: number[], mat: T.Material, bulge = 0.006) {
     const pos: number[] = [];
     const uv: number[] = [];
     const idx: number[] = [];
@@ -1169,16 +1222,16 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
     g.computeVertexNormals();
     return add(g, mat, p);
   }
-  function lathe(profile: number[][], p: number[], mat: any, segments = 64) {
+  function lathe(profile: number[][], p: number[], mat: T.Material, segments = 64) {
     const g = new Tg.LatheGeometry(profile.map((a) => new Tg.Vector2(a[0], a[1])), segments);
     g.rotateX(Math.PI / 2);
     return add(g, mat, p);
   }
-  function bolt(p: any, normal: number[] = [0, 0, 1], size = 0.007, angle = 0) {
+  function bolt(p: Point, normal: number[] = [0, 0, 1], size = 0.007, angle = 0) {
     bolts.push({ p: V(p), n: V(normal).normalize(), size, angle });
   }
-  function boltLine(points: any, count: number, offset = 0.033, size = 0.007) {
-    const c = typeof points.getPoint === "function" ? points : curve(points);
+  function boltLine(points: Point[] | T.Curve<T.Vector3>, count: number, offset = 0.033, size = 0.007) {
+    const c = typeof (points as T.Curve<T.Vector3>).getPoint === "function" ? (points as T.Curve<T.Vector3>) : curve(points as Point[]);
     for (let i = 0; i < count; i += 1) {
       const p = c.getPointAt((i + 0.4) / (count - 0.2));
       p.z += offset;
@@ -1200,7 +1253,7 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
     washer.translate(0, 0, -0.07);
     const slot = new Tg.BoxGeometry(1.18, 0.145, 0.02);
     slot.translate(0, 0, 0.425);
-    const items: Array<[T.BufferGeometry, any, string]> = [
+    const items: Array<[T.BufferGeometry, T.Material, string]> = [
       [cap, materials.bolt, "Domed slotted screw heads"],
       [washer, materials.washer, "Fastener washers"],
       [slot, materials.slot, "Screw slots"],
@@ -1249,7 +1302,7 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
     const batches = new Map<string, T.Mesh[]>();
     root.traverse((o) => {
       const mesh = o as T.Mesh;
-      if (!mesh.isMesh || (mesh as any).isInstancedMesh) return;
+      if (!mesh.isMesh || (mesh as T.InstancedMesh).isInstancedMesh) return;
       const key = (mesh.material as T.Material).uuid;
       if (!batches.has(key)) batches.set(key, []);
       batches.get(key)!.push(mesh);
