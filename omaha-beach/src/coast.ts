@@ -35,13 +35,16 @@ const craters = [
   [-61, -29, 3.7],
 ]
 function burnt(x: number, z: number) {
-  if (z > 0 || z < -58 || Math.abs(x) > 68) return 0
+  if (z > 0 || z < -58 || Math.abs(x) > 191) return 0
   let depth = 0
   for (const [a, b, r] of craters) {
     const d = ((x - a) ** 2 + (z - b) ** 2) / (r * r)
     if (d < 1.75) depth += 0.78 * max(0, 1 - d) ** 2 - 0.18 * max(0, 1 - 3.2 * Math.abs(d - 0.88))
   }
-  return depth
+  // Churned spoil forms a broken lip along the crater edges.
+  const churn = sin(x*2.84+sin(z*1.85))*cos(z*1.68+x*.91)
+  return depth - clamp((-z-2)/6)*clamp((z+58)/6) *
+    (.13*churn + .15*max(0,sin(x*.88+z*1.25)+churn-.69))
 }
 const terrainGrids: T.PlaneGeometry[] = []
 export function ground(x:number,z:number) {
@@ -126,12 +129,12 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
   }
   sky.mapping = T.EquirectangularReflectionMapping
   scene.environment = sky
-  scene.environmentIntensity = 0.67
+  scene.environmentIntensity = 0.39
   scene.background = sky
   scene.backgroundIntensity = 0.91
-  scene.fog = new T.FogExp2(0x939da9, 0.008)
-  scene.add(new T.HemisphereLight(0xc3d8f3, 0xb9a188, 2.02))
-  const sun = new T.DirectionalLight(0xfff5e6, 2.86)
+  scene.fog = new T.FogExp2(0x676973, 0.008)
+  scene.add(new T.HemisphereLight(0xcbd1ef, 0x9c9193, 1.34))
+  const sun = new T.DirectionalLight(0xf7eff1, 1.48)
   const sunlight = new T.Vector3(64, 78, -34)
   sun.position.copy(sunlight)
   const right = new T.Vector3(sunlight.z, 0, -sunlight.x).normalize()
@@ -206,7 +209,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
         mottling *
         damage *
         field *
-        (0.31 + 0.69 * clamp((-z - 4 + sin(x * 0.65 + z * 0.5) * 1.5) / 7)) *
+        (0.61 + 0.39 * clamp((-z - 4 + sin(x * 0.65 + z * 0.5) * 1.5) / 7)) *
         (0.93 + 0.07 * sin(x * 0.15 + z * 0.57) * cos(z * 0.18) + rand() * 0.04)
       colors.push(shade, shade, shade)
     }

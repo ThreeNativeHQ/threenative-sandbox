@@ -262,7 +262,9 @@ class Landing extends Scene<State, undefined> {
       )
     }
     camera.updateMatrixWorld()
-    if (this.playing && !this.map && !keys.has('KeyE') && this.shotAge >= .15 && input.justPressed('fire')) {
+    const ready = this.playing && !this.map && !keys.has('KeyE')
+    if (ready && input.justPressed('refill')) r.refill()
+    if (ready && this.shotAge >= .15 && input.justPressed('fire') && r.spendRound()) {
       this.shotAge = 0
       this.sound.shot()
       r.shoot(new T.Ray(camera.position, camera.getWorldDirection(new T.Vector3())), ground)
@@ -322,20 +324,28 @@ class Landing extends Scene<State, undefined> {
     const pinHeight = !this.map && r.step === 10 ? 1.17 : !this.map && r.step === 11 ? 4.25
       : !this.map && (r.detour || r.step === 8 || (r.step === 9 && x !== 5)) ? 1.45 : r.step === 3 ? 2.15 : 2.65
     const point = new T.Vector3(+x, ground(+x, +z) + pinHeight, +z).project(camera)
-    const clamp = (a: number) => T.MathUtils.clamp(a, 7, 93)
+    const edge = this.map ? 7 : 10
+    const clamp = (a: number) => T.MathUtils.clamp(a, edge, 100-edge)
     mark.hidden = ((!!r.prompt && !(r.step === 7 && r.message && this.reading < 0.5)) || (r.needsCourier && r.patient === r.wounded[2])) && !this.map
     mark.style.left = point.z > 1
-      ? (point.x > 0 ? 'max(6%, 82px)' : 'min(94%, 100% - 82px)')
+      ? (point.x > 0 ? edge : 100-edge) + '%'
       : clamp(50 + 50 * point.x) + '%'
     const maxTop = !this.map && point.x < 0.1 ? 66 : 81
     mark.style.top = T.MathUtils.clamp(point.z > 1 ? 50 : 50 - 50 * point.y, 17, maxTop) + '%'
-    labelText('strong', (point.z > 1 ? 'TURN · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + ' M')
+    labelText('#mark span', String(label))
+    get('#mark span').hidden = point.z > 1
+    labelText('strong', (point.z > 1 ? 'Turn · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + 'm')
+    labelText('#supply span', String(r.loaded))
+    labelText('#supply sup', String(r.reserve))
+    labelText('#supply div', r.refillTime ? 'Reloading' : r.loaded ? 'M1 Garand' : 'Empty')
+    get('#timer').hidden = !this.map && r.time > 15
+    get('#shock').style.opacity = String(r.shock)
     labelText('h2', String(label))
     labelText('section small', String(Math.min(route.length,r.step+1)).padStart(2,'0') + (r.step<4?'  /  FIELD RUNNER':r.step>=10?'  /  MEDICAL RUN':'  /  INLAND RELAY'))
     labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
     const stamina = document.querySelector('progress')!
     if (stamina.value !== r.energy) stamina.value = r.energy
-    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.0015 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.00685, 0.00305, T.MathUtils.smoothstep(height, 15, 27))
+    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.0015 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.0095, 0.0042, T.MathUtils.smoothstep(height, 15, 27))
     this.tick(
       this.clock,
       active ? dt : 0,
@@ -344,7 +354,7 @@ class Landing extends Scene<State, undefined> {
       r.stance === 'stand' && keys.has('ShiftLeft') && r.energy > 0 && this.shotAge > .25,
       r.z > 4,
       this.focus,
-      Math.max(this.lean, this.reading, this.aiding),
+      Math.max(this.lean, this.reading, this.aiding, Math.min(1,r.refillTime*5,(1.25-r.refillTime)*5)*.48),
       this.shotAge,
       r.battle,
       r.step,
@@ -352,7 +362,11 @@ class Landing extends Scene<State, undefined> {
       (x, z) => {
         const d = Math.hypot(r.x - x, r.z - z)
         this.sound.boom(x,Math.max(0,ground(x,z))+1,z)
-        r.shock = Math.max(0, 1 - d / 28)
+        const force = 1 - d / 28
+        if (force > r.shock) {
+          r.shock = force
+          get('#shock').style.transform = 'rotate(' + (Math.atan2(x-r.x,r.z-z)-this.yaw) + 'rad)'
+        }
       },
     )
   }
@@ -371,6 +385,7 @@ const game = defineGame<State>({
     KeyP: { keys: ['KeyP'] },
     Enter: { keys: ['Enter'] },
     aim: { pointerRelative: true },
+    refill: { keys: ['KeyR'] },
     fire: { mouseButtons: [0], keys: ['Space'] },
     crouch: { keys: ['KeyC'] },
     duck: { keys: ['ControlLeft','ControlRight'] },

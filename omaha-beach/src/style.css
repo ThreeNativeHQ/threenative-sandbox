@@ -300,3 +300,63 @@ main:has(#atlas:not([hidden])) h2 { font-size: clamp(17px,1.9vw,32px) }
   background: #392d1ee0;
   border: 1px solid #f5d79a;
 }
+
+/* Keep full mission text and controls on the briefing and overview. */
+main:has(#brief[hidden]) footer,
+main:has(#brief[hidden]):has(#atlas[hidden]) :is(header,section > small:first-child,h2),
+main:has(#brief:not([hidden]),#atlas:not([hidden])) :is(#vitals,#supply,#shock),
+#atlas:not([hidden]) ~ #mark span { display:none }
+main:has(#brief[hidden]):has(#atlas[hidden]) {
+  background: linear-gradient(#22233317,transparent 36%,#18142030);
+  box-shadow: inset 0 0 14vw #0f09195e;
+}
+#vitals,#supply,#atlas[hidden] ~ #mark,#atlas[hidden] ~ #timer {
+  font: 400 clamp(12px,1.15vw,22px)/1.17 Arial,sans-serif;
+  letter-spacing:.025em;
+  color:#e0ddd4;
+  text-shadow:0 1px 3px #000,0 0 6px #000b;
+}
+#vitals,#supply { position:absolute; bottom:4%; }
+#vitals { left:5%; display:flex; align-items:center; opacity:.84 }
+#vitals em {
+  width:1.34em; height:1.34em; text-align:center;
+  font:normal 2.1em/1.34 Arial,sans-serif;
+  border:2px solid #ded9c8; border-bottom-color:transparent;
+  border-radius:50%; box-shadow:0 -1px 2px #0006;
+}
+#vitals progress {
+  position:static; margin-left:-.42em; width:23vw;
+  height:clamp(5px,.73vw,14px); background:#15171a99;
+}
+progress::-webkit-progress-bar { background:#10141670 }
+progress::-webkit-progress-value { background:#4e8166 }
+progress[value^="0.1"]::-webkit-progress-value,
+progress[value^="0.0"]::-webkit-progress-value { background:#ab3942 }
+#supply { right:9.5%; text-align:right }
+#supply span { font-size:2.8em; line-height:1; font-weight:300; display:inline-block; transform:scaleX(.8) }
+#supply sup { vertical-align:top; font-size:1.08em; line-height:1.6 }
+#supply div { margin-top:.12em }
+#atlas[hidden] ~ #mark {
+  display:flex; flex-direction:column; align-items:center;
+  transform:translate(-50%,calc(-100% + .7em));
+  max-width:17vw; white-space:normal;
+}
+#atlas[hidden] ~ #mark[hidden] { display:none }
+#atlas[hidden] ~ #mark span,#atlas[hidden] ~ #mark strong {
+  background:linear-gradient(90deg,transparent,#100e1666,transparent);
+  width:100%; padding:.17em .3em; box-sizing:border-box;
+}
+#atlas[hidden] ~ #mark span { border-top:2px solid #742339bf }
+#atlas[hidden] ~ #mark strong { border-bottom:2px solid #742339bf; font-weight:500 }
+#atlas[hidden] ~ #mark i {
+  order:1; border:1px solid #ede5d5bf; border-radius:50%;
+  width:1.23em; height:1.23em; margin:.52em 0 0;
+  background:#17171aaa; transform:none; font-style:normal;
+}
+#atlas[hidden] ~ #mark i::before { content:'★' }
+#atlas[hidden] ~ #timer { color:#ffe1cd; font-size:1.7em }
+#shock {
+  opacity:0; position:absolute; inset:0; margin:auto; width:43vh; height:43vh;
+  border-radius:50%; border-top:1.2vh solid #8f0019;
+  mask-image:radial-gradient(ellipse 43% 19% at 50% 0%,black,transparent);
+}

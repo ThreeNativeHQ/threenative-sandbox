@@ -34,7 +34,10 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
       mat.color.setRGB(0.59, 0.62, 0.64)
       mat.roughness = 0.86
     } else if (scene === kit.scene) {
-      mat.color.setRGB(0.54, 0.61, 0.67)
+      mat.color.setRGB(0.67, 0.93, 1.24)
+      mat.roughness = .53
+      mat.emissiveMap = mat.map
+      mat.emissive.setRGB(.085,.107,.15)
     } else {
       mat.metalness = 0.36
       mat.roughness = 0.83
@@ -50,7 +53,7 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
         const x = p.getX(j)
         if (Math.abs(x) > 0.67 && p.getY(j) > 0.19)
           p.setX(j, Math.sign(x) * Math.max(Math.abs(x), 1.11))
-        colors.push(shade * 0.48, shade * 0.33, shade * 0.21)
+        colors.push(shade * 0.78, shade * 0.49, shade * 0.28)
       } else colors.push(shade, shade, shade)
     }
     if (id === 'Box019_Straight_section_0') g.computeVertexNormals()
@@ -85,6 +88,21 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
       section.matrixAutoUpdate = false
       section.matrix.elements[1] = (a + b - c - d) / 9.6
       section.matrix.elements[9] = (b + d - a - c) / 6.52
+      // Match each bank's grade so the wire and sandbags don't bridge the hillside.
+      for (const side of [-1, 1]) {
+        const left = side < 0 ? a : c, right = side < 0 ? b : d
+        const bank = Math.min((left + right) / 2, ground(x, z + side * 2.4))
+        const stacked = (i + side + 1) % 3 !== 0
+        for (const place of stacked ? [bags] : [wire, fence]) {
+          const prop = place(x, bank - (stacked ? 0.04 : 0.12), z + side * (stacked ? 1.98 : 2.4), 0)
+          prop.scale.x = stacked ? 0.62 : 0.54
+          prop.scale.y = stacked ? 0.88 : 1.35
+          prop.updateMatrix()
+          prop.matrixAutoUpdate = false
+          prop.matrix.elements[1] = prop.scale.x * (right - left) / 3.26
+        }
+      }
+      if (i === 1) crate(x, ground(x, z + 0.75) - 0.09, z + 0.75, 0.08, 0.63)
     }
   }
   for (const side of [-1, 1]) {
@@ -93,6 +111,10 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
         z = -63 + Math.sin(i * 0.5) * 0.66
       if (exitDistance(x, z) < 5.5) continue
       wood(x, ground(x, z) - 1.33, z, (side * Math.PI) / 2)
+      if (i % 4 === 2 && exitDistance(x, z) > 7) {
+        const y = ground(x, z - 0.65) - 0.08
+        for (const place of [wire, fence]) place(x, y, z - 0.65, 0.08 * side).scale.y = 1.6
+      }
       if (i % 4 === 0) bags(x, ground(x, z + 1) - 0.11, z + 1, 0.06 * Math.cos(i))
       if (i % 6 === 1) {
         for (const place of [wire, fence]) place(x, ground(x, z + 2.9) - 0.04, z + 2.9, 0.1 * i)

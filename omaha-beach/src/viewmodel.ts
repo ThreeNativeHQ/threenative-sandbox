@@ -45,12 +45,16 @@ function weave() {
 export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>, arms: GLTF, prop: GLTF) {
   const { scene, camera } = ctx
   const rig = arms.scene
+  const gait = rig.getObjectByName('WalkCarry')
+  if (!gait) throw new Error('Missing first-person walk pose')
+  gait.removeFromParent()
+  gait.add(rig)
   const samples = ['Idle', 'Walk'].map((suffix) => {
     const clip = arms.animations.find((a) => a.name.endsWith(suffix))
     if (!clip) throw new Error('Missing first-person animation ' + suffix)
     return clip.name
   })
-  const animation = new AnimationComposer({ root: rig, clips: arms.animations, samples })
+  const animation = new AnimationComposer({ root: gait, clips: arms.animations, samples })
   animation.setWeights([1, 0])
   animation.update(0)
   rig.updateMatrixWorld(true)
@@ -91,7 +95,8 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
   // Put the prop's authored origin in camera space while retaining the animated socket.
   const carry = new Group()
   view.add(carry)
-  carry.add(rig)
+  carry.add(gait)
+  ctx.interpolate(gait)
   ctx.interpolate(carry)
   ctx.interpolate(socket)
   rig.updateMatrixWorld(true)
@@ -116,28 +121,28 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     shotAge: number,
   ): DrawView => {
     view.visible = first
-    walk = MathUtils.damp(walk, moving ? 1 : 0, 9, dt)
-    run = MathUtils.damp(run, sprinting && moving ? 1 : 0, 7, dt)
+    const walking = moving && shotAge > 0.35
+    const raise = shotAge < 0.1 ? 75 : 18
+    walk = MathUtils.damp(walk, walking ? 1 : 0, walking ? 9 : raise, dt)
+    run = MathUtils.damp(run, sprinting && walking ? 1 : 0, walking ? 7 : raise, dt)
     surf = MathUtils.damp(surf, wading ? 1 : 0, 5, dt)
     const stride = walk * (1 - focus)
     animation.setWeights([1 - stride, stride])
     animation.speed = 1 + walk * (0.26 - 0.26 * surf + 0.48 * run)
     animation.update(dt)
     phase += dt * (7 + run * 2.4 - surf * 1.6)
-    const sway = Math.sin(phase) * walk
-    const lift = Math.cos(2 * phase) * walk
     const blend = (a: number, b: number) => MathUtils.lerp(a, b, focus)
     const kick = shotAge < 0.3 ? Math.exp(-16 * shotAge) * Math.cos(23 * shotAge) : 0
     carry.rotation.set(
-      blend(-0.014 - surf * 0.005 - run * 0.108, 0) + kick * blend(0.064, 0.034),
-      blend(0.157 + run * 0.42 + sway * 0.015, 0),
-      blend(-0.04 - run * 0.24 + sway * 0.02, 0),
+      blend(-0.014 - surf * 0.005 - run * 0.03, 0) + kick * blend(0.064, 0.034),
+      blend(0.157 + run * 0.095, 0),
+      blend(-0.04 - run * 0.075, 0),
       'YXZ',
     )
     carry.position.set(
-      blend(0.133 + sway * 0.009, 0.007),
-      blend(-0.119 + lift * 0.005 + surf * 0.001 - run * 0.035, -0.05) - 0.53 * lean,
-      blend(-0.418 + run * 0.032, -0.415) + kick * blend(0.045, 0.026),
+      blend(0.133, 0.007),
+      blend(-0.119 + surf * 0.001, -0.05) - 0.53 * lean,
+      blend(-0.418 + run * 0.012, -0.415) + kick * blend(0.045, 0.026),
     )
     const heat = Math.max(0, 1 - shotAge / 0.075)
     material.emissiveIntensity = heat * 0.064

@@ -151,6 +151,7 @@ export async function effects(
   contacts.frustumCulled = false
   scene.add(contacts)
   const order = models.map((_, i) => i)
+  const beachDust = [[-19, -58], [0, -54], [-34, -46], [9, -41], [-13, -32], [27, -29], [-49, -24], [-4, -16], [-21, -7], [3, -3]]
   const ridge = [[-69, -77], [-38, -88], [19, -89], [56, -81]]
     .map(([x, z]) => [x, ground(x, z), z, 1])
   // Keep the rooftop flames in the existing atlas draw, below the ridge fires in scale.
@@ -278,6 +279,19 @@ export async function effects(
       blast.add(x + drift, y + 2 + drift * 0.34, z + 1, 5, 0.77, 1, 1, 0.21 * h, 0.35)
     }
     contacts.instanceMatrix.needsUpdate = true
+    // Spare atlas slots carry low drifting dust. Fade it away as the player approaches.
+    for (const [start, z] of beachDust) {
+      for (let j = 0; j < 3; j++) {
+        const f = (t / 9 + j / 3 + Math.abs(z) * 0.37) % 1
+        const x = start + 14 * f
+        const distance = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2
+        const fade = T.MathUtils.smoothstep(distance, 5 ** 2, 12 ** 2)
+        smoke.add(
+          x, ground(x, z) + 0.9 + f, z, 16 + 10 * f, 5 + 5 * f,
+          (t * 6 + j * 21 - z) % 64, 0.29, 0.75 * fade * haze * Math.sin(f * Math.PI),
+        )
+      }
+    }
     function burst(x: number, z: number, age: number, large: boolean) {
       const y = Math.max(0, ground(x, z)),
         water = z > 1 && !large
@@ -316,7 +330,7 @@ export async function effects(
         }
         smoke.add(x, 0.25, z, 2 + f * 9, 1.5 + f, age * 18, 1.74, 0.75 * (1 - f))
       } else {
-        const scale = large ? 1 : 0.54
+        const scale = large ? 1 : 0.72
         const lift = large ? 2.1 : 0.4
         // Skip the blown-out opening cells. Offset the hot pockets in time and space.
         for (let j = 0; j < (large ? 4 : 1); j++) {
@@ -328,7 +342,7 @@ export async function effects(
             y + lift + scale * (0.35 + a * (3.5 + j) - j * 0.34),
             z + (j ? Math.cos(j * 2) * 2 : 0),
             d * (j ? 0.68 : 1), d * (0.76 + j * 0.17),
-            6 + (j % 2) + a * 12, 1.08, 0.78 * (1 - a / 1.45) * (j ? Math.min(1, a * 16) : 1), j * 2.7,
+            6 + (j % 2) + a * 12, 1.12, 0.65 * (1 - a / 1.45) * (j ? Math.min(1, a * 16) : 1), j * 2.7,
           )
         }
         // Draw cool cells across the near edge in the same batch as the hot pockets.
@@ -343,6 +357,8 @@ export async function effects(
           }
         }
         const spread = Math.sqrt(age) * scale
+        right.set(1, 0, 0).applyQuaternion(camera.quaternion)
+        const dissolve = T.MathUtils.smoothstep(age, 0.54, 1.7)
         for (let j = 0; j < 12; j++) {
           const r = spread * (4 + 1.5 * Math.cos(j * 9))
           smoke.add(
@@ -350,25 +366,36 @@ export async function effects(
             scale * 3 + r, scale * 2 + age, (age * 18 + j * 9) % 64,
             -0.41, 0.8 * (1 - age / 3), Math.sin(j) * 0.22,
           )
-          const h = spread * (4.4 + 3.6 * Math.sin(j * 21))
-          const d = scale * (2.5 + age * 3)
+          // Narrow fans of earth open into the lingering dust cloud.
+          const h = spread * (11 + 5 * Math.sin(j * 21 + x)) * (1 - dissolve * 0.79)
+          const tilt = (j - 5.5) * 0.074 + 0.087 * Math.sin(j * 7 + z)
+          const offset = h * tilt * 0.5 + dissolve * r * Math.cos(j * 3)
+          const d = scale * (1.1 + 0.78 * Math.cos(j) ** 2 + age * (0.6 + dissolve * 3))
           smoke.add(
-            x + r * Math.cos(j * 3) * 0.72 + age, y + lift + h * 0.72, z + r * Math.sin(j * 3),
-            d, d + h * 0.74, (age * 12 + j * 17) % 64,
-            -0.1 - 0.13 * age, 0.8 * (1 - age / 3), -0.7 * Math.cos(j * 3),
+            x + right.x * offset + age, y + lift * 0.32 + h * 0.44, z + right.z * offset,
+            d, d + h, (age * 12 + j * 17) % 64,
+            -0.071 - 0.16 * dissolve * age, 0.6 * (1 - age / 3), -tilt,
           )
         }
+        // Stagger clods along the rising column to break up the straight atlas edges.
+        if (age < 1.2) for (let k=0;k<18;k++) {
+          const u = k/18
+          const scatter = spread * (1.3 + 3.2*u)
+          const size = scale * (3.7 - 2.5*u)
+          smoke.add(x+Math.sin(k*13)*scatter, y+lift+spread*(1+10*u), z+Math.cos(k*13)*scatter,
+            size, size*(1.1+u), (k*7+age*18)%64, -.081, .64*(1-age/1.2), k*.8)
+        }
         if (age < 1.6) {
-          for (let j = 0; j < (large ? 64 : 22); j++) {
+          for (let j = 0; j < (large ? 64 : 42); j++) {
             const r = scale * age * (4 + 7 * Math.sin(j * 37))
-            const h = lift + scale * age * (7 + 8 * Math.cos(j * 21) - 10 * age)
+            const h = lift + scale * age * (13 + 14 * Math.cos(j * 21) - 14 * age)
             if (h < 0) continue
-            const d = scale * (0.05 + 0.046 * (j % 5))
-            const ember = j % 4 === 0
+            const d = scale * (0.07 + 0.053 * (j % 5))
+            const ember = j % 8 === 0
             const layer = ember ? blast : smoke
             layer.add(
               x + r * Math.sin(j * 17), y + h, z + r * Math.cos(j * 17),
-              d, d * 1.6, ember ? 1 : 8, ember ? 1.7 : 0.07, Math.min(1, 3 * ((ember ? 0.65 : 1.6) - age)), j + age * 9,
+              d, d * 2.2, ember ? 1 : 8, ember ? 1.25 : 0.025, Math.min(1, 3 * ((ember ? 0.65 : 1.6) - age)), j + age * 9,
             )
           }
         }

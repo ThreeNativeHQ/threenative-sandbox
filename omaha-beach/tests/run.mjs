@@ -465,3 +465,20 @@ test('center click resolves nearest character, cover and misses', async () => {
   r.shoot(ray,()=>0)
   assert.ok(!far.down)
 })
+
+test('HUD supply tracks shots, timed automatic refill and a partial reserve',()=>{
+  const r = new Run()
+  assert.deepEqual([r.loaded,r.reserve],[8,80])
+  for(let i=0;i<8;i++) assert.ok(r.spendRound())
+  assert.equal(r.spendRound(),false)
+  r.advance(.5,0,0)
+  assert.equal(r.loaded,0)
+  r.advance(1,0,0)
+  assert.deepEqual([r.loaded,r.reserve],[8,72])
+  r.loaded=3
+  r.reserve=2
+  r.refill()
+  assert.equal(r.spendRound(),false)
+  r.advance(1.5,0,0)
+  assert.deepEqual([r.loaded,r.reserve],[5,0])
+})

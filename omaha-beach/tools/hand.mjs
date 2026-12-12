@@ -19,6 +19,19 @@ mergeDocuments(doc, await io.read('/tmp/omaha-hand.glb'))
 const [rig, arm] = root.listScenes()
 for (const child of arm.listChildren()) rig.addChild(child)
 arm.dispose()
+const walk = root.listAnimations().find((clip) => clip.getName().endsWith('_Walk'))
+const carry = root.listAnimations().find((clip) => clip.getName() === 'WalkCarry')
+for (const channel of carry.listChannels()) {
+  if (channel.getTargetPath() === 'scale') continue
+  const sampler = channel.getSampler()
+  const values = sampler.getOutput()
+  const start = values.getElement(0, [])
+  const end = values.getElement(values.getCount() - 1, [])
+  if (start.some((v, i) => Math.abs(v - end[i]) > 1e-5)) throw Error('Open carry loop')
+  channel.getTargetNode().setTranslation([0, 0, 0]).setRotation([0, 0, 0, 1])
+  walk.addSampler(sampler).addChannel(channel)
+}
+carry.dispose()
 await doc.transform(prune({ keepAttributes: true }), unpartition())
 // Bake dust, pores and darkened folds in material space, retaining the original UVs.
 // The local albedo contrast locates narrow folds that disappear under mip filtering.

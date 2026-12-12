@@ -33,16 +33,44 @@ test('falling rigs settle on inclined terrain, preserve limbs and reset for repl
         const beach = new Group()
         const { meshes: batches, update } = fallen(beach, ground, { scene })
         assert.equal(batches?.length, beach.children.length)
+        const helmets = beach.getObjectByName('Loose helmets')
+        assert.ok(helmets, 'missing helmets along the crossing')
+        const shell = helmets.geometry.attributes.position
+        if (path === 'public/ranger.glb')
+          assert.equal(shell.count, 13 * scene.getObjectByName('DrawCall_1_DrawCall_1022_Material_#5967_0').geometry.attributes.position.count)
+        const gaps = new Map()
+        for (let i = 0; i < shell.count; i++) {
+          const x = shell.getX(i), z = shell.getZ(i)
+          const key = Math.floor(i * 13 / shell.count)
+          gaps.set(key, Math.min(gaps.get(key) ?? Infinity, shell.getY(i) - ground(x, z)))
+        }
+        assert.equal(gaps.size, 13)
+        assert.ok([...gaps.values()].every(gap => gap < 0 && gap > -0.06), 'helmet floats or sinks')
         const eye = new PerspectiveCamera(68, 16 / 9, .05, 500)
         const cull = coastVisibility([], batches, new DirectionalLight())
         const groups = batches.filter(mesh => mesh.isInstancedMesh)
+        const { position, color } = batches.find(mesh => !mesh.isInstancedMesh).geometry.attributes
+        const centers = groups.flatMap(mesh => Array.from({ length: mesh.count }, (_, i) =>
+          new Vector3().fromArray(mesh.instanceMatrix.array, i * 16 + 12)))
+        assert.ok(centers.every(c => c.z <= -3), 'loose figure inside the swash')
+        let trail = false
+        for (let j = 0; j < color.count; j++) {
+          if (color.getX(j) - color.getY(j) < 0.25) continue
+          const x = position.getX(j), z = position.getZ(j)
+          assert.ok(Math.abs(position.getY(j) - ground(x, z) - 0.023) < 0.0001)
+          if (Math.abs(x) < 8 && z > -12 && centers.every(c => Math.hypot(c.x - x, c.z - z) > 1.5)) trail = true
+        }
+        assert.ok(trail, 'landing lacks a visible stain beyond the figure footprint')
         const count = () => groups.reduce((n,mesh) => n + (mesh.visible ? mesh.count : 0), 0)
         const all = groups.reduce((n,mesh) => n + mesh.count, 0)
         const initial = groups.map(mesh => mesh.instanceMatrix.array.slice())
         if (path === 'public/field.glb') assert.equal(groups.length, 2)
         eye.position.set(0, 22, -86)
         update(cull(eye))
-        assert.ok(batches.every(mesh => !mesh.visible), 'beach submitted behind the radio post')
+        assert.equal(count(), groups.length, 'only the two trench figures should remain beyond the radio post')
+        eye.position.set(0, 22, -108)
+        update(cull(eye))
+        assert.ok(batches.every(mesh => !mesh.visible), 'beach submitted beyond the trenches')
         eye.position.set(0, 1.7, 24)
         update(cull(eye))
         assert.ok(count() > 0 && count() < all, 'landing should skip off-screen flank figures')

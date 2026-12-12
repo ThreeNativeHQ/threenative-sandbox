@@ -84,6 +84,8 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
     works.updateMatrixWorld(true)
     const walls = works.children.filter(o => o.position.z === -102)
     assert.ok(walls.length > 10)
+    assert.ok(works.children.filter(o => o.position.z < -98 && o.position.z !== -102).length >= 20,
+      'trench banks need wire and sandbags')
     for (const wall of walls) {
       const { x, z } = wall.position
       const drop = (ground(x, z - 2) + ground(x, z + 2)) / 2 - ground(x, z)

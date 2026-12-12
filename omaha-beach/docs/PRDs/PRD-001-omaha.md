@@ -607,3 +607,11 @@ C toggles crouch, Ctrl crouches while held and Z toggles prone. Both lower the c
 The mouse regression failed before the change. The new movement and hit tests also failed before implementation. All 75 related simulation, sound and animation checks then passed. The fixed-clock browser passed mouse, quick click, stance, overview and Space checks. Reviewed six walking frames and the flash and smoke separately.
 
 Store build and asset audit passed. The deployed bundle matched the local build. Chromium held pointer lock on the public site, turned on both axes from X11 mouse input, and rendered the flash on a left click. The live crouch, prone and standing captures showed the changes in eye level. No page or console errors were recorded.
+
+## Shoreline and movement
+
+The landing now uses cooler storm light, wet sand, drifting smoke and dirt bursts. Added grounded helmets, scuffs, blood stains, hillside shrubs and trench clutter. The compact HUD shows stamina and ammunition. The Blender walk loop lowers the arms and blends back on stop, aim or fire.
+
+The reserve test initially failed and the hillside count dropped below its threshold. Both passed after the reserve implementation and shrub placement fix. All 97 related tests and the web build passed. The browser controls check covered walking, stopping, firing, aiming, reload, stance and map transitions. Public assets matched the build. Live navigation and gallery playback passed with 28 stills and one clip.
+
+Two short stationary NVIDIA samples averaged 49.24 and 60.00 FPS with p95 frame times of 49.9 and 16.8 ms. Sustained 60 FPS remains unverified. The visual judge accepted the revised sequence, though the peak dirt plume still looks slightly symmetrical. The full mission was not replayed in this pass.

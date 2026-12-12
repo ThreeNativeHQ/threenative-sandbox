@@ -90,5 +90,20 @@ for original, name in [('Object_7','Palm'), ('Object_9','Cuff')]:
         folds = part.modifiers.new('Sleeve folds', 'SUBSURF')
         folds.levels = 1
         bpy.ops.object.modifier_apply(modifier=folds.name)
+# Match the donor's 1.25 s stride. Each footfall dips before the wrists settle.
+carry = bpy.data.objects.new('WalkCarry', None)
+bpy.context.scene.collection.objects.link(carry)
+carry.select_set(True)
+bpy.context.scene.render.fps = 24
+for frame in range(31):
+    phase = math.tau * frame / 30
+    shift = math.sin(phase)
+    dip = math.cos(2 * phase) + .24 * math.cos(4 * phase - .5)
+    carry.location = (-.197 + .012 * shift, -.13 + .005 * math.sin(2 * phase), -.024 - .006 * dip)
+    carry.rotation_euler = (-.28 - .017 * math.cos(2 * phase - .65),
+                            .22 + .024 * math.sin(phase - .5), .405 + .025 * shift)
+    carry.keyframe_insert('location', frame=frame)
+    carry.keyframe_insert('rotation_euler', frame=frame)
+carry.animation_data.action.name = 'WalkCarry'
 bpy.ops.export_scene.gltf(filepath='/tmp/omaha-hand.glb', use_selection=True,
                           export_vertex_color='ACTIVE', export_image_format='JPEG', export_jpeg_quality=94)

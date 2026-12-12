@@ -18,11 +18,21 @@ const sites = [
   [-24, -37],
   [21, -23],
   ...aidSites.slice(3),
+  [-6.8, -3.9],
+  [-4.2, -4],
+  [-7, -6],
+  [1.3, -5.5],
+  [4.2, -9.3],
+  [12.8, -23],
+  [1, -42],
+  [4.3, -45.5],
+  [-15.7, -102.54],
+  [-18.6, -102.39],
 ]
 
 export function fallen(scene: T.Scene, ground: (x: number, z: number) => number, ranger: GLTF) {
   // The supplied mesh has a baked rest pose. Splay the limbs once in its local coordinates.
-  const patchGrid = new T.PlaneGeometry(1.75, 2.68, 22, 32).rotateX(-Math.PI / 2)
+  const patchGrid = new T.PlaneGeometry(2.2, 3.8, 24, 42).rotateX(-Math.PI / 2).translate(0, 0, 0.56)
   const { width, height, widthSegments: cols, heightSegments: rows } = patchGrid.parameters
   const figures = [-1, 1].map((side) => {
     const source = new T.Group()
@@ -63,7 +73,7 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
       for (let j = 0; j < p.count; j++) {
         if (p.getY(j) > 0.24) continue
         const x = p.getX(j), z = p.getZ(j)
-        const col = Math.round((x / width + 0.5) * cols), row = Math.round((z / height + 0.5) * rows)
+        const col = Math.round((x / width + 0.5) * cols), row = Math.round(((z - 0.56) / height + 0.5) * rows)
         for (let r = row - 2; r <= row + 2; r++) for (let c = col - 2; c <= col + 2; c++) {
           if (c <= 0 || c >= cols || r <= 0 || r >= rows) continue
           const k = r * (cols + 1) + c
@@ -77,12 +87,19 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
   const stains = []
   const up = new T.Vector3(0, 1, 0)
   for (const [i, [x, z]] of sites.entries()) {
-    const yaw = Math.sin(i * 29 + 7) * 2.9
+    const yaw = z < -100 ? (i % 2 ? 1.35 : -1.67) : Math.sin(i * 29 + 7) * 2.9
+    // Fit the support plane along the boots and shoulders on the uneven trench floor.
+    const dx = Math.sin(yaw)*.78, dz = Math.cos(yaw)*.78
+    const heels = ground(x-dx,z-dz), head = ground(x+dx,z+dz)
     const normal = new T.Vector3(
       ground(x - 0.5, z) - ground(x + 0.5, z),
       1,
       ground(x, z - 0.5) - ground(x, z + 0.5),
     ).normalize()
+    if (z < -100) {
+      const slope = (heels-head)/(2*.78*.78)
+      normal.set(dx*slope,1,dz*slope).normalize()
+    }
     const rotation = new T.Quaternion()
       .setFromUnitVectors(up, normal)
       .multiply(new T.Quaternion().setFromAxisAngle(up, yaw))
@@ -92,29 +109,33 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
     const scale = 0.96 + 0.04 * Math.cos(i)
     pose.sites.push(new T.Sphere(new T.Vector3(x, ground(x, z), z), 1.5))
     model.place({
-      position: [x, ground(x, z), z],
+      position: [x, z < -100 ? (heels+head)*.5-.045 : ground(x, z) - (z >= -6 ? 0.035 : 0), z],
       rotation: [euler.x, euler.y, euler.z],
       scale,
     })
     const patch = patchGrid.clone().scale(scale, 1, scale)
     const p = patch.attributes.position
     const colors = []
+    const drift = 0.26 * Math.cos(i * 7)
+    const radius = 0.63 + 0.15 * Math.sin(i * 5)
+    const length = i % 3 === 1 ? 2.26 : 0.82
     for (let j = 0; j < p.count; j++) {
       const u = p.getX(j),
         v = p.getZ(j)
       const a = x + Math.cos(yaw) * u + Math.sin(yaw) * v,
         b = z - Math.sin(yaw) * u + Math.cos(yaw) * v
       p.setXYZ(j, a, ground(a, b) + 0.023, b)
-      const r =
-        Math.hypot(u + 0.17 * Math.sin(i * 7), v * 0.82 - 0.23) +
-        0.09 * Math.sin(i + u * 34) * Math.cos(v * 21)
-      const red = 1 - T.MathUtils.smoothstep(r, 0.29, 0.49 + 0.11 * Math.sin(i))
+      const grain = Math.sin(i + u * 34) * Math.cos(v * 21) + 0.5 * Math.sin(v * 13 + u * 17)
+      const r = Math.hypot(u - drift, (v - 0.35) * 0.84) + 0.09 * grain
+      const pool = 1 - T.MathUtils.smoothstep(r, radius * 0.68, radius + 0.08)
+      const across = Math.abs(u - drift * (1 + v * 0.42) + 0.06 * Math.sin(v * 6 + i))
+      const streak = (1 - T.MathUtils.smoothstep(across + 0.055 * grain, 0.05, 0.24)) *
+        T.MathUtils.smoothstep(v, 0, 0.4) * (1 - T.MathUtils.smoothstep(v, length * 0.6, length))
+      const red = Math.max(pool, 0.83 * streak)
+      const scuff = Math.max(0, grain) * (1 - T.MathUtils.smoothstep(Math.hypot(u, v * 0.79), 0.62, 0.98))
       const shadow = Math.max(0.64 * contact[j], 1 - T.MathUtils.smoothstep(Math.hypot(u, v * 0.41), 0.13, 0.54))
-      colors.push(
-        1 - 0.58 * shadow - 0.23 * red,
-        1 - 0.66 * shadow - 0.33 * red,
-        1 - 0.66 * shadow - 0.32 * red,
-      )
+      const sand = 1 - 0.65 * shadow - 0.18 * scuff
+      colors.push(sand * (1 + 0.19 * red), sand * (1 - 0.77 * red), sand * (1 - 0.64 * red))
     }
     patch.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     stains.push(patch)
@@ -139,9 +160,32 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
       fog: false,
     }),
   )
-  scene.add(decal)
+  // The field uniform bakes everything into one mesh. The ranger has a separate helmet.
+  const helmet = ranger.scene.getObjectByName('DrawCall_1_DrawCall_1022_Material_#5967_0')
+  const shell = helmet instanceof T.Mesh ? helmet.geometry.clone().center().scale(0.25, 0.25, 0.25)
+    : new T.LatheGeometry([[0.148, 0], [0.15, 0.008], [0.136, 0.019], [0.128, 0.096],
+        [0.11, 0.133], [0.071, 0.157], [0, 0.168]].map(([x, y]) => new T.Vector2(x, y)), 20).scale(1, 1, 1.14)
+  const loose = [
+    [-5.4, -3, 0.18], [-2.2, -4, 2.71], [2.1, -6, 0.33], [-4.8, -12, 1.92],
+    [5.5, -10, 0.22], [7.7, -16, 2.6], [10.8, -24, 0.37], [13.4, -29, 1.48],
+    [6.2, -35, 0.28], [2.1, -44, 2.28], [-6.1, -51, 0.19], [-12.1, -56, 0.4],
+    [-16.8, -102, 2.62],
+  ].map(([x, z, tilt]) => {
+    const g = shell.clone().rotateZ(tilt).rotateY(x * 7)
+    const p = g.attributes.position
+    let y = -Infinity
+    for (let i = 0; i < p.count; i++)
+      y = Math.max(y, ground(x + p.getX(i), z + p.getZ(i)) - p.getY(i))
+    return g.translate(x, y - 0.026, z)
+  })
+  const helmets = new T.Mesh(mergeGeometries(loose), helmet instanceof T.Mesh ? helmet.material.clone()
+    : new T.MeshStandardMaterial({ color: 0x414337, roughness: 0.78 }))
+  helmets.material.side = T.DoubleSide
+  helmets.name = 'Loose helmets'
+  helmets.receiveShadow = true
+  scene.add(decal, helmets)
   return {
-    meshes: [...poses.flatMap(pose => pose.parts), decal],
+    meshes: [...poses.flatMap(pose => pose.parts), decal, helmets],
     update(frustum: T.Frustum) {
       for (const { parts, originals, visible, sites } of poses) {
         let changed = false

@@ -123,8 +123,9 @@ export function channel(
     sky,
     equirectUV(vec3(raySky.x, raySky.y.mul(1.38).add(0.065), raySky.z).normalize()),
   ).level(float(0)).rgb
-  const storm = clouds.mul(vec3(1.38, 1.47, 1.62))
-  dome.colorNode = mix(color(0x939da9), storm, raySky.y.smoothstep(0.012, 0.18))
+  const storm = clouds.mul(vec3(.46, .52, .61))
+  const horizon = mix(color(0x676973),color(0x99877d),raySky.y.smoothstep(.015,.09))
+  dome.colorNode = mix(horizon, storm, raySky.y.smoothstep(0.012, 0.18))
   const skyMesh = new T.Mesh(new T.SphereGeometry(1250, 40, 24), dome)
   // Depth-test the sky after the opaque landscape.
   skyMesh.renderOrder = 10
@@ -195,12 +196,12 @@ export function channel(
   const fleetUV = pt.add(chop.mul(1.2)).add(vec2(fleetWidth/2, 0)).div(vec2(fleetWidth, fleetDepth))
   const spray = texture(fleet.map, fleetUV).r.mul(bubbles.mul(.51).add(.31))
   const foam = contact.add(rim.mul(0.74)).add(froth.mul(0.44)).mul(bubbles.mul(0.97).add(0.07)).add(spray).clamp(0, 0.89)
-  const body = mix(color(0x29424a), color(0x486563), shore)
+  const body = mix(color(0x262d37), color(0x3a4046), shore)
   const ray = reflect(eye.normalize().negate(), n)
-  const reflection = texture(sky, equirectUV(vec3(ray.x, ray.y.abs(), ray.z))).rgb.mul(0.89)
-  const surface = mix(body, mix(color(0x8e9eac), reflection, near.mul(0.76)), fresnel)
+  const reflection = texture(sky, equirectUV(vec3(ray.x, ray.y.abs(), ray.z))).rgb.mul(0.39)
+  const surface = mix(body, mix(color(0x656675), reflection, near.mul(0.76)), fresnel)
   const shallows = mix(color(0x524a40), surface, shoal.mul(0.68).add(0.32))
-  water.colorNode = mix(shallows.mul(shade), color(0xf0f5f5).mul(grain.y.mul(0.72).add(0.92)), foam)
+  water.colorNode = mix(shallows.mul(shade), color(0xabaeb5).mul(grain.y.mul(0.72).add(0.92)), foam)
   const mesh = new T.Mesh(geo, water)
   scene.add(mesh)
   // Compare skinned cloth to the same wave phase as the surface. Keep the foam on the wet edge.

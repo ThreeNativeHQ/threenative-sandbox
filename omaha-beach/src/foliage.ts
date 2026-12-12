@@ -120,7 +120,7 @@ export async function scatterCoast(
     })
     source.position.set(-center.x, -bounds.min.y, -center.z)
     const batch = i === 3 ? new InstancedModel({ source: new T.Group().add(source), cellSize: 115 }) : null
-    const count = [215, 168, 78, 295][i]
+    const count = [215, 168, 78, 379][i]
     for (let j = 0; j < count; j++) {
       let x = (random() - 0.5) * [180, 200, 240, 314][i],
         z = 0,
@@ -140,8 +140,8 @@ export async function scatterCoast(
           scale = 0.59 + random()
           break
         case 3:
-          z = -63 - random() * 94
-          scale = 0.7 + random() * 2.6
+          z = -63 - random() * (j >= 295 ? 35 : 94)
+          scale = 0.85 + random() * 3.1
           if (z > -98 && Math.sin(x * 0.28 + z * 0.22) + Math.cos(z * 0.51) < 0) continue
       }
       if (i > 0 && Math.abs(x) < [0, 4, 8, 4][i]) continue

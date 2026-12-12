@@ -127,6 +127,17 @@ export class Run {
   battle = new Battle(wrecks)
   x = 0
   z = 24
+  loaded = 8
+  reserve = 80
+  refillTime = 0
+  refill() {
+    if (!this.refillTime && this.reserve && this.loaded < 8) this.refillTime = 1.25
+  }
+  spendRound() {
+    if (!this.loaded || this.refillTime) return false
+    if (!--this.loaded) this.refill()
+    return true
+  }
   stance = 'stand'
   shoot(ray, ground) {
     const box = new Box3(), p = new Vector3()
@@ -267,6 +278,11 @@ export class Run {
   }
   advance(dt, dx, dz, sprint = false, aidHeld = false) {
     if (this.status !== 'Running') return
+    if (this.refillTime && (this.refillTime = Math.max(0,this.refillTime-dt)) === 0) {
+      const count = Math.min(8-this.loaded,this.reserve)
+      this.reserve -= count
+      this.loaded += count
+    }
     this.shock = Math.max(0, this.shock - dt)
     this.time -= dt
     if (this.time <= 1e-9) {

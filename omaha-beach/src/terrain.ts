@@ -54,17 +54,17 @@ export async function terrainMaterial(
   const lowland = positionWorld.y.smoothstep(2, 4).oneMinus()
   const wet = band.smoothstep(9, 24).oneMinus().mul(lowland)
   const dune = mix(texture(sand, p.mul(0.121)).rgb, grit, pockets.mul(0.52).add(0.34))
-  const beachColor = dune.mul(color(0xd0c9bf)).mul(pockets.mul(0.36).add(0.81))
+  const beachColor = dune.mul(color(0xb6bdca)).mul(pockets.mul(0.36).add(0.81))
   const bank = vec2(p.x.mul(0.57).sub(p.y.mul(0.31)), p.y.mul(0.57).add(p.x.mul(0.31)))
-  const cover = gravel.mul(pockets.mul(0.48).add(grit.r.mul(2.3)).smoothstep(0.14, 0.79))
+  const cover = gravel.max(band.smoothstep(4,13).mul(.66)).mul(pockets.mul(0.48).add(grit.r.mul(2.3)).smoothstep(0.14, 0.79))
   const pebbles = texture(shingle, bank).rgb.mul(color(0xb6bcca))
   const outcrop = texture(stone, rock).rgb.mul(color(0xc7bcae))
-  const hill = mix(texture(grass, turf).rgb.mul(color(0x96948d)), outcrop, pockets.mul(0.69).add(0.11))
+  const hill = mix(texture(grass, turf).rgb.mul(color(0x829079)), outcrop, pockets.mul(0.69).add(0.11))
   // Packed tile in metres. RG holds tread and footprint relief, B compaction, A pooled water.
   const marks = texture(tracks, p.add(vec2(23, -41.5)).div(24))
   const drift = texture(tracks, vec2(p.x.mul(0.61).sub(p.y.mul(0.27)), p.y.mul(1.31)).div(19))
   const grain = texture(beach, p.mul(0.81)).rgb
-  const sandTone = beachColor.mul(grain.mul(4.08).add(0.4)).mul(color(0xd8e2f7))
+  const sandTone = beachColor.mul(grain.mul(4.08).add(0.4)).mul(color(0xaacdfb))
   // Split at the existing grid seam to stay within 16 WebGPU samplers.
   const slopeMix = bluff.max(p.y.smoothstep(62, 66)).max(positionWorld.y.smoothstep(3, 6))
   const shore = mix(mix(sandTone, pebbles, cover), hill, slopeMix)
@@ -105,11 +105,15 @@ export async function terrainMaterial(
     const paper = mix(color(0xe9cf99), color(0xb4b679), elevation.smoothstep(1, 4))
     const chart = mix(worn.mul(1.75), paper, p.y.smoothstep(75, 138).mul(-0.12).add(0.19))
       .mul(line.mul(-0.35).add(1))
-    mat.colorNode = aerial.select(chart, surface)
+    const trench = p.y.sub(102).abs().smoothstep(.88,1.85).oneMinus()
+      .mul(p.x.add(19).abs().smoothstep(8,9).min(p.x.add(49).abs().smoothstep(7,8)).oneMinus())
+    const mud = mix(surface, texture(road,p.mul(.34)).rgb.mul(vec3(.45,.76,1.25)).mul(grain.r.mul(5).add(.27)),trench)
+    mat.colorNode = aerial.select(chart, inland ? mud : surface)
     const ray = positionWorld.sub(cameraPosition).normalize()
     const reflected = reflect(ray, vec3(grit.r.sub(0.22).mul(0.36), 1, grit.g.sub(0.17).mul(0.4)).normalize())
     const skyLight = texture(sky, equirectUV(vec3(reflected.x, reflected.y.abs(), reflected.z))).rgb
-    mat.emissiveNode = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.43).add(0.065))
+    const reflectedLight = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.23).add(0.034))
+    mat.emissiveNode = inland ? reflectedLight.add(mud.mul(vec3(.21,.36,.61)).mul(trench)) : reflectedLight
     const hillNormal = mix(texture(grassN, turf).rgb, texture(rockN, rock).rgb, pockets)
     const stones = texture(shingleN, bank).rgb
     // Rotate tangent-space relief back into the beach grid.
@@ -121,7 +125,7 @@ export async function terrainMaterial(
     const relief = detail.add(vec3(marks.rg.sub(0.502).mul(impressions).mul(1.27), 0))
     const base = normalMap(relief, vec2(wet.mul(-0.48).add(1.72).mul(pool.mul(-0.9).add(1))))
     mat.normalNode = inland ? bumpMap(wheel.smoothstep(0.025, 0.24).mul(0.60).sub(wheel.mul(1.6)), pool.oneMinus().mul(3.8), base) : base
-    mat.roughnessNode = mix(wet.max(lane.mul(retention.mul(0.42).add(0.22))).mul(-0.38).add(0.82).sub(damp.mul(0.23)), grit.r.mul(0.28).add(0.17), pool)
+    mat.roughnessNode = mix(wet.max(lane.mul(retention.mul(0.42).add(0.22))).mul(-0.32).add(0.71).sub(damp.mul(0.23)), grit.r.mul(0.28).add(0.17), pool)
     return mat
   }
   return { shoreMaterial: surfaceMaterial(false), groundMaterial: surfaceMaterial(true) }
