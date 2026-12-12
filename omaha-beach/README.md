@@ -26,3 +26,4 @@ With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs 
 - The background escort is the sandbox's existing Tripo model from midway-open-pacific/assets/destroyer.hammann.glb. See that game's docs/asset-provenance.md for the source inventory.
 - [WW2 German Transceiver](https://sketchfab.com/3d-models/ww2-german-transceiver-la6nca-95fd31f16cdd4bc484306cce8cf5dbf2) by patroo under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), simplified for the handoff.
 - Local-only [Wooden Crate](https://sketchfab.com/3d-models/wooden-crate-70d7a6a685d04ce7ace7092b2461e1fa) by Be-Ru, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Keep the local build noncommercial.
+- [LCVP Higgins Boat](https://sketchfab.com/3d-models/lcvp-higgins-boat-e2edab27282d415db2351a47d164744b) by Thomas Visonà, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Textures resized in Blender and the ramp posed for the landing.

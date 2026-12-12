@@ -62,9 +62,9 @@ class Landing extends Scene<State,undefined>{
  }
  const [x,z,label]=route[Math.min(3,r.step)]
  const height=ground(r.x,r.z)
- const climb=T.MathUtils.smoothstep(-r.z,57,72)*(1-T.MathUtils.smoothstep(-r.z,85,97))
+ const climb=T.MathUtils.smoothstep(-r.z,57,72)*(1-T.MathUtils.smoothstep(-r.z,82,90))
  if(r.status==='Delivered'){
- camera.position.set(0,ground(0,-98)+1.63,-95.95);camera.lookAt(-60,-7,7)
+ camera.position.set(-2.85,ground(0,-98)+1.69,-95.35);camera.lookAt(14,-3,7)
  }else if(this.map){
  camera.position.set(93,96,37);camera.lookAt(0,0,-34)
  }else{
@@ -80,7 +80,7 @@ class Landing extends Scene<State,undefined>{
  player.style.top=(50-50*pos.y)+'%'
  player.style.transform='translate(-50%,-50%) rotate('+(this.yaw-.65)+'rad)'
  }
- const point=new T.Vector3(+x,ground(+x,+z)+2.65,+z).project(camera)
+ const point=new T.Vector3(+x,ground(+x,+z)+(r.step===3?2.15:2.65),+z).project(camera)
  const clamp=(a:number)=>T.MathUtils.clamp(a,7,93)
  mark.style.left=(point.z>1?(point.x>0?6:94):clamp(50+50*point.x))+'%'
  mark.style.top=T.MathUtils.clamp(point.z>1?50:50-50*point.y,17,81)+'%'

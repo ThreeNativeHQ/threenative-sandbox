@@ -5,9 +5,9 @@ for(let i=-18;i<=18;i++) for(let j=0;j<6;j++){
  if(route.every(([a,b])=>Math.hypot(a-x,b-z)>4))blocks.push([x,z])
 }
 export const wrecks=[[-27,-19],[25,-41],[-8,-71],[52,10],[-85,-4],[101,-38],[-38,63],[-101,-57],[134,44]]
-export const craft=[]
+export const craft=[[0,32,0],[-7.3,15.2,.64],[6.8,17.3,-.73]]
 for(let i=-9;i<=9;i++){
- if(i%5!==2)craft.push([i*21+10+Math.sin(i*4)*3,12+Math.sin(i*11)*5,Math.cos(i*32)*.46])
+ if(i!==-1&&i!==0&&i%5!==2)craft.push([i*21+10+Math.sin(i*4)*3,12+Math.sin(i*11)*5,Math.cos(i*32)*.46])
 }
 const solids=[...blocks.map(([x,z])=>[x,z,1.17]),...wrecks.map(([x,z])=>[x,z,2.45])]
 for(const [x,z,angle] of craft)for(let offset=-4;offset<=4;offset+=2){
