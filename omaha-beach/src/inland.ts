@@ -1,4 +1,5 @@
 import { villageSolids } from './village-sites.js'
+import { registerPlant } from './cover.js'
 import { addFerns } from './fern.js'
 import { dressVillage } from './village-props.js'
 import * as T from 'three'
@@ -344,6 +345,8 @@ export async function hedgeCells(
     // Trim field thorns where their rows run through the village gardens.
     if (!tree && villages.some(([a,b]) => Math.hypot(x-a,z-b) < 34)) scale *= 0.53
     place(tree, x, ground(x, z) - 0.2, z, yaw, scale)
+    // Hedges slow a runner pushing through; an oak's trunk blocks.
+    registerPlant(x, z, tree ? 0.34 * scale : 1.05 * scale, tree)
   }
   for (let u = -306; u < 240; u += 51) {
     await pace()

@@ -3,7 +3,7 @@ import { loadFlora } from './foliage.js'
 import './style.css'
 import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
 import * as T from 'three'
-import { Run, route, sectors, center, blastKick, cameraPitch, recoilKick, settleRecoil, spreadCone } from './run.js'
+import { Run, route, sectors, center, blastKick, cameraPitch, recoilKick, settleRecoil, spreadCone, stanceFor } from './run.js'
 import { aidPost, ledger, beachExits, roads, villages } from './inland-layout.js'
 import { coast, ground } from './coast.js'
 
@@ -154,6 +154,8 @@ class Landing extends Scene<State, undefined> {
     const held = (key: string) => Number(keys.has(key))
     if (input.justPressed('Enter') && !this.playing) button.click()
     const r = this.run
+    // Depth, wading and hill speed read the real terrain.
+    r.ground ??= ground
     if (this.playing && input.justPressed('KeyM')) this.map = !this.map
     if (this.playing && input.justPressed('KeyP')) this.playing = false
     // Escape releases the browser's pointer lock. Pause with it instead of running blind.
@@ -178,7 +180,7 @@ class Landing extends Scene<State, undefined> {
       if (!this.map) {
         if (input.justPressed('crouch')) this.posture = this.posture === 'crouch' ? 'stand' : 'crouch'
         if (input.justPressed('prone')) this.posture = this.posture === 'prone' ? 'stand' : 'prone'
-        r.stance = input.pressed('duck') ? 'crouch' : this.posture
+        r.stance = stanceFor(this.posture, input.pressed('duck'))
       }
       const look = input.vector('aim')
       // Ignore the menu click and a possible cursor warp as pointer lock takes effect.
@@ -396,6 +398,8 @@ class Landing extends Scene<State, undefined> {
     labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
     const stamina = document.querySelector('progress')!
     if (stamina.value !== r.energy) stamina.value = r.energy
+    // The property does not update the value attribute, so the warning colour keys off a class.
+    stamina.classList.toggle('low', r.energy < 0.2)
     ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.0015 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.0095, 0.0042, T.MathUtils.smoothstep(height, 15, 27))
     this.tick(
       this.clock,
@@ -403,7 +407,7 @@ class Landing extends Scene<State, undefined> {
       !this.map && r.status !== 'Delivered' && !pose,
       moving,
       r.stance === 'stand' && input.pressed('sprint') && r.energy > 0 && !r.recover,
-      r.z > 4,
+      r.depth > 0.25,
       this.focus,
       Math.max(this.lean, this.reading, this.aiding, Math.min(1,r.refillTime*5,(1.25-r.refillTime)*5)*.48),
       this.shotAge,

@@ -25,7 +25,8 @@ test('footsteps follow the floor and shelter fades outdoor loops independently o
   const outside=fire.volume
   const run={x:0,z:12,gait:2,step:0}
   function step(x,z){
-    Object.assign(run,{x,z})
+    // The runner reports water depth from the terrain.
+    Object.assign(run,{x,z,depth:z>2?.4:0})
     sound.move(1,run,0)
     return played.at(-1)
   }

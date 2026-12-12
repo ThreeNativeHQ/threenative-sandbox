@@ -330,8 +330,8 @@ main:has(#brief[hidden]):has(#atlas[hidden]) {
 }
 progress::-webkit-progress-bar { background:#10141670 }
 progress::-webkit-progress-value { background:#4e8166 }
-progress[value^="0.1"]::-webkit-progress-value,
-progress[value^="0.0"]::-webkit-progress-value { background:#ab3942 }
+progress.low::-webkit-progress-value { background:#ab3942 }
+progress.low::-moz-progress-bar { background:#ab3942 }
 #supply { right:9.5%; text-align:right }
 #supply span { font-size:2.8em; line-height:1; font-weight:300; display:inline-block; transform:scaleX(.8) }
 #supply sup { vertical-align:top; font-size:1.08em; line-height:1.6 }

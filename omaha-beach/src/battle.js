@@ -1,4 +1,5 @@
 import { bunkers, villages } from './inland-layout.js'
+import { drag } from './cover.js'
 
 const beachCount = 33
 export const crossingEnd = 11
@@ -33,6 +34,10 @@ function soldier(_, i) {
     until: 0,
     duck: 0,
     downAt: 0,
+    sx: 0,
+    sz: 0,
+    stride: 0,
+    planned: 0,
     /** @type {number[] | undefined} Launch velocity of the fall, m/s. */
     hit: undefined,
     side: i % 2 ? 1 : -1,
@@ -273,12 +278,16 @@ export class Battle {
       const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
       t.yaw += Math.max(-7 * dt, Math.min(7 * dt, turn))
       if (!moving) continue
-      const speed = t.mode === 'evade' ? 3.6 : action === 'Run' ? 2.45 : 1.25
+      const speed = (t.mode === 'evade' ? 3.6 : action === 'Run' ? 2.45 : 1.25) * drag(t.x, t.z)
       const distance = dt * speed * Math.max(0.3, Math.cos(turn))
+      t.sx = t.x
+      t.sz = t.z
       t.x -= Math.sin(t.yaw) * distance
       t.z -= Math.cos(t.yaw) * distance
       // Two steps per cycle, matched to the planted boots' travel in each clip.
-      t.phase += distance * 2 * Math.PI / (action === 'Walk' ? 1.1 : 1.9)
+      t.stride = action === 'Walk' ? 1.1 : 1.9
+      t.planned = distance
+      t.phase += distance * 2 * Math.PI / t.stride
     }
   }
 }

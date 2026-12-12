@@ -69,7 +69,7 @@ export async function soundscape(bus:AudioBus) {
       const footfall=Math.floor(run.gait)
       if(Math.floor(gait)===footfall) return
       const rug=room && inside(room.rugBounds)
-      const clips=room || trenchDepth(x,z)>0 ? wood : z>2 ? water : z>-60 ? sand :
+      const clips=room || trenchDepth(x,z)>0 ? wood : run.depth>0.05 ? water : z>-60 ? sand :
         z>-67 || isRoad(x,z) ? gravel : grass
       const volume=rug?.11:clips===gravel?.33:clips===water?.37:.23
       bus.play(clips[footfall%2],{volume,detune:Math.sin(run.gait*19)*148-(rug?280:0)})

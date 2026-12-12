@@ -55,6 +55,14 @@ export const bunkers = Array.from({ length: 9 }, (_, index) => {
 export const seawall = [-1, 1].flatMap((side) =>
   Array.from({ length: side > 0 ? 40 : 43 }, (_, i) => [side * (5.15 + i * 3.1), -63 + Math.sin(i * 0.5) * 0.66, i])
     .filter(([x, z]) => exitDistance(x, z) >= 5.5))
+// Loose wire and fence on the sand and along the sea wall: [x, z, yaw].
+export const beachWire = [
+  [-12, -2, 0.55], [9, -14, -0.42], [26, -24, 0.22], [-18, -38, 1.1], [33, -54, -0.5], [-42, -17, -0.7],
+  ...seawall.flatMap(([x, z, i]) => [
+    ...(i % 4 === 2 && exitDistance(x, z) > 7 ? [[x, z - 0.65, 0.08 * Math.sign(x)]] : []),
+    ...(i % 6 === 1 ? [[x, z + 2.9, 0.1 * i]] : []),
+  ]),
+]
 // Belts of concertina on pickets across the bluff face: one at mid height, one under the casemates.
 // The first row is the tangled mass along the bluff toe, just behind the timber wall.
 export const wireBelts = [[-66.6, 3.1], [-74, 0], [-91, 1.7]]

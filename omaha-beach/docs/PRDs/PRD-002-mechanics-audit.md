@@ -21,8 +21,8 @@ Source: `docs/mechanics-audit-2026-12-12.md`. Each fix has a red-green test in `
 - [x] 2.5 Ragdoll impulse input, obstacle collision, water drag, velocity sleep, dropped rifle, culling and shadows. The `DrawCall_0_Defender` branch stays: `public/local/defender.glb` uses it.
 
 ## Tier 3 — movement, AI, HUD, audio
-- [ ] 3.1 Collision for seawall, sandbags, wire belts (with gaps), hedgerows, rubble.
-- [ ] 3.2 Duck keeps prone, no prone in deep water, shared water depth, low-stamina class, sprint rules, two-pass avoid, corpses do not block.
+- [x] 3.1 Cover drag in `src/cover.js`: sea wall 0.35, wire belts and beach wire 0.3 (same gaps as the renderer), hedges 0.45, rubble 0.6. Oak trunks block. Sandbags stay walk-over: they are knee-high.
+- [x] 3.2 Duck keeps prone, no prone past 0.3 m of water, `Run.depth` from the terrain feeds wading speed, wading cue and footsteps, low-stamina class, uphill speed loss, shuffle while using, two-pass avoid, corpses do not block, shared runner-soldier shove, stride from accepted travel. Smooth aid decay rejected: `tests/run.mjs` locks 72 uninterrupted ticks by design.
 - [ ] 3.3 AI gunfire with flashes, sound and hits, thrown grenades, turret aim and cannon sound.
 - [ ] 3.4 Outer sectors get their own squad and shelling.
 - [ ] 3.5 HUD and audio: copied toast, note without Q, table distance, aid pose, radio fallback, kit cue, resume volume, shock bearing, map arrow lock, beach restart.

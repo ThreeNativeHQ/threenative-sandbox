@@ -1,4 +1,4 @@
-import { bunkerBerm, exitDistance, seawall, trenches, trenchSpacing, wireBelts, wireContour } from './inland-layout.js'
+import { beachWire, bunkerBerm, exitDistance, seawall, trenches, trenchSpacing, wireBelts, wireContour } from './inland-layout.js'
 import { inRock } from './rocks.js'
 import * as T from 'three'
 import { lodChainOf, type ICtx } from '@threenative/core'
@@ -130,14 +130,7 @@ export async function fortifications(
     crate(side * 3.1, 16.97, -90.7, 0.2 * side)
     drum(side * 2.2, 16.95, -90.6, side * 1.2)
   }
-  for (const [x, z, a] of [
-    [-12, -2, 0.55],
-    [9, -14, -0.42],
-    [26, -24, 0.22],
-    [-18, -38, 1.1],
-    [33, -54, -0.5],
-    [-42, -17, -0.7],
-  ]) {
+  for (const [x, z, a] of beachWire.slice(0, 6)) {
     for (const place of [wire, fence]) place(x, ground(x, z) - 0.08, z, a)
   }
   // Belts of concertina on pickets follow the contours: a mass along the toe, one across the face, one under the casemates.

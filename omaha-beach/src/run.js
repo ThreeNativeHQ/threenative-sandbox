@@ -1,5 +1,6 @@
 import { Box3, Ray, Vector3 } from 'three'
 import { avoidRocks, rocks } from './rocks.js'
+import { drag, avoidTrunks } from './cover.js'
 import { exitDistance, aidPost, supplyTurn, bunkers, ledgerRoom, familyNotes, solids as buildings, seawall, graves, churchyard, rooms, market } from './inland-layout.js'
 import { carts, wells, benches, walls as yardWalls } from './village-sites.js'
 import { Battle, crossingEnd } from './battle.js'
@@ -227,6 +228,10 @@ export class Run {
   status = 'Running'
   energy = 1
   shock = 0
+  /** @type {((x: number, z: number) => number) | undefined} Terrain height, supplied by the scene. Without it, the surf line stands in for depth. */
+  ground = undefined
+  /** Water depth at the runner, metres. */
+  depth = 0
   /** Where the loudest recent blast came from, for the shock bearing. */
   shockFrom = [0, 0]
   /** Ground-control lockout after a blast shove, in seconds. */
@@ -363,10 +368,25 @@ export class Run {
       this.status = 'Time expired'
       return
     }
+    // Water depth from the terrain when the scene supplies it; the old surf line otherwise.
+    this.depth = this.ground ? Math.max(0, -this.ground(this.x, this.z)) : this.z > 2 ? 0.25 : 0
+    // Too deep to lie down: the runner stays crouched with his head above the surf.
+    if (this.stance === 'prone' && this.depth > 0.3) this.stance = 'crouch'
     const fast = this.stance === "stand" && sprint && this.energy > 0 && !this.recover && !!(dx || dz)
     this.energy = Math.max(0, Math.min(1, this.energy + dt * (fast ? -0.18 : 0.09)))
+    // Wading scales speed from 1 down to 0.5 at 1.2 m deep (Enemy Territory's water level rule).
+    const wade = this.ground ? 1 - 0.5 * Math.min(1, this.depth / 1.2) : this.z > 6 ? 0.68 : 1
+    // Uphill grades past 0.25 cost speed, down to 45 %.
+    let climb = 1
+    if (this.ground && (dx || dz)) {
+      const n = Math.hypot(dx, dz), ux = dx / n, uz = dz / n
+      const grade = (this.ground(this.x + ux * 0.5, this.z + uz * 0.5) - this.ground(this.x - ux * 0.5, this.z - uz * 0.5))
+      climb = Math.max(0.45, Math.min(1, 1 - 0.9 * (grade - 0.25)))
+    }
+    // Giving aid or using an object while held keeps the runner to a shuffle.
+    const busy = aidHeld && (this.patient || this.prompt) ? 0.35 : 1
     // Cap the whole velocity change so a diagonal gets the same 100 ms start as a straight run.
-    const speed = (fast ? 7 : this.stance === 'prone' ? 1.05 : this.stance === 'crouch' ? 2.1 : 3.8) * (this.z > 6 ? 0.68 : 1)
+    const speed = (fast ? 7 : this.stance === 'prone' ? 1.05 : this.stance === 'crouch' ? 2.1 : 3.8) * wade * climb * busy * drag(this.x, this.z)
     const scale = speed / Math.max(1, Math.hypot(dx, dz))
     const ax = dx * scale - this.vx, az = dz * scale - this.vz
     // During a blast lockout only air control applies: a tenth of the ground acceleration.
@@ -380,8 +400,12 @@ export class Run {
     this.x = Math.max(-edge, Math.min(edge, nextX))
     this.z = Math.max(-301, Math.min(28, nextZ))
     this.battle.advance(dt, this)
-    avoid(this, this.battle.tanks)
-    avoidRocks(this)
+    // Two passes, so a boulder's push cannot leave the runner inside a hull or a wall.
+    for (let pass = 0; pass < 2; pass++) {
+      avoid(this, this.battle.tanks)
+      avoidRocks(this)
+      avoidTrunks(this)
+    }
     // The separation vector points out of cover. Keep only motion along or away from it.
     const nx = this.x - nextX, nz = this.z - nextZ
     const inward = this.vx * nx + this.vz * nz
@@ -392,7 +416,7 @@ export class Run {
     }
     // Camera and footfalls use accepted travel so pushing into cover stays quiet.
     const distance = Math.min(speed * dt, Math.hypot(this.x - startX, this.z - startZ))
-    this.gait += distance / (fast ? 1.88 : this.z > 6 ? 1.25 : 1.52)
+    this.gait += distance / (fast ? 1.88 : wade < 0.9 ? 1.25 : 1.52)
     const amplitude = Math.min(1, distance / Math.max(0.001, dt * 3.8)) * (fast ? 0.041 : 0.027)
     this.bob += (amplitude - this.bob) * (1 - Math.exp(-14 * dt))
     const patient = aidHeld && this.patient
@@ -407,9 +431,23 @@ export class Run {
     for (const [i, t] of troops.entries()) {
       if (t.down) continue
       avoid(t, this.battle.tanks)
-      for (let j = 0; j < i; j++) separate(t, troops[j].x, troops[j].z, 0.68)
+      for (let j = 0; j < i; j++) if (!troops[j].down) separate(t, troops[j].x, troops[j].z, 0.68)
+      // Runner and soldier share the shove: neither bowls the other across the beach.
+      const bx = t.x, bz = t.z
       separate(t, this.x, this.z, 1.15)
+      const px = (t.x - bx) / 2, pz = (t.z - bz) / 2
+      t.x -= px
+      t.z -= pz
+      this.x -= px
+      this.z -= pz
       avoidRocks(t)
+      avoidTrunks(t)
+      // The stride follows accepted travel, so a soldier held by cover does not run in place.
+      if (t.stride) {
+        const accepted = Math.hypot(t.x - t.sx, t.z - t.sz)
+        t.phase -= (Math.max(0, t.planned - accepted) * 2 * Math.PI) / t.stride
+        t.planned = 0
+      }
     }
     if (this.needsCourier) return
     const [x, z] = this.route[this.step]
@@ -478,4 +516,9 @@ export function settleRecoil(punch, dt) {
 export function spreadCone(stance, focus, speed, sprinting) {
   const posture = stance === 'prone' ? 0.5 : stance === 'crouch' ? 0.7 : 1
   return (0.0015 + 0.0025 * speed + (sprinting ? 0.02 : 0)) * posture * (1 - 0.6 * focus)
+}
+
+/** Posture while the duck key is held: it crouches a standing runner and leaves a prone one down. */
+export function stanceFor(posture, duck) {
+  return duck && posture !== 'prone' ? 'crouch' : posture
 }

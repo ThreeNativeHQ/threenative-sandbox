@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { benches, carts, walls, wells } from './village-sites.js'
+import { benches, carts, rubble, walls, wells } from './village-sites.js'
 
 export function dressVillage(
   group: T.Group,
@@ -118,12 +118,7 @@ export function dressVillage(
   const chunk = batch(new T.IcosahedronGeometry(0.59), masonry)
   let seed = 194406
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  for (const [x, z, radius] of [
-    [-125, -203, 2.15], [20.4, -239.5, 2.32], [24.9, -239.5, 1.1],
-    [0.98, -235.43, 0.92], [9.42, -235.43, 0.86], [131.55, -174.9, 1.35],
-    [115.2, -181.4, 0.67], [-112, -213.5, 1.2], [14.2, -219.75, 0.95],
-    [135.4, -196.56, 2.27], [139.6, -196.56, 1.22],
-  ]) {
+  for (const [x, z, radius] of rubble) {
     for (let i = 0; i < 46 * radius; i++) {
       const dx = (rand() * 2 - 1) * radius, dz = rand() ** 2 * radius * 0.81
       const heap = radius > 2 && Math.abs(dx) + dz < 1.45

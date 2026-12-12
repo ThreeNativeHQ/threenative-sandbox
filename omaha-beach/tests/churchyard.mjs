@@ -77,6 +77,8 @@ test('all four side roads stay clear from the shingle to the crest', async () =>
     const run = new Run()
     run.z = -51
     run.x = x + slope * (z - run.z)
+    // Static cover only: soldiers in the draw share a shove with the runner.
+    for (const t of run.battle.troops) t.down = true
     for (let tick = 0; tick < 1300 && run.z > -103; tick++) {
       run.advance(1/60, slope, -1)
       assert.ok(Math.abs(run.x - x - slope * (z - run.z)) < .3, 'collision at ' + [run.x,run.z])
