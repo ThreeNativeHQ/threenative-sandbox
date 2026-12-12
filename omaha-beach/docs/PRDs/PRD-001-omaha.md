@@ -297,3 +297,13 @@ The first inspection test caught the closed book. The reviewer could read the re
 Chrome DevTools run 183 at 1440 × 810 on NVIDIA Turing averaged 80.9 FPS at the surf, 78.7 at the lookout, 100.4 in the village and 90.9 at the church. The four views drew 1.02–2.81 million triangles and 130–399 calls per frame. Frame times at the 95th percentile were 39.6–42.6 ms. The low-draw control measured 18.6–19.4 ms. Both exceeded 16.67 ms.
 
 The western playtest 182 and eastern playtest 184 completed the route, timeout, restart and pause checks. The reviewer confirmed both jambs were clear in 184. All 45 tests passed. The production build passed with bundler warnings. The local gallery decoded 96 stills plus 24 effect frames.
+
+## Saint-Laurent street views
+
+Selected closed farmhouses now show gathered linen behind reflected clouds. The curtain projection accounts for a 17 cm gap behind the glass. The two walkable interiors keep their actual window openings. Gable windows now have sills and frames. Local contact shading sits behind closed shutters, doors and eaves.
+
+The first shadow pass extended beyond the roof. Trimming the shading to the masonry restored the 500 × 72 sky and chimney crop pixel for pixel against the original view. Independent review passed shadow attachment and the change in curtain position across three angles. After refining the hem, a 25-frame lateral sweep moved the tracked fabric edge by 27–28 pixels at each 10 cm step.
+
+Before the final hem refinement, Chrome profile 190 averaged 85.1 FPS at the surf, 83.6 at the lookout, 99.5 in the village and 94.5 at the church. The 95th percentile took 38.9–42.0 ms. Low-draw control frames took 18.3–18.7 ms at the same percentile. The village drew 189 calls per frame, up from 187 in profile 183.
+
+The western keyboard route, delivery, pause, timeout and restart passed on run 192. All 45 tests and the production build passed with the existing bundler warnings. The local gallery played the sweep and decoded all 104 stills, ten blast frames and 14 spray frames.

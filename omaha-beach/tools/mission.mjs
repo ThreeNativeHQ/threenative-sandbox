@@ -253,6 +253,9 @@ try {
         return matrix.elements[13] + face * matrix.elements[5] / 2
       })
     }
+    const shade = inland.children.filter(o => o.material?.name === 'Facade contact')
+    if (!shade.length || shade.some(o => o.castShadow || o.material.depthWrite))
+      throw Error('Facade shading must stay out of the shadow and depth buffers')
     const floor = levels('Cottage floor', 1)
     return levels('Cottage rug', -1).map((bottom, i) => bottom - floor[i])
   })

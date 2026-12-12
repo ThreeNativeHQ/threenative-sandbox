@@ -418,15 +418,36 @@ export async function inland(
   const glazing = new MeshStandardNodeMaterial({ roughness: 0.21, metalness: 0.36 })
   // Old panes warp the reflected cloud layer. Dust and recess shade collect at their edges.
   const grit = texture(render, face.mul(0.54)).r
+  // Slightly different angles and putty shadows distinguish the six panes in each sash.
+  const cell = uv().mul(vec2(2, 3))
+  const pane = cell.fract()
+  const bevel = pane.min(pane.oneMinus()).sub(0.04).smoothstep(0, 0.12)
+  const warp = cell.floor().dot(vec2(8.6, 3.1)).sin().mul(0.021)
   const ray = reflect(p.sub(cameraPosition).normalize(), n)
   const sky = texture(
     scene.environment!,
-    equirectUV(vec3(ray.x, ray.y.add(grit.mul(0.16)), ray.z).normalize()),
+    equirectUV(vec3(ray.x, ray.y.add(grit.mul(0.16)).add(warp), ray.z).normalize()),
   ).rgb
   const edge = uv().oneMinus().min(uv())
   const reveal = edge.x.min(edge.y).smoothstep(0, 0.16)
   const shine = ray.y.smoothstep(-0.05, 0.45).mul(0.36).add(0.048)
-  glazing.emissiveNode = sky.mul(shine).mul(reveal.mul(0.7).add(0.3)).mul(grit.add(0.56))
+  const reflection = sky.mul(shine).mul(bevel.x.mul(bevel.y).mul(0.43).add(0.57))
+    .mul(reveal.mul(0.7).add(0.3)).mul(grit.add(0.56))
+  glazing.emissiveNode = reflection
+  // Project through the glass to linen hanging 17 cm behind it. Keep the sky on the pane.
+  const draped = new MeshStandardNodeMaterial({ roughness: 0.29, metalness: 0.25 })
+  const eye = cameraPosition.sub(p).normalize()
+  const offset = vec2(eye.dot(vec3(0, 1, 0).cross(n)), eye.y).div(eye.dot(n).max(0.14))
+  const cloth = uv().sub(offset.mul(vec2(0.147, 0.11)))
+  const gather = cloth.y.sub(0.36).pow2()
+  const fold = cloth.x.add(gather.mul(0.18)).mul(83)
+  const pleats = fold.sin().mul(0.26).add(fold.mul(2.13).sin().mul(0.11)).add(0.62)
+  const openingWidth = cloth.x.sub(0.47).abs().add(gather.mul(0.41))
+  const hem = cloth.y.add(fold.sin().mul(0.004)).sub(0.072)
+  const backdrop = openingWidth.smoothstep(0.243, 0.26).mul(pleats)
+    .mul(hem.smoothstep(-0.006, 0.006)).mul(hem.smoothstep(0.018, 0.026).mul(0.29).add(0.71)).mul(cloth.y.smoothstep(0.76, 1.08).oneMinus())
+  const net = backdrop.mul(reveal).mul(grit.mul(1.4).add(0.7)).mul(vec3(0.14, 0.108, 0.074))
+  draped.emissiveNode = reflection.mul(0.73).add(net)
   const ashlar = new MeshStandardNodeMaterial({ roughness: 0.84 })
   ashlar.colorNode = lime.mul(rubble.r.mul(1.13).add(1.1)).mul(scorched)
   ashlar.normalNode = normalMap(texture(stoneN, stoneUV), vec2(0.34))
@@ -435,6 +456,7 @@ export async function inland(
     plaster = block.clone(),
     roof = block.clone(),
     panes = block.clone(),
+    curtained = block.clone(),
     joinery = block.clone(),
     trim = block.clone()
   // Keep the formwork grain at the same scale across the slab, soffit and reveals.
@@ -463,6 +485,7 @@ export async function inland(
     [spire, shingles],
     [joinery, boards],
     [panes, glazing],
+    [curtained, draped],
     [foundation, cast],
     [trim, ashlar],
     [corner, ashlar],
@@ -531,6 +554,12 @@ export async function inland(
   const shade = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x100a05 })
   shade.opacityNode = radius.smoothstep(0.14, 0.5).oneMinus().mul(0.78)
   finishes.set(contact, shade)
+  // Local contact shadows under projecting joinery. Keep the open cottage bays clear.
+  const recess = new T.PlaneGeometry()
+  const occlusion = new MeshBasicNodeMaterial({ name: 'Facade contact', transparent: true, depthWrite: false, color: 0x130f09 })
+  const falloff = edge.x.smoothstep(0, 0.19).mul(edge.y.smoothstep(0, 0.18))
+  occlusion.opacityNode = falloff.pow2().mul(stain.mul(0.32).add(0.45))
+  finishes.set(recess, occlusion)
   // Light from the side windows rakes across worn limewash above the stone plinth.
   const lining = block.clone()
   const limewash = new MeshStandardNodeMaterial({ roughness: 0.95 })
@@ -853,6 +882,9 @@ export async function inland(
       }
       piece(x, y + h - 0.18, edge, w * 2 + 0.55, 0.18, 0.48, 0x6c6051, 0, joinery)
       piece(x, y + h - 0.36, edge, w * 2 + 0.19, 0.12, 0.35, 0xafa999)
+      const shadeBay = (cx: number, cy: number, width: number, height: number) =>
+        piece(cx, cy, edge + sign * 0.012, width, height, 1, 0xffffff, 0, recess, sign < 0 ? Math.PI : 0)
+      shadeBay(x, y + h - 0.48, w * 2, 0.96)
       // Fascia shadow and weathered drainpipe with iron retaining straps.
       piece(x, y + h - 0.3, edge + sign * 0.22, w * 2 + 0.42, 0.105, 0.14, 0x3f3d38, 0, joinery)
       const pipe = x + sign * (w - 0.43)
@@ -868,14 +900,20 @@ export async function inland(
             if (bay === 0) continue
             const mid = x - 0.36 * w, half = level ? 0.66 : 1.32
             const cy = y + (level ? 4.53 : 1.38), height = level ? 1.48 : 2.76
+            shadeBay(mid, cy - 0.03, half * 2 + 1.58, height + 1.57)
             piece(mid, cy + height / 2 + 0.12, edge + sign * 0.1,
               half * 2 + 0.52, 0.24, 0.38, 0x8e7258, 0, joinery)
             for (const side of [-1, 1]) {
               const at = mid + side * half / 2
               piece(mid + side * (half + 0.09), cy, edge + sign * 0.09, 0.18, height, 0.32, sill, 0, corner)
               piece(at, cy, edge + sign * 0.068, half - 0.018, height, 0.14, 0x926345, 0, joinery)
-              for (const row of [-1, 1])
-                piece(at, cy + row * height * 0.32, edge + sign * 0.15, half, 0.092, 0.052, 0x3e3731, 0, joinery)
+              for (const row of [-1, 1]) {
+                const strap = cy + row * height * 0.32
+                piece(at + side * half * 0.08, strap, edge + sign * 0.15, half * 0.85, 0.092, 0.052, 0x564a3e, 0, joinery)
+                for (const stud of [-0.23, 0.39])
+                  piece(at + side * half * stud, strap, edge + sign * 0.178, 0.041, 0.041, 0.033, 0x887764, 0, joinery)
+              }
+              if (!level) piece(mid + side * 0.128, cy - 0.1, edge + sign * 0.162, 0.057, 0.28, 0.08, 0x645246, 0, joinery)
             }
             continue
           }
@@ -888,6 +926,7 @@ export async function inland(
           const frame = broken ? 0x483629 : 0xeadfc9
           const open = room && level === 0
           if (open && door && sign < 0) continue
+          if (!open) shadeBay(cx, cy, door ? 2.51 : Math.min(2.94, w * 0.7), door ? 3.9 : 3.04)
           if (!open) piece(
             cx,
             cy,
@@ -897,7 +936,7 @@ export async function inland(
             0.11,
             door ? 0xad8263 : broken ? (level ? 0xffffff : 0xcba890) : glass,
             0,
-            door ? joinery : broken ? breach : panes,
+            door ? joinery : broken ? breach : Math.sin(cx * 2.3 + z + level) > -0.3 ? curtained : panes,
           )
           piece(cx, top + 0.105, out(0.12), 1.63, 0.21, 0.44, sill, 0, corner)
           piece(cx, top - 0.018, out(0.112), 1.17, 0.042, 0.13, 0x524b40, 0, joinery)
@@ -942,7 +981,15 @@ export async function inland(
           }
         }
       }
-      piece(x + sign * w, y + h + 0.55, z, 0.15, 1.1, 0.71, glass, 0, panes)
+      const end = x + sign * w, loft = y + h + 0.62
+      piece(end, loft, z, 0.15, 0.96, 0.71, glass, 0, panes)
+      for (const side of [-1, 1]) {
+        piece(end + sign * 0.08, loft, z + side * 0.38, 0.19, 0.98, 0.084, 0x836f57, 0, joinery)
+        piece(end + sign * 0.09, loft + side * 0.53, z, 0.28, 0.12, 1.02, sill, 0, corner)
+      }
+      piece(end + sign * 0.09, loft, z, 0.043, 0.96, 0.038, 0xb5a690, 0, trim)
+      for (const offset of [-0.16, 0.16])
+        piece(end + sign * 0.09, loft + offset, z, 0.043, 0.034, 0.69, 0xb5a690, 0, trim)
     }
     if (!nave) {
       const cx = x + w - 0.82
@@ -1206,7 +1253,7 @@ export async function inland(
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, new T.Color(tint))
     })
-    mesh.castShadow = mesh.receiveShadow = geo !== contact && geo !== flame
+    mesh.castShadow = mesh.receiveShadow = geo !== contact && geo !== recess && geo !== flame
     group.add(mesh)
   }
   dressVillage(group, ground, props.scene, boards, masonry)

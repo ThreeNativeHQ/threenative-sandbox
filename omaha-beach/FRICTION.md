@@ -11,3 +11,5 @@ The sand stretches nonuniformly along X. A uniform Heightfield cannot reproduce 
 `Joint3D` needs a separate physics context. `measureBodyCapsules` and `SoftBody3D` target cloth. The bone layout, ground contact and settling poses in `src/ragdoll.ts` depend on the two local Blender rigs. The game keeps those visual decisions and verifies their limits in `tests/ragdoll.mjs`.
 
 `InstancedModel` partitions repeated props, but the stretched terrain and sea in `src/beach.js` are continuous strips. Their visible index ranges depend on this map's row order. The same camera check uses Three.js boxes for static cliff and hedge meshes whose enclosing spheres include large areas of empty space. `tests/stone.mjs` covers the turn back offshore.
+
+The manifest offers GTAO for scene-wide contact shadows. The window problem also needs an apparent gap between fabric and reflected sky. `src/inland.ts` keeps that projection and the shading under farmhouse trim local to the village materials, avoiding an extra screen pass. `tools/mission.mjs` checks that the shading leaves the depth and shadow buffers alone.
