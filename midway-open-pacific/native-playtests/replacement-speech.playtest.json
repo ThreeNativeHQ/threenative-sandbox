@@ -90,6 +90,15 @@
       "label": "second-deck",
       "waitTicks": 600,
       "release": true
+    },
+    {
+      "label": "general-quarters-heard",
+      "waitForResource": {
+        "id": "state",
+        "path": "spoken",
+        "gte": 2
+      },
+      "timeoutMs": 60000
     }
   ],
   "assert": {
