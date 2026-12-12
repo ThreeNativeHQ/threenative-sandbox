@@ -12,6 +12,7 @@
  */
 import type { IBattleStatus, IReport } from "../sim/battle.js";
 import type { IReserve } from "../sim/recovery.js";
+import type { IDamageState } from "../sim/damage.js";
 import type { WreckMarker } from "../sim/rescue.js";
 import type { ISortie } from "../sim/sortie.js";
 
@@ -45,6 +46,9 @@ export interface IPlayerView extends IAircraftView {
   autopilot: boolean;
   bombs: number;
   brakes: boolean;
+  /** The aircraft's component damage; absent on an aircraft that never took a hit record. */
+  damage?: IDamageState;
+  engineCut?: boolean;
   flapPos: number;
   fuel: number;
   gear: boolean;

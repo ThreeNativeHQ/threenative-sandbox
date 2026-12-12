@@ -1,6 +1,6 @@
 /** Local component damage and contact-only wheel dynamics. No renderer dependency. */
 import { clamp, TAU } from "./math.js";
-import type { IFlightState } from "@threenative/core";
+import type { IFlightQuaternion } from "@threenative/core";
 import type { IAircraft } from "./entities.js";
 
 export const DAMAGE_ZONES = ["engine", "leftWing", "rightWing", "tail", "fuselage"] as const;
@@ -28,6 +28,30 @@ export interface IDamageState {
   fuselage: IDamagePart;
 }
 
+/** The two fields the damage read-outs take off an aircraft or its HUD copy. */
+export interface IDamageCarrier {
+  damage?: IDamageState;
+  engineCut?: boolean;
+}
+
+/** An aircraft's pose as the hit and damage maths read it. */
+export interface IPose {
+  x: number;
+  y: number;
+  z: number;
+  attitude?: IFlightQuaternion;
+  heading?: number;
+  pitch?: number;
+  roll?: number;
+}
+
+/** Where a segment first meets one of an aircraft's damage zones, as a fraction of the segment. */
+export interface IAircraftHit {
+  zone: DamageZone;
+  t: number;
+  point: { x: number; y: number; z: number };
+}
+
 export function initDamage(a: IAircraft): IDamageState {
   a.damage = Object.fromEntries(
     DAMAGE_ZONES.map((k) => [k, { integrity: 1, fire: 0, leak: 0 }]),
@@ -37,8 +61,12 @@ export function initDamage(a: IAircraft): IDamageState {
   return a.damage;
 }
 
-export function poseAxes(a: any): { r: any; u: any; f: any } {
-  let q = a.attitude;
+export function poseAxes(a: IPose): {
+  r: { x: number; y: number; z: number };
+  u: { x: number; y: number; z: number };
+  f: { x: number; y: number; z: number };
+} {
+  let q: IFlightQuaternion | undefined = a.attitude;
   if (!q) {
     const h = -(a.heading || 0) / 2;
     const p = (a.pitch || 0) / 2;
@@ -64,7 +92,7 @@ export function poseAxes(a: any): { r: any; u: any; f: any } {
   };
 }
 
-export function aircraftLocal(a: any, p: any): { x: number; y: number; z: number } {
+export function aircraftLocal(a: IPose, p: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
   const b = poseAxes(a);
   const x = p.x - a.x;
   const y = p.y - a.y;
@@ -76,7 +104,7 @@ export function aircraftLocal(a: any, p: any): { x: number; y: number; z: number
   };
 }
 
-export function aircraftWorld(a: any, p: any): { x: number; y: number; z: number } {
+export function aircraftWorld(a: IPose, p: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
   const b = poseAxes(a);
   return {
     x: a.x + b.r.x * p.x + b.u.x * p.y - b.f.x * p.z,
@@ -85,7 +113,11 @@ export function aircraftWorld(a: any, p: any): { x: number; y: number; z: number
   };
 }
 
-export function aircraftHit(a: any, start: any, end: any): any {
+export function aircraftHit(
+  a: IAircraft,
+  start: { x: number; y: number; z: number },
+  end: { x: number; y: number; z: number },
+): IAircraftHit | null {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const dz = end.z - start.z;
@@ -100,14 +132,14 @@ export function aircraftHit(a: any, start: any, end: any): any {
   const p = aircraftLocal(a, start);
   const q = aircraftLocal(a, end);
   const sx = a.airframe === "tbd" ? 1.19 : a.kind === "fighter" ? 0.82 : 1;
-  const zones: [string, number, number, number, number, number, number][] = [
+  const zones: [DamageZone, number, number, number, number, number, number][] = [
     ["engine", 0, 0, -3.2, 0.86, 0.85, 1.35],
     ["leftWing", -3.25, -0.1, -0.2, 3.18 * sx, 0.39, 1.3],
     ["rightWing", 3.25, -0.1, -0.2, 3.18 * sx, 0.39, 1.3],
     ["tail", 0, 0.18, 3.9, 2.27, 0.75, 1.0],
     ["fuselage", 0, 0.12, 0.1, 0.74, 0.98, 3.45],
   ];
-  let hit: any = null;
+  let hit: IAircraftHit | null = null;
   for (const [zone, cx, cy, cz, rx, ry, rz] of zones) {
     const x = (p.x - cx) / rx;
     const y = (p.y - cy) / ry;
@@ -136,12 +168,12 @@ export function aircraftHit(a: any, start: any, end: any): any {
 }
 
 export function applyAircraftHit(
-  a: any,
+  a: IAircraft,
   amount: number,
   zone: DamageZone = "fuselage",
   random: () => number = Math.random,
   incendiary = true,
-): any {
+): { zone: DamageZone; killed: boolean; fire: number; leak: number } | null {
   if (a.hp <= 0 || !Number.isFinite(amount) || amount <= 0) return null;
   const d = a.damage || initDamage(a);
   const part = d[zone] || d.fuselage;
@@ -167,7 +199,7 @@ export function applyAircraftHit(
   return { zone, killed: a.hp <= 0, fire: part.fire, leak: part.leak };
 }
 
-export function damageModifiers(a: any): {
+export function damageModifiers(a: IDamageCarrier): {
   power: number;
   lift: number;
   drag: number;
@@ -185,7 +217,7 @@ export function damageModifiers(a: any): {
   };
 }
 
-export function stepDamage(target: any, dt: number): any {
+export function stepDamage(target: IAircraft | ShipDamage, dt: number): ShipDamage | undefined {
   // A ship record and an aircraft record travel the same call site. The ship record carries a
   // `capacity` block and five functional zones; the aircraft record carries `damage` parts and hp.
   if (isShipDamage(target)) return stepShipDamage(target, dt);
@@ -216,7 +248,7 @@ export function stepDamage(target: any, dt: number): any {
   if (d.leftWing.integrity < 0.035 || d.rightWing.integrity < 0.035 || d.tail.integrity < 0.025) a.hp = 0;
 }
 
-export function damageSummary(a: any): string[] {
+export function damageSummary(a: IDamageCarrier): string[] {
   if (!a.damage) return [];
   const out: string[] = [];
   const names: Record<DamageZone, string> = {
@@ -231,22 +263,22 @@ export function damageSummary(a: any): string[] {
     if (d.fire > 0.06) out.push(`${names[key]} FIRE`);
     else if (d.integrity < 0.45) out.push(`${names[key]} DAMAGED`);
   }
-  if (["leftWing", "rightWing", "fuselage"].some((z) => a.damage[z].leak > 0.08)) out.push("FUEL LEAK");
+  if ((["leftWing", "rightWing", "fuselage"] as const).some((z) => a.damage![z].leak > 0.08)) out.push("FUEL LEAK");
   if (a.damage.engine.leak > 0.2) out.push("OIL LEAK");
   if (a.engineCut) out.push("ENGINE OFF");
   return out;
 }
 
-export function stepWheels(p: IFlightState, dt: number): void {
+export function stepWheels(p: IAircraft, dt: number): void {
   if (!Number.isFinite(dt) || dt <= 0) return;
-  const contact = (p as any).mode === "deck" || (p as any).mode === "arrest";
-  if (contact) (p as any).wheelOmega = Math.max(0, (p.deckSpeed || 0) / 0.35);
-  else if ((p as any).mode === "service") (p as any).wheelOmega = 0;
+  const contact = p.mode === "deck" || p.mode === "arrest";
+  if (contact) p.wheelOmega = Math.max(0, (p.deckSpeed || 0) / 0.35);
+  else if (p.mode === "service") p.wheelOmega = 0;
   else
-    (p as any).wheelOmega =
-      ((p as any).wheelOmega || 0) * Math.exp(-dt * ((p.gearPos ?? 1) < 0.65 ? 3.2 : 0.64));
-  if ((p as any).wheelOmega < 0.02) (p as any).wheelOmega = 0;
-  (p as any).wheelAngle = ((((p as any).wheelAngle || 0) + (p as any).wheelOmega * dt) % TAU + TAU) % TAU;
+    p.wheelOmega =
+      (p.wheelOmega || 0) * Math.exp(-dt * ((p.gearPos ?? 1) < 0.65 ? 3.2 : 0.64));
+  if (p.wheelOmega! < 0.02) p.wheelOmega = 0;
+  p.wheelAngle = (((p.wheelAngle || 0) + p.wheelOmega! * dt) % TAU + TAU) % TAU;
 }
 
 /**
@@ -332,7 +364,8 @@ export function initShipDamage(capacity: IShipCapacity): ShipDamage {
 }
 
 /** True only for a ship damage record; lets `stepDamage` serve the aircraft record unchanged. */
-export function isShipDamage(record: any): record is ShipDamage {
+export function isShipDamage(target: IAircraft | ShipDamage): target is ShipDamage {
+  const record = target as ShipDamage;
   return (
     !!record &&
     typeof record === "object" &&

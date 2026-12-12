@@ -6,7 +6,17 @@
 import { angleDelta, bearing, clamp, distance2, forward, localPoint } from "./math.js";
 import type { IShip } from "./entities.js";
 
-type Any = any;
+/** What the approach geometry reads off the aircraft; the HUD's player view carries the same. */
+export interface IPilot {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  speed: number;
+  mode: string;
+  gear: boolean;
+  vy?: number;
+}
 
 /**
  * The assisted-final envelope. These are the limits `assistRecovery` has always used, expressed
@@ -56,7 +66,7 @@ export const MANOEUVRE_RESERVE = 120;
 export type Phase = "none" | "transit" | "setup" | "groove" | "final";
 
 export interface IApproach {
-  carrier: Any;
+  carrier: IShip | null;
   phase: Phase;
   /** Where the autopilot should steer, and the altitude it should hold there. */
   point: { x: number; z: number };
@@ -108,7 +118,7 @@ export function recoveryDeck(ships: IShip[], p: { x: number; z: number }, minDec
  * The single assisted-final gate. `assistRecovery` and the HUD's "ready for L" cue both call this,
  * so the cue can never promise an approach the game will reject.
  */
-export function finalReady(p: Any, s: IShip): boolean {
+export function finalReady(p: IPilot, s: IShip | null): boolean {
   if (!s || s.sunk || p.mode !== "flight" || !p.gear) return false;
   const local = localPoint(p, s);
   const deck = deckDatum(s);
@@ -127,7 +137,7 @@ export function finalReady(p: Any, s: IShip): boolean {
  * Route, phase and the corrections a pilot can act on. Speed is reported as the aircraft's own
  * speed through the air — not a carrier-relative touchdown speed, which is a different number.
  */
-export function approach(p: Any, s: IShip): IApproach {
+export function approach(p: IPilot, s: IShip | null): IApproach {
   if (!s)
     return {
       carrier: null,
@@ -248,7 +258,7 @@ export function reserveEstimate(fuel: number, burnRate: number, route: number, g
 }
 
 /** Route still to fly: out to the astern setup point, then up the groove to the deck. */
-export function routeLength(p: Any, s: IShip): number {
+export function routeLength(p: IPilot, s: IShip | null): number {
   if (!s) return 0;
   const local = localPoint(p, s);
   if (local.forward < 0 && distance2(p, s) < SETUP.capture) return distance2(p, s);

@@ -1,11 +1,12 @@
 /** The live battle's entity records. They are plain objects mutated in place by the simulation. */
-import type { IFlightState } from "@threenative/core";
+import type { IFlightControls, IFlightState } from "@threenative/core";
 import type { AswState } from "./asw.js";
 import type { CarrierAir, DeckState } from "./carrier-ops.js";
 import type { IDamageState } from "./damage.js";
 import type { AircraftFlight } from "./flight.js";
 import type { ITaskOrder, FormationStation } from "./naval.js";
 import type { AssistState, IDetached, RescueState } from "./rescue.js";
+import type { ISpeechRequest } from "./radio-script.js";
 import type { ScoutAircraft, SearchSector } from "./scouting.js";
 import type { IStamp } from "./sortie.js";
 import type { SubState } from "./submarine.js";
@@ -125,17 +126,21 @@ export interface IHostileHit {
   time: number;
 }
 
-/** A hit in the ship's own frame, kept for persistent scars and fires. */
-export interface IImpact {
-  forward: number;
-  right: number;
-  height: number;
-  time: number;
+/** Who hit a ship, with what, and for how much. */
+export interface IImpactMeta {
   owner?: string | null;
   team?: string;
   weapon?: string;
   nearMiss?: boolean;
   damage?: number;
+}
+
+/** A hit in the ship's own frame, kept for persistent scars and fires. */
+export interface IImpact extends IImpactMeta {
+  forward: number;
+  right: number;
+  height: number;
+  time: number;
 }
 
 /**
@@ -214,6 +219,8 @@ export interface IAircraft extends IFlightState {
   nextDamageRadio?: number;
   recovered?: boolean;
   removed?: boolean;
+  wheelOmega?: number;
+  wheelAngle?: number;
 }
 
 /** The player's aircraft: built with every flight, gun and deck field the HUD and the deck run read. */
@@ -339,7 +346,7 @@ export interface IEffect {
   underwater: boolean;
   waterKind?: string;
   waterDepth?: number;
-  waterDirection?: number;
+  waterDirection?: { x: number; z: number };
   age: number;
   life: number;
 }
@@ -350,4 +357,87 @@ export interface IRadioLine {
   text: string;
   time: number;
   priority: boolean;
+}
+
+/** The effect's anchor: any world point, plus the water the event hit when it was on the sea. */
+export interface IEffectPoint {
+  x: number;
+  y?: number;
+  z: number;
+  waterKind?: string;
+  waterDepth?: number;
+  waterDirection?: { x: number; z: number };
+}
+
+/** What a sim event can carry. Every field is optional because each event type uses a few of them. */
+export interface IEventData {
+  text?: string;
+  priority?: boolean;
+  request?: ISpeechRequest;
+  distance?: number;
+  vel?: { x: number; y: number; z: number };
+  at?: { x: number; y: number; z: number };
+  material?: "deck" | "water" | "air" | "steel" | "underwater";
+  outcome?: string;
+  weapon?: string;
+  source?: string;
+  kind?: string;
+  duty?: string;
+  wire?: boolean;
+  phase?: string;
+  salvoes?: number;
+  state?: string;
+  damage?: number;
+  fragments?: boolean;
+  cue?: string;
+}
+
+/** One queued event for the scene to voice, flash or toast: `type` names it, the rest is its data. */
+export interface IGameEvent extends IEventData {
+  type: string;
+}
+
+/**
+ * Edge and cooldown state for voiced alerts. Most keys are one boolean per call ("r01"), set
+ * through `edge()` by name; the named fields are the few that hold something else.
+ */
+export interface IVoiceFlags {
+  [call: string]: boolean | number | string | undefined;
+  lastAttack?: number;
+  wingDamageNext?: number;
+  r19next?: number;
+  r04id?: string;
+}
+
+export interface IPoint3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** A moving thing to aim at: a position and, when it has one, its velocity. */
+export interface IAimPoint extends IPoint3 {
+  vx?: number;
+  vy?: number;
+  vz?: number;
+}
+
+/** What the player's controls hand the simulation each tick; a gunner seat sends the aim fields instead. */
+export interface IPilotInput extends IFlightControls {
+  aimYaw?: number;
+  aimPitch?: number;
+  fire?: boolean;
+  throttleUp?: boolean;
+  throttleDown?: boolean;
+}
+
+/** One pair of eyes that can file a report: a lookout, an aircraft or a floatplane. */
+export interface IObserver {
+  id: string;
+  x: number;
+  z: number;
+  altitude: number;
+  range: number;
+  delay: number;
+  scout?: boolean;
 }

@@ -598,7 +598,7 @@ export class Midway extends Scene<GameState, undefined> {
       this.tickTimes.step = performance.now() - stepStart;
       for (const e of b.events.splice(0)) {
         this.audio.event(e);
-        if (e.type === "notice") this.hud.toast(e.text);
+        if (e.type === "notice") this.hud.toast(e.text!);
         if (e.type === "damage") this.hud.hitFlash = 1;
       }
     }
@@ -903,7 +903,7 @@ export class Midway extends Scene<GameState, undefined> {
     if (!this.battle.selectLoadout(id)) {
       const notice = this.battle.events.at(-1);
       this.updateLoadoutUI(notice?.type === "notice" ? notice.text : undefined);
-      if (notice?.type === "notice") this.hud.toast(notice.text);
+      if (notice?.type === "notice") this.hud.toast(notice.text!);
       return;
     }
     this.world.setAirframe();
