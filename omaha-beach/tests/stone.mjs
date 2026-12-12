@@ -604,3 +604,15 @@ test('only deployed trench sections ship and repeated beach props have lighter d
     'Box019_Straight section_0', 'Box088_Right section_0', 'Box092_Floor section_0'
   ])
 })
+
+test('terrain scans ship only the geometry used by stoneBatch', async () => {
+  for (const name of ['sand_rocks_small_01', 'coast_rocks_05', 'coast_land_rocks_03', 'coastal_cliff_02']) {
+    const data = await readFile('public/' + name + '.glb')
+    const scan = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)))
+    assert.equal(scan.images?.length ?? 0, 0, name)
+    const part = scan.meshes[0].primitives[0]
+    assert.deepEqual(Object.keys(part.attributes), ['POSITION'])
+    assert.equal(scan.materials[part.material].name, name)
+    assert.ok(scan.accessors[part.indices].count > 0)
+  }
+})

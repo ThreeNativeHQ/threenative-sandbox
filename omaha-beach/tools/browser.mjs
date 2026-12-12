@@ -5,6 +5,7 @@ const browser = await chromium.launch({
   args: [
     '--enable-unsafe-webgpu',
     '--enable-features=Vulkan',
+    ...(process.argv.includes('--xvfb') ? ['--disable-vulkan-surface'] : []),
     '--disable-gpu-sandbox',
     '--ignore-gpu-blocklist',
     '--ozone-platform=x11',

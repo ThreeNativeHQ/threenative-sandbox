@@ -477,3 +477,11 @@ Before the change the test failed on the missing distant fence level. All 94 tes
 In alternating 1440×810 Chrome runs, baseline stationary beach rates were 25.35 and 24.75 FPS. The geometry change measured 24.92 and 25.03 FPS, then 24.72 with the shared vegetation cache. No measurable frame rate gain on the NVIDIA virtual display. 60 FPS remains unverified.
 
 Local keyboard playtest completed 10 objectives, timeout, restart and pause. Live version 557e0b66 passed movement, overview, pause and resume with no duplicate requests. Chrome reported 3.44 seconds to the button, 65.21 MB through the overview and 24.16 FPS on the beach. Deployed props, trench and main JS match the release files exactly.
+
+## Coastal geometry and WebGPU frame pacing
+
+The four Poly Haven scans had twelve embedded images even though stoneBatch reconstructs normals and applies the shared triplanar cliff material. The new test failed with three images on the first scan. All 20 stone checks now pass. The smaller files retain identical position and index bytes and node transforms. The typed Store build passed its public asset check. All four live files matched the build at deployment 6f6b69c5.
+
+Interleaved local production runs averaged 67.18 MB before and 56.02 MB after through the overview. Both builds measured about 60 browser callbacks per second while stationary with the Xvfb flag. The improvement is download size. Switching the presentation configuration changes the baseline. The private display previously limited a bare NVIDIA WebGPU colour clear to around 28 FPS. With Chromium's Vulkan presentation surface disabled the same control averaged 60.01 FPS at 1440×810. The NVIDIA WebGPU device stays active. This flag only affects diagnostic launches.
+
+The nine-view Store art profiler on Vite measured 57.44–60.13 main-camera FPS browser-paced on NVIDIA Turing at 1440×810. Church was lowest. Uncapped means ranged from 140.28 to 207.89, with p95 intervals up to 23.2 ms. The live build measured 59.20 stationary browser callbacks per second at the beach and 54.05 MB transferred with no duplicate requests. Real monitor performance and sustained 60 FPS are unverified. Independent review of all four screenshot pairs found no visible rock regression and flagged water contact at the squad's legs.

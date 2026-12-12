@@ -78,6 +78,8 @@ git show 6ff1ecc:omaha-beach/public/props.glb > /tmp/omaha-props-source.glb
 ../../threenative-engine/node_modules/.bin/tsx tools/beach-kit.mts /tmp/omaha-trench-source.glb /tmp/omaha-props-source.glb
 ```
 
+The four coastal scans use world-space stone shading. Run `../../threenative-engine/node_modules/.bin/tsx tools/stone.mts` to strip unused embedded images, UVs and normals from the originals in d6f31e1. The terrain pass rebuilds normals after seating the scans.
+
 ## Profiling
 
 With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs check` for headed WebGPU keyboard tests and screenshots in `~/Downloads/Omaha`. Run `tools/capture-lock.sh node tools/mission.mjs west --west` to exercise the Vierville branch. Add `--dog` or `--fox` to either run to start on that flank. Each flag selects the corresponding sector through the briefing screen.
@@ -85,6 +87,8 @@ With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs 
 Run `tools/capture-lock.sh node tools/profile.mjs` with Vite on 127.0.0.1 port 5319. This collects Chrome DevTools CPU profiles, heap usage, rendered geometry and frame intervals in an uncapped 1440×810 Vulkan window on a private virtual display. The ordinary mission test leaves display synchronization enabled. Append `--paced` to the profiler command to keep browser pacing enabled.
 
 For a second timing pass without CPU sampling, append `--timing-only` to the profile command. The profiler counts main-camera render callbacks and browser frames with at least one new render. It reports the share of those intervals within 16.67 ms. Neither counter measures physical display presentation. `gpuP95` measures GPU execution in milliseconds from distinct resolved timestamps. `gpuSamples` reports the sample count. When none resolve, the profiler reports null for GPU time.
+
+For the Store art set under the private X11 display, run `tools/capture-lock.sh node tools/profile.mjs --store --paced --timing-only --xvfb`. The Store flag selects public art on the development server. The Xvfb flag disables Chromium’s Vulkan presentation surface while keeping the WebGPU adapter. Check the printed vendor and compare runs with identical flags. A colour clear on this virtual display was limited to about 28 FPS with the usual surface and 60 FPS without it. The same flag is available for `tools/browser.mjs`. These tests measure browser callbacks on a virtual display. They cannot establish physical display throughput.
 
 ## Movement references
 

@@ -1,12 +1,14 @@
 import { chromium } from 'playwright'
 const paced = process.argv.includes('--paced')
+const virtual = process.argv.includes('--xvfb')
 const b = await chromium.launch({
   headless: false,
   args: [
     '--enable-unsafe-webgpu',
     ...(paced ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']),
-    '--use-angle=vulkan',
-    '--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE',
+    ...(virtual
+      ? ['--disable-vulkan-surface', '--enable-features=Vulkan']
+      : ['--use-angle=vulkan', '--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE']),
     '--disable-gpu-sandbox',
     '--ignore-gpu-blocklist',
     '--ozone-platform=x11',
@@ -23,6 +25,16 @@ try {
     if (m.text().includes('TN_FRAME_BUDGET')) console.log(m.text().slice(0, 800))
   })
   await p.routeWebSocket('**', () => {})
+  // Exercise the Store art set on a developer machine with private assets installed.
+  if (process.argv.includes('--store')) {
+    await p.route('**/src/*.ts*', async route => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()).replace(/import\.meta\.env\.HAS_\w+/g, 'false') })
+    })
+    p.on('request', req => {
+      if (/^\/(local\/|ranger\.glb)/.test(new URL(req.url()).pathname)) errors.push(req.url())
+    })
+  }
   await p.route('**/src/main.ts*', async (route) => {
     const response = await route.fetch()
     await route.fulfill({
@@ -35,7 +47,7 @@ try {
   await p.goto('http://127.0.0.1:5319/')
   await p.waitForSelector('button:enabled', { timeout: 60000 })
   await p.click('button')
-  console.log('display', paced ? 'browser-paced' : 'uncapped', await p.evaluate(() => {
+  console.log('display', virtual ? 'xvfb' : 'default', paced ? 'browser-paced' : 'uncapped', await p.evaluate(() => {
     const { backend, domElement } = window.ctx.renderer.raw
     const adapter = backend.device?.adapterInfo
     return [adapter?.vendor, adapter?.architecture, domElement.width, domElement.height]
