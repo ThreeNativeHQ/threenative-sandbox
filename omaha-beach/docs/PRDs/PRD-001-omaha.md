@@ -503,3 +503,11 @@ Both route tests failed on the old direct marker. All 97 tests passed with the d
 Both Easy Green keyboard runs finished all ten objectives with the additional family transmission, then passed timeout, restart and pause checks. These replays preceded the one-shot sound cue. Deployed version 06d9beef matched the JS, CSS and note texture from the Store build.
 
 Live Chrome requested the family texture once after landing. No duplicate requests. Stationary beach callbacks averaged 60.00 FPS at 1440×810 using the Xvfb diagnostic configuration. The gallery loaded 244 stills.
+
+## Streaming on the first crossing
+
+The initial village build held up a beach frame for 71.6 ms in a Chrome profile. Generating hedge rows alone took 22 ms in an instrumented run. Village construction now gives the renderer a turn between batches once 2.5 ms have elapsed. Opening the map or arriving inland bypasses further waits. Placement order, assets and world cell budgets stay the same.
+
+The hedge test failed before adding the pauses and all 97 tests passed afterward. Four alternating Store art runs on Vite with Chromium WebGPU at 1440×810 on NVIDIA Turing used `--store --paced --xvfb --crossing --timing-only`. Over 41 m the longest frame changed from 64.2 to 30.4 ms and from 59.4 to 28.5 ms. The village finished about 0.13 s later. The two updated runs averaged 60.05 and 60.01 FPS with p95 intervals of 19.4 and 19.1 ms. Virtual display timing excludes physical presentation and does not establish sustained 60 FPS.
+
+The first frozen overview missed part of the eastern tree line. The mission harness now waits for resident hedge cells to load before taking that shot. Independent review confirmed both edges. The keyboard mission with the family detour passed through delivery, timeout, restart and pause. The Store build passed the public asset check with existing bundle warnings. The deployed Worker e538971c served the matching JavaScript. Live Chrome reached the briefing in 3.04 s, deferred both cottage papers, showed no duplicate requests and measured 60.00 FPS with a 16.7 ms p95 in a five-second stationary sample. Movement, map, pause and resume passed.

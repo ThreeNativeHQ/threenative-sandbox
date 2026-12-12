@@ -56,7 +56,8 @@ try {
   const sampleCPU = !process.argv.includes('--timing-only')
   if (sampleCPU) await cdp.send('Profiler.enable')
   await cdp.send('Performance.enable')
-  for (const phase of ['surf', 'walk', 'sprint', 'overview', 'hill', 'post', 'lookout', 'village', 'church']) {
+  const crossing = process.argv.includes('--crossing')
+  for (const phase of crossing ? ['crossing'] : ['surf', 'walk', 'sprint', 'overview', 'hill', 'post', 'lookout', 'village', 'church']) {
     if (phase === 'overview' || phase === 'hill') {
       await p.keyboard.down('m')
       await p.waitForTimeout(180)
@@ -76,13 +77,13 @@ try {
       }, viewpoint)
     await p.waitForTimeout(phase === 'surf' ? 4800 : 2400)
     await p.waitForFunction(() => window.ctx.scene.getObjectByName('drygrass')?.stats.pending === 0)
-    const moving = phase === 'walk' || phase === 'sprint'
+    const moving = crossing || phase === 'walk' || phase === 'sprint'
     if (moving) {
-      if (phase === 'sprint') await p.keyboard.down('Shift')
+      if (crossing || phase === 'sprint') await p.keyboard.down('Shift')
       await p.keyboard.down('w')
     }
     if (sampleCPU) await cdp.send('Profiler.start')
-    const result = await p.evaluate(async () => {
+    const result = await p.evaluate(async crossing => {
       const start = performance.now(),
         frames = []
       const startZ = window.landing.run.z
@@ -95,6 +96,8 @@ try {
       let maxDrift = 0
       const original = scene.onAfterRender
       const intervals = []
+      let inlandAt = null, worst = 0, worstAt = 0
+      const warm = crossing && !!scene.getObjectByName('Inland')
       let prev = start,
         lastRender = start,
         drawCalls = 0,
@@ -112,14 +115,19 @@ try {
           maxDrift = Math.max(maxDrift, Math.hypot(e[12], e[13], e[14]))
         }
         const now = performance.now()
+        if (crossing && now - lastRender > worst) {
+          worst = now - lastRender
+          worstAt = now - start
+        }
         intervals.push(now - lastRender)
         lastRender = now
         drawCalls += renderer.info.render.drawCalls
         triangles += renderer.info.render.triangles
       }
       try {
-        while (performance.now() - start < 4100) {
+        while (performance.now() - start < (crossing ? 8500 : 4100)) {
           await new Promise(requestAnimationFrame)
+          if (crossing && inlandAt === null && scene.getObjectByName('Inland')) inlandAt = performance.now() - start
           const sample = renderer.gpuFrameSample()
           if (sample && sample.frame > lastSample) {
             lastSample = sample.frame
@@ -141,6 +149,7 @@ try {
 
       if (window.landing.run.status !== 'Running') throw Error('Mission ended while sampling')
       return {
+        ...(crossing ? { warm, inlandAt, worstAt, worst, over33: intervals.filter(ms => ms > 33.4).length } : {}),
         gpuSamples: gpu.length,
         gpuP95: gpu[Math.floor(gpu.length * 0.95)] ?? null,
         maxDrift,
@@ -154,11 +163,13 @@ try {
         meanTriangles: Math.round(triangles / intervals.length),
         withinBudget: frames.filter((ms) => ms <= 1000 / 60).length / frames.length,
       }
-    })
+    }, crossing)
     const { profile } = sampleCPU ? await cdp.send('Profiler.stop') : { profile: { nodes: [] } }
     if (moving) {
       await p.keyboard.up('w')
       await p.keyboard.up('Shift')
+      if (crossing && (result.warm || result.inlandAt === null || result.distance < 30))
+        throw Error('Expected a cold village load during a 30 m sprint')
       if (result.distance < 5) throw Error(phase + ' did not advance')
     }
     // Interleave a hidden-scene baseline on the same display. Simulation still runs.

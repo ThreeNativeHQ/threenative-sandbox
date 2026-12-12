@@ -296,12 +296,13 @@ export function planVillage(ground: (x: number, z: number) => number) {
   return { buildings, rand }
 }
 
-export function hedgeCells(
+export async function hedgeCells(
   { camera, assets }: Pick<ICtx, 'camera' | 'assets'>,
   bush: T.Group,
   oak: T.Group,
   ground: (x: number, z: number) => number,
   surface: T.Material,
+  pace: () => Promise<void>,
 ) {
   let seed = 1944
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -344,8 +345,14 @@ export function hedgeCells(
     if (!tree && villages.some(([a,b]) => Math.hypot(x-a,z-b) < 34)) scale *= 0.53
     place(tree, x, ground(x, z) - 0.2, z, yaw, scale)
   }
-  for (let u = -306; u < 240; u += 51) for (let v = -325; v < -87; v += 2.2) hedge(u, v)
-  for (let v = -296; v < -87; v += 37) for (let u = -305; u < 240; u += 2.2) hedge(u, v, true)
+  for (let u = -306; u < 240; u += 51) {
+    await pace()
+    for (let v = -325; v < -87; v += 2.2) hedge(u, v)
+  }
+  for (let v = -296; v < -87; v += 37) {
+    await pace()
+    for (let u = -305; u < 240; u += 2.2) hedge(u, v, true)
+  }
   for (const { x, z, tree, scale } of gardens) {
     place(tree, x, ground(x, z) - 0.16, z, x + z, scale)
   }
@@ -384,7 +391,7 @@ export function hedgeCells(
 }
 
 export async function inland(
-  ctx: Pick<ICtx, 'scene' | 'camera' | 'assets' | 'add'>,
+  ctx: Pick<ICtx, 'scene' | 'camera' | 'assets' | 'add' | 'beforeRender'>,
   ground: (x: number, z: number) => number,
   { buildings, rand }: ReturnType<typeof planVillage>,
   fireTime = uniform(0),
@@ -394,7 +401,17 @@ export async function inland(
   group.name = 'Inland'
   const [render, stone, stoneN, slateMap, slateN, wood, woodN, page, concrete, bush, oak, props, fern, families] =
     await loadInlandAssets(ctx.assets)
+  // Spend spare beach frames on scenery. A map or inland arrival needs it immediately.
+  let start = performance.now()
+  async function pace() {
+    if (ctx.camera.position.y > 7 || ctx.camera.position.z <= -20 || performance.now() - start < 2.5) return
+    await new Promise<void>(resolve => {
+      const off = ctx.beforeRender(() => { off(); resolve() })
+    })
+    start = performance.now()
+  }
   addFerns(group, ground, fern.scene)
+  await pace()
   for (const source of [bush.scene, oak.scene]) {
     source.traverse((o) => {
       if (o instanceof T.Mesh && o.material.name === 'foliage') {
@@ -857,6 +874,7 @@ export async function inland(
     }
   }
   for (const { house, y, nave, h, style, grey, span, rise, burning } of buildings) {
+    await pace()
     const [x, z, width, depth] = house
     const room = rooms.find((r) => r.home === house)
     // Face the long wall toward the lane, keeping the collision rectangle axis-aligned.
@@ -1322,6 +1340,7 @@ export async function inland(
       group.add(obj)
     }
   })
+  await pace()
   for (const batches of sectors.values()) for (const [geo, items] of batches) {
     const mesh = new T.InstancedMesh(geo, finishes.get(geo)!, items.length)
     items.forEach(([matrix, tint], i) => {
@@ -1331,7 +1350,8 @@ export async function inland(
     mesh.castShadow = mesh.receiveShadow = geo !== contact && geo !== recess && geo !== flame
     group.add(mesh)
   }
+  await pace()
   dressVillage(group, ground, props.scene, boards, masonry)
-  group.add(ctx.add(await hedgeCells(ctx, bush.scene, oak.scene, ground, masonry)))
+  group.add(ctx.add(await hedgeCells(ctx, bush.scene, oak.scene, ground, masonry, pace)))
   return group
 }

@@ -44,6 +44,13 @@ try {
   await page.waitForSelector('button:enabled', { timeout: 60000 })
   await page.evaluate(() => window.clock.freezeClock(0))
   const shot = async (name) => {
+    // A frozen clock needs draws to publish the streamed tree cells.
+    if (name === 'map') await page.waitForFunction(() => {
+      window.clock.renderCurrent()
+      const cells = window.gameCtx.scene.getObjectByName('Inland')?.children.find(o => typeof o.stats === 'function')
+      const stats = cells?.stats()
+      return stats?.loadedCells > 0 && stats.loadedCells === stats.residentCells
+    }, null, { timeout: 8000 })
     await page.evaluate(() => {
       for (const field of window.gameCtx.scene.children) field.prewarm?.()
       window.clock.renderCurrent()

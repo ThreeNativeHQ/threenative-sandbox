@@ -17,7 +17,9 @@ test('hedgerows stream by camera cell and the map includes both edges', async t 
     [house[0] - 1.6, y + h + rise * (1 - 1.34 / span), house[1] + 1.34]))
   const camera = new T.PerspectiveCamera()
   const model = () => new T.Group().add(new T.Mesh(new T.BoxGeometry()))
-  const cells = await hedgeCells({ camera, assets: createAssetLoader() }, model(), model(), () => 22, new T.MeshBasicMaterial())
+  let slices = 0
+  const cells = await hedgeCells({ camera, assets: createAssetLoader() }, model(), model(), () => 22, new T.MeshBasicMaterial(), async () => { slices++ })
+  assert.ok(slices > 1, "hedge rows must allow work between frames")
   t.after(() => cells.dispose())
   async function visit(x, y, z) {
     camera.position.set(x, y, z)
