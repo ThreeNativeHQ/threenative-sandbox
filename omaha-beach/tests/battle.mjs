@@ -1,3 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { Vector3 } from 'three'
+import { createServer } from 'vite'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Run } from '../src/run.js'
@@ -72,4 +76,53 @@ test('regrouping troops spread across the beach and stay clear of the player', (
   for (let tick = 0; tick < 2400; tick++) r.advance(1 / 60, 0, 0)
   const line = r.battle.troops.filter((t) => t.mode === 'regroup').map((t) => t.z)
   assert.ok(Math.max(...line) - Math.min(...line) > 5)
+})
+
+test('both sides vary their movement and plant their feet for each gesture', () => {
+  const b = new Run().battle
+  const states = b.troops.map(() => new Set())
+  for (let tick = 0; tick < 80 * 30; tick++) {
+    const before = b.troops.map(({ x, z }) => [x, z])
+    b.advance(1 / 30, { x: 0, z: 0 })
+    b.troops.forEach(({ x, z, action }, i) => {
+      states[i].add(action)
+      assert.equal(x !== before[i][0] || z !== before[i][1], action === 'Walk' || action === 'Run')
+    })
+  }
+  for (const side of [states.slice(0, 27), states.slice(27)]) {
+    assert.deepEqual(new Set(side.flatMap((s) => [...s])), new Set(['Walk', 'Run', 'Crouch', 'Idle', 'Throw', 'Aim', 'Rifle', 'Burst']))
+    assert.ok(side.every((s) => s.size >= 5))
+  }
+})
+
+test('local Ranger clips keep the planted boot grounded while blending', { skip: !existsSync('public/ranger.glb') }, async (t) => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const { createCast } = await server.ssrLoadModule('/src/cast.ts')
+  const data = readFileSync('public/ranger.glb')
+  const end = 20 + data.readUInt32LE(12)
+  const json = JSON.parse(data.subarray(20, end))
+  json.materials = json.materials.map(() => ({}))
+  data.fill(32, 20, end)
+  data.write(JSON.stringify(json), 20)
+  const { scene, animations } = await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')
+  const pose = createCast(scene, animations)
+  const body = scene.getObjectsByProperty('isSkinnedMesh', true).find((mesh) => mesh.name.startsWith('DrawCall_0'))
+  const vertex = new Vector3()
+  for (const action of ['Run', 'Walk', 'Crouch', 'Aim', 'Rifle', 'Burst', 'Idle', 'Throw']) {
+    assert.ok(animations.some((clip) => clip.name === action), action)
+    for (let tick = 0; tick <= 12; tick++) {
+      pose({ action, phase: tick * 0.1, elapsed: tick / 60 }, 1 / 60)
+      scene.updateMatrixWorld(true)
+      let floor = Infinity
+      for (let i = 0; i < body.geometry.attributes.position.count; i++) {
+        body.getVertexPosition(i, vertex).applyMatrix4(body.matrixWorld)
+        floor = Math.min(floor, vertex.y * 0.252)
+      }
+      assert.ok(Math.abs(floor) < 0.025, action + ' floor ' + floor)
+    }
+  }
 })

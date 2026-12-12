@@ -1,7 +1,84 @@
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { isLane } from './inland-layout.js'
 import * as T from 'three'
 import { InstancedModel, ScatterField3D } from '@threenative/core'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+
+function reserved(x: number, z: number, grass = false) {
+  if (z < -96 && isLane(x, z)) return true
+  return grass ? Math.abs(x - 42) < 12 && z < -90 && z > -116 : x > 21 && x < 55 && z < -88 && z > -116
+}
+
+// Scan decimation left open edges throughout the surface, including interior seams.
+// Extend each exposed rim into the terrain, projecting stone UVs along its face and discarding buried triangles.
+function stoneBatch(source: T.BufferGeometry, cliff = false) {
+  const p = source.attributes.position,
+    uv = source.attributes.uv
+  const faces = source.index!.array
+  const edges = new Map<number, number>()
+  for (let i = 0; i < faces.length; i++) {
+    const a = faces[i],
+      b = faces[i % 3 === 2 ? i - 2 : i + 1]
+    const key = Math.min(a, b) * p.count + Math.max(a, b)
+    if (!edges.delete(key)) edges.set(key, i)
+  }
+  const positions: number[] = [],
+    uvs: number[] = [],
+    indices: number[] = []
+  const points = new Float32Array(p.count * 3),
+    heights = new Float32Array(p.count)
+  const remap = new Int32Array(p.count * 3)
+  function vertex(i: number, layer = 0) {
+    const slot = layer * p.count + i
+    if (remap[slot] < 0) {
+      remap[slot] = positions.length / 3
+      const x = points[3 * i],
+        y = points[3 * i + 1] + (layer === 2 ? -0.6 : heights[i]),
+        z = points[3 * i + 2]
+      positions.push(x, y, layer === 2 && cliff ? z - 1.2 - 0.34 * Math.cos(3 * x) : z)
+      if (layer) {
+        const size = cliff ? 0.037 : 0.095
+        uvs.push(
+          0.5 + 0.33 * Math.sin((x + 0.59 * z) * size * 3),
+          0.84 - (layer === 2 ? 0 : (heights[i] + 0.6) * size * 2.1),
+        )
+      } else uvs.push(uv.getX(i), uv.getY(i))
+    }
+    return remap[slot]
+  }
+  return {
+    add(ground: (x: number, z: number) => number, project: (point: T.Vector3) => void, cutoff = -0.08) {
+      const point = new T.Vector3()
+      remap.fill(-1)
+      for (let i = 0; i < p.count; i++) {
+        project(point.fromBufferAttribute(p, i))
+        heights[i] = point.y
+        point.y = ground(point.x, point.z)
+        point.toArray(points, i * 3)
+      }
+      for (let i = 0; i < faces.length; i += 3) {
+        const a = faces[i],
+          b = faces[i + 1],
+          c = faces[i + 2]
+        if (Math.max(heights[a], heights[b], heights[c]) >= cutoff)
+          indices.push(vertex(a), vertex(b), vertex(c))
+      }
+      for (const i of edges.values()) {
+        const a = faces[i],
+          b = faces[i % 3 === 2 ? i - 2 : i + 1]
+        if (Math.max(heights[a], heights[b]) >= cutoff)
+          indices.push(vertex(b, 1), vertex(a, 1), vertex(a, 2), vertex(b, 1), vertex(a, 2), vertex(b, 2))
+      }
+    },
+    build() {
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+      g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
+      g.setIndex(indices)
+      g.computeVertexNormals()
+      return g
+    },
+  }
+}
 
 export async function scatterCoast(
   scene: T.Scene,
@@ -15,7 +92,8 @@ export async function scatterCoast(
   models.forEach(({ scene: source }, i) => {
     const bounds = new T.Box3().setFromObject(source)
     const center = bounds.getCenter(new T.Vector3())
-    source.position.set(-center.x, -bounds.min.y, -center.z)
+    const rock = source.children[0] as T.Mesh
+    const stones = new Map<number, ReturnType<typeof stoneBatch>>()
     source.traverse((o) => {
       if (o instanceof T.Mesh) {
         o.material.color.multiplyScalar(i === 3 ? 0.41 : 0.59)
@@ -25,7 +103,8 @@ export async function scatterCoast(
         }
       }
     })
-    const batch = new InstancedModel({ source, cellSize: 115 })
+    source.position.set(-center.x, -bounds.min.y, -center.z)
+    const batch = i === 3 ? new InstancedModel({ source: new T.Group().add(source), cellSize: 115 }) : null
     const count = [215, 168, 78, 295][i]
     for (let j = 0; j < count; j++) {
       let x = (random() - 0.5) * [180, 200, 240, 314][i],
@@ -51,14 +130,33 @@ export async function scatterCoast(
           if (z > -98 && Math.sin(x * 0.28 + z * 0.22) + Math.cos(z * 0.51) < 0) continue
       }
       if (i > 0 && Math.abs(x) < [0, 4, 8, 4][i]) continue
-      // Put the scan into the local tangent plane on both axes, including the cliff shoulders.
       if (i === 1 && j >= 115) {
         x = (j - 141) * 7.5 + 5 * Math.sin(j * 24)
         if (Math.abs(x) < 21) continue
         z = -80 + Math.sin(j * 3.45) * 7
         scale = 2.5 + random() * 2.1
       }
-      const d = i === 3 ? 0.25 : Math.max(0.35, scale)
+      if (!batch) {
+        // Clear the patrol path along the shingle, allowing for the rotated rock footprint.
+        const radius = (i === 1 ? 2.4 : 5) * scale
+        if (i > 0 && Math.abs(x) < 51 + radius && Math.abs(z + 66.5) < 2.5 + radius) continue
+        const cell = Math.floor(x / 85)
+        if (!stones.has(cell)) stones.set(cell, stoneBatch(rock.geometry))
+        const sin = Math.sin(turn),
+          cos = Math.cos(turn)
+        stones.get(cell)!.add(
+          ground,
+          (p) => {
+            const u = p.x * scale,
+              v = p.z * scale
+            p.set(x + u * cos + v * sin, (p.y - [0.23, 0.54, 0.71][i]) * scale, z - u * sin + v * cos)
+          },
+          -0.03 * scale,
+        )
+        continue
+      }
+      if (reserved(x, z)) continue
+      const d = 0.25
       const normal = new T.Vector3(
         ground(x - d, z) - ground(x + d, z),
         2 * d,
@@ -70,12 +168,15 @@ export async function scatterCoast(
         .multiply(new T.Quaternion().setFromAxisAngle(up, turn))
       const rot = new T.Euler().setFromQuaternion(orientation)
       batch.place({
-        position: [x, ground(x, z) - [0.23, 0.54, 0.71, 0.07][i] * scale, z],
+        position: [x, ground(x, z) - 0.07 * scale, z],
         rotation: [rot.x, rot.y, rot.z],
         scale,
       })
     }
-    for (const mesh of batch.build()) {
+    const meshes = batch
+      ? batch.build()
+      : Array.from(stones.values(), (b) => new T.Mesh(b.build(), rock.material))
+    for (const mesh of meshes) {
       mesh.castShadow = i === 1
       mesh.receiveShadow = true
       scene.add(mesh)
@@ -86,30 +187,29 @@ export async function scatterCoast(
   face.traverse((o) => {
     if (!(o instanceof T.Mesh)) return
     const source = o.geometry.clone().applyMatrix4(o.matrixWorld).center()
-    const outcrops = []
+    const outcrops = stoneBatch(source, true)
     for (const x of [-185, -151, -121, -91, -70, -49, -29, 35, 71, 106, 138, 173]) {
-      const g = source.clone(),
-        p = g.attributes.position
       const z = -86 + Math.cos(x * 34) * 2,
         size = 0.84 + 0.07 * Math.sin(x * 27)
-      for (let j = 0; j < p.count; j++) {
-        const u = p.getX(j),
-          v = p.getZ(j)
+      outcrops.add(ground, (p) => {
+        const u = p.x,
+          v = p.z
         const wx = x + u * size,
           wz = z + v * size + Math.sin(x) * u * 0.09
         // Sink all open side and back edges into the hill instead of leaving a scan floating above it.
-        const margin = T.MathUtils.smoothstep(Math.abs(u), 14, 19.4)
-        const back = T.MathUtils.smoothstep(-v, 1.8, 4.1)
+        const margin = T.MathUtils.smoothstep(Math.abs(u), 12, 20.4)
+        const back = T.MathUtils.smoothstep(-v, 1, 4.3)
         const height =
-          Math.min(4.35, p.getY(j) * size * 1.09 + 1.1 + v * 0.17) +
-          0.23 * Math.cos(wx * 0.91) -
-          8 * Math.max(margin, back)
-        p.setXYZ(j, wx, ground(wx, wz) + height, wz)
-      }
-      g.computeVertexNormals()
-      outcrops.push(g)
+          p.y * size * 0.98 +
+          1.02 +
+          v * 0.12 +
+          0.28 * Math.cos(wx * 0.91) +
+          0.12 * Math.sin(wx * 2.7 + wz) -
+          5.9 * Math.max(margin, back)
+        p.set(wx, height, wz)
+      })
     }
-    const rock = new T.Mesh(mergeGeometries(outcrops), o.material)
+    const rock = new T.Mesh(outcrops.build(), o.material)
     rock.material.color.multiplyScalar(0.57)
     rock.receiveShadow = true
     scene.add(rock)
@@ -155,7 +255,7 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
         getHeight: ground,
         density,
         seed: 1944 + i,
-        bounds: { minX: -210, maxX: 210, minZ: tree ? -211 : -124, maxZ: tree ? -111 : -65 },
+        bounds: { minX: -210, maxX: 210, minZ: tree ? -211 : -260, maxZ: tree ? -111 : -65 },
         chunkSize: tree ? 106 : grass ? 16 : 36,
         drawDistance: tree ? 226 : grass ? 41 : 62,
         lodDistances: [8, 19],
@@ -174,12 +274,13 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
           return (0.53 + patch * (i === 0 ? -0.22 : 0.19)) * Math.min(1, (-65 - z) * 0.56)
         },
         place({ x, z }, out) {
+          if (reserved(x, z, grass)) return false
           if (!tree) {
             if (z < -88 && Math.abs(x) < 6.5) return false
             if (Math.abs(x) < (grass ? 1.1 : 3.5) + 0.38 * Math.sin(z * 0.62)) return false
             if (!grass && z < -90 && z > -105) return false
           }
-          out.y -= grass ? 0.038 : 0.14
+          out.y = ground(x, z) - (grass ? 0.038 : 0.14)
           out.yaw = x * 43 + z * 17
           out.scale = size * (1 + 0.35 * Math.sin(x * 18 - z * 23))
           return true

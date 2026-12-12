@@ -39,21 +39,24 @@ try {
   const sampleCPU = !process.argv.includes('--timing-only')
   if (sampleCPU) await cdp.send('Profiler.enable')
   await cdp.send('Performance.enable')
-  for (const phase of ['surf', 'walk', 'sprint', 'overview', 'hill', 'post']) {
+  for (const phase of ['surf', 'walk', 'sprint', 'overview', 'hill', 'post', 'lookout', 'village', 'church']) {
     if (phase === 'overview' || phase === 'hill') {
       await p.keyboard.down('m')
       await p.waitForTimeout(180)
       await p.keyboard.up('m')
     }
-    if (phase === 'hill' || phase === 'post')
-      await p.evaluate((phase) => {
-        const landing = window.landing
-        Object.assign(
-          landing.run,
-          phase === 'hill' ? { x: -11, z: -53.5, step: 3 } : { x: -1.8, z: -86, step: 3 },
-        )
-        landing.yaw = phase === 'hill' ? -0.81 : 0.27
-      }, phase)
+    const viewpoint = {
+      hill: [-11, -53.5, 3, -0.81, 0],
+      post: [-1.8, -86, 3, 0.27, 0],
+      lookout: [42, -111, 4, 3.44, -0.14],
+      village: [117, -180, 6, -0.35, 0],
+      church: [5, -230, 7, 0, -0.29],
+    }[phase]
+    if (viewpoint)
+      await p.evaluate(([x, z, step, yaw, pitch]) => {
+        Object.assign(window.landing.run, { x, z, step, time: 110 })
+        Object.assign(window.landing, { yaw, pitch })
+      }, viewpoint)
     await p.waitForTimeout(phase === 'surf' ? 4800 : 2400)
     await p.waitForFunction(() => window.ctx.scene.getObjectByName('drygrass')?.stats.pending === 0)
     const moving = phase === 'walk' || phase === 'sprint'

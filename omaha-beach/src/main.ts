@@ -1,3 +1,4 @@
+import {soundscape} from './sound.js'
 import { loadFlora } from './foliage.js'
 import './style.css'
 import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
@@ -33,22 +34,24 @@ class Landing extends Scene<State, undefined> {
   pitch = -0.04
   playing = false
   map = false
-  boom!: AudioBuffer
+  sound!:Awaited<ReturnType<typeof soundscape>>
+  surveyYaw=0
+  surveyPitch=0
+  checkpointUntil=0
   bus!: AudioBus
   override async load(ctx: ICtx<State, undefined>) {
     const { shadowMap } = ctx.renderer.raw as T.WebGLRenderer
     shadowMap.enabled = true
     shadowMap.type = T.PCFShadowMap
     const bus = (this.bus = new AudioBus({ camera: ctx.camera }))
-    const [tick, sound, boom] = await Promise.all([
+    const [tick, sound] = await Promise.all([
       coast(ctx),
-      new T.AudioLoader().loadAsync('/surf.ogg'),
-      new T.AudioLoader().loadAsync('/boom.ogg'),
+      soundscape(bus),
     ])
     void loadFlora(ctx.scene, ground)
       .then((update) => ctx.beforeRender(() => update(ctx.camera)))
       .catch(console.error)
-    this.boom = boom
+    this.sound = sound
     this.tick = tick
     let started = false
     button.disabled = false
@@ -56,12 +59,14 @@ class Landing extends Scene<State, undefined> {
     button.onclick = () => {
       if (!started) {
         void bus.unlock()
-        bus.play(sound, { loop: true, volume: 0.5 })
+        sound.start()
         started = true
       }
       if (this.run.status !== 'Running') {
-        this.run = new Run()
-        this.yaw = 0
+        this.run = this.run.retry()
+        this.checkpointUntil=0
+        this.surveyPitch=this.surveyYaw=0
+        this.yaw = this.run.step===4?1.15:this.run.step===7?-1.17:0
         this.pitch = -0.04
         this.clock = 0
         this.savedUntil = 0
@@ -115,7 +120,14 @@ class Landing extends Scene<State, undefined> {
         s = Math.sin(this.yaw)
       moving = !!(dx || dz)
       const saved = r.rescued
-      r.advance(dt, dx * c - dz * s, dx * s + dz * c, keys.has('ShiftLeft'), keys.has('KeyE'))
+      const px=r.x,pz=r.z,previous=r.step
+      const targetYaw = r.step === 4 ? Math.PI + .3 : 0
+      const survey=r.prompt && keys.has('KeyE') && !this.map
+      this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
+      this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?(r.step === 4 ? -.14 : -.29)-this.pitch:0,9,dt)
+      r.advance(dt, dx * c - dz * s, dx * s + dz * c, keys.has('ShiftLeft'), keys.has('KeyE')&&!this.map)
+      this.sound.move(dt,Math.hypot(r.x-px,r.z-pz),r,previous)
+      if(r.step!==previous && r.step===r.checkpoint)this.checkpointUntil=this.clock+3
       if (r.rescued > saved) this.savedUntil = this.clock + 2
       if (r.status !== 'Running') {
         this.playing = false
@@ -127,23 +139,23 @@ class Landing extends Scene<State, undefined> {
       brief.hidden = false
       this.bus.pause()
       get('h1').textContent = r.status === 'Running' ? 'Paused' : r.status
-      button.textContent = r.status === 'Running' ? 'Resume' : 'Retry landing'
-      get('p').textContent = Math.min(3, r.step) + ' of 3 dispatches recovered · ' + r.rescued + ' aided'
+      button.textContent = r.status === 'Running' ? 'Resume' : r.status==='Time expired'&&r.checkpoint?'Retry checkpoint':'Retry landing'
+      get('p').textContent = r.step + ' of '+route.length+' objectives · ' + r.rescued + ' aided'
     }
-    const [x, z, label] = route[Math.min(3, r.step)]
+    const [x, z, label] = route[Math.min(route.length-1,r.step)]
     const height = ground(r.x, r.z)
     const climb = T.MathUtils.smoothstep(-r.z, 57, 72) * (1 - T.MathUtils.smoothstep(-r.z, 82, 90))
     if (r.status === 'Delivered') {
-      camera.position.set(-3.35, ground(0, -98) + 4.4, -86.4)
-      camera.lookAt(-38, -12, 5)
+      camera.position.set(19,41,-205)
+      camera.lookAt(5,24,-242)
     } else if (this.map) {
-      camera.position.set(93, 96, 37)
-      camera.lookAt(0, 0, -34)
+      camera.position.set(0,241,64)
+      camera.lookAt(0, 10, -93)
     } else {
       camera.position.set(r.x, height + 1.7 + (moving ? 0.049 * Math.sin(this.clock * 14) : 0), r.z)
       camera.rotation.set(
-        this.pitch + 0.45 * climb * Math.cos(this.yaw),
-        -this.yaw,
+        this.pitch + this.surveyPitch + 0.45 * climb * Math.cos(this.yaw),
+        -this.yaw-this.surveyYaw,
         0.017 * r.shock * Math.sin(this.clock * 46),
         'YXZ',
       )
@@ -160,9 +172,9 @@ class Landing extends Scene<State, undefined> {
       }
     })
     const aid = get('#aid')
-    aid.hidden = !this.playing || this.map || (!r.patient && this.clock >= this.savedUntil)
+    aid.hidden = !this.playing || this.map || (!r.patient && !r.prompt && this.clock >= Math.max(this.savedUntil,this.checkpointUntil))
     if (!aid.hidden) {
-      aid.textContent =
+      aid.textContent = r.prompt ? 'HOLD E  ·  '+r.prompt+(r.interaction?'  '+Math.round(100*r.interaction)+'%':'') : this.clock<this.checkpointUntil?'CHECKPOINT  /  '+(r.step===4?'RADIO POST':'VILLAGE RELAY') :
         this.clock < this.savedUntil
           ? '✚  SOLDIER AIDED   +5 S'
           : r.aid
@@ -175,19 +187,31 @@ class Landing extends Scene<State, undefined> {
       const pos = new T.Vector3(r.x, height + 1, r.z).project(camera)
       player.style.left = 50 + 50 * pos.x + '%'
       player.style.top = 50 - 50 * pos.y + '%'
-      player.style.transform = 'translate(-50%,-50%) rotate(' + (this.yaw - 0.65) + 'rad)'
+      player.style.transform = 'translate(-50%,-50%) rotate(' + (this.yaw) + 'rad)'
+    }
+    const atlas=get('#atlas')
+    atlas.hidden=!this.map
+    if(this.map){
+      const points=[[-112,-193],[5,-230],[119,-184],[42,-111],[-100,-33],[0,-33],[101,-33]]
+      points.forEach(([a,b],i)=>{
+        const pin=atlas.children[i] as HTMLElement
+        const pos=new T.Vector3(a,ground(a,b)+5,b).project(camera)
+        pin.style.left=50+50*pos.x+'%'
+        pin.style.top=50-50*pos.y+'%'
+      })
     }
     const point = new T.Vector3(+x, ground(+x, +z) + (r.step === 3 ? 2.15 : 2.65), +z).project(camera)
     const clamp = (a: number) => T.MathUtils.clamp(a, 7, 93)
+    mark.hidden = !!r.prompt && !this.map
     mark.style.left = (point.z > 1 ? (point.x > 0 ? 6 : 94) : clamp(50 + 50 * point.x)) + '%'
     mark.style.top = T.MathUtils.clamp(point.z > 1 ? 50 : 50 - 50 * point.y, 17, 81) + '%'
     labelText('strong', (point.z > 1 ? 'TURN · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + ' M')
     labelText('h2', String(label))
-    labelText('section small', '0' + (r.step + 1) + '  /  FIELD RUNNER')
+    labelText('section small', '0' + Math.min(route.length,r.step+1) + (r.step<4?'  /  FIELD RUNNER':'  /  INLAND RELAY'))
     labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
     const stamina = document.querySelector('progress')!
     if (stamina.value !== r.energy) stamina.value = r.energy
-    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.00485 : r.status === 'Delivered' ? 0.0047 : 0.00685
+    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.00175 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.00685, 0.00365, T.MathUtils.smoothstep(height, 15, 27))
     this.tick(
       this.clock,
       active ? dt : 0,
@@ -200,7 +224,7 @@ class Landing extends Scene<State, undefined> {
       r.step,
       (x, z) => {
         const d = Math.hypot(r.x - x, r.z - z)
-        this.bus.play(this.boom, { volume: Math.min(0.8, 12 / d) })
+        this.sound.boom(x,Math.max(0,ground(x,z))+1,z)
         r.shock = Math.max(0, 1 - d / 28)
       },
     )

@@ -1,4 +1,4 @@
-// The beach stretches along X to reach the horizon. Heightfield uses uniform cells.
+// The beach stretches along X and the inland terrain along Z.
 // Sample the same diagonal as PlaneGeometry so small props sit on the crater rims.
 export function beachHeight(grid, x, z) {
   const p = grid.attributes.position
@@ -10,8 +10,13 @@ export function beachHeight(grid, x, z) {
     if (p.getX(mid) < x) left = mid
     else right = mid
   }
-  const rows = grid.parameters.heightSegments
-  const row = Math.min(rows - 1, Math.floor((rows * (z - p.getZ(0))) / (p.getZ(rows * stride) - p.getZ(0))))
+  let row = 0,
+    end = grid.parameters.heightSegments
+  while (end - row > 1) {
+    const mid = (row + end) >> 1
+    if (p.getZ(mid * stride) < z) row = mid
+    else end = mid
+  }
   const i = row * stride + left
   const u = (x - p.getX(left)) / (p.getX(right) - p.getX(left))
   const v = (z - p.getZ(i)) / (p.getZ(i + stride) - p.getZ(i))

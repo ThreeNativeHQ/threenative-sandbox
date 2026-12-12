@@ -38,10 +38,13 @@ export async function effects(
     const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
     if (file === 'cloud02') {
       const grit = texture(grain, uv().mul(0.36)).r.sub(0.5)
-      const density = pixel.a.mul(1.36).add(grit.mul(0.56)).sub(0.29).clamp(0, 1)
+      const density = pixel.a.mul(1.36).add(grit.mul(0.33)).sub(0.29).clamp(0, 1)
       const tint = frame.z.lessThan(0).select(vec3(1, 0.78, 0.57), vec3(1, 0.99, 0.98))
-      const lit = pixel.rgb.mul(frame.z.abs()).mul(grit.mul(0.86).add(1)).mul(tint)
+      const lit = pixel.rgb.mul(frame.z.abs()).mul(grit.mul(0.48).add(1)).mul(tint)
       material.colorNode = vec4(lit, density.mul(frame.w))
+    } else if (file === 'explosion02hd') {
+      const hot = pixel.rgb.mul(vec3(1, 0.44, 0.17)).mul(frame.z)
+      material.colorNode = vec4(hot, pixel.a.mul(frame.w))
     } else material.colorNode = vec4(pixel.rgb.mul(frame.z), pixel.a.mul(frame.w))
     const mesh = new T.InstancedMesh(plane, material, capacity)
     mesh.frustumCulled = false
@@ -82,9 +85,9 @@ export async function effects(
     }
   }
   const layers = await Promise.all([
-    atlas('cloud02', 8, 8, 320, 1),
+    atlas('cloud02', 8, 8, 640, 1),
     atlas('flame02', 16, 4, 24, 2),
-    atlas('explosion02hd', 5, 5, 64, 3),
+    atlas('explosion02hd', 5, 5, 160, 3),
   ])
   const [smoke, fire, blast] = layers
   const box = new T.Box3().setFromObject(model)
@@ -116,7 +119,8 @@ export async function effects(
     return { body, paint }
   })
   const up = new T.Vector3(0, 1, 0),
-    normal = new T.Vector3()
+    normal = new T.Vector3(),
+    corner = new T.Vector3()
   // Soft track contact survives the low resolution of the beach-wide shadow map.
   const footprint = new T.PlaneGeometry(7.9, 4.6, 14, 10).rotateX(-Math.PI / 2)
   const colors = [],
@@ -159,7 +163,11 @@ export async function effects(
         const { body, paint } = vehicle
         const char = hp ? 0 : T.MathUtils.smoothstep(t - destroyedAt, 0, 1.2)
         const tint = (i === 2 ? 0.7 : 0.88) * (1 - 0.75 * char)
-        for (const mat of paint) mat.color.setRGB(tint, tint * (1 - char * 0.09), tint * (1 - char * 0.14))
+        const glow = hp ? 0 : Math.max(0, 1 - 2 * (battle.time - destroyedAt))
+        for (const mat of paint) {
+          mat.color.setRGB(tint + 1.2 * glow, tint * (1 - char * 0.09) + 0.26 * glow, tint * (1 - char * 0.14))
+          mat.emissive.setRGB(0.024 * glow, 0.008 * glow, 0.002 * glow)
+        }
         normal
           .set(ground(x - 1.65, z) - ground(x + 1.65, z), 3.3, ground(x, z - 1.65) - ground(x, z + 1.65))
           .normalize()
@@ -170,14 +178,22 @@ export async function effects(
         pose.scale.setScalar(1 + char * 0.36)
         pose.updateMatrix()
         contacts.setMatrixAt(contacts.count++, pose.matrix)
-        body.position.set(x, y - 0.14 - char * 0.23, z)
         body.rotateX(0.094 * char)
+        // Fit both track ends to the triangulated shore, including the wreck's roll.
+        let seat = y
+        for (const dx of i === 2 ? [-1.8, 1.8] : [-1.5, 2.4]) {
+          for (const side of [-1, 1]) {
+            corner.set(dx, 0, side * (i === 2 ? 1.65 : 1.27)).applyQuaternion(body.quaternion)
+            seat = Math.min(seat, ground(x + corner.x, z + corner.z) - corner.y)
+          }
+        }
+        body.position.set(x, seat - 0.09 - char * 0.07, z)
       }
       if (hp > 1) continue
-      const base = Math.max(0, y) + (vehicle ? 1.65 : 0)
+      const base = Math.max(0, y) + (vehicle ? 1.42 : 0)
       if (!hp) {
         fire.add(x, base + 1.55, z, 2.55, 5.1, (t * 25 + i * 17) % 64, 1.55, 1)
-        fire.add(x + 0.74, base + 0.97, z + 0.54, 1.7, 3.4, (t * 21 + i * 7 + 23) % 64, 1.2, 0.9, -0.17)
+        fire.add(x + 0.74, base + 0.72, z + 0.54, 1.7, 3.4, (t * 21 + i * 7 + 23) % 64, 1.2, 0.9, -0.17)
       }
       // Older smoke drifts downwind. Fresh destruction grows a plume from the ground.
       for (let j = 0; j < 14; j++) {
@@ -186,11 +202,11 @@ export async function effects(
         const d = (4.2 + f * 19) * (hp ? 0.48 : 1) * (1 + 0.19 * Math.sin(j * 18 + i))
         const lift = f * (i % 2 ? 22 : 34) * (hp ? 0.35 : 1)
         smoke.add(
-          x + f * f * 22 + Math.sin(j * 9 + i + t * 0.29) * d * 0.205,
-          base + 1 + lift,
+          x + f * f * (hp ? 6 : 22) + Math.sin(j * 9 + i + t * 0.29) * d * 0.13,
+          base + 0.86 + lift,
           z + Math.cos(j * 7) * d * 0.18,
           d,
-          d,
+          d * 1.22,
           (t * 9 + j * 19) % 64,
           0.048 + f * 0.22 + 0.048 * Math.sin(j * 14) ** 2,
           (1 - f) ** 0.93 * (hp ? 0.35 : 0.97),
@@ -286,39 +302,49 @@ export async function effects(
         }
         smoke.add(x, 0.25, z, 4 + f * 7, 1.5 + f, age * 18, 1.74, 0.75 * (1 - f))
       } else {
-        const d = large ? 13 : 6
-        const f = age / (large ? 2.45 : 1.38)
-        if (f < 1) blast.add(x, y + d * (0.24 + 0.28 * f), z, d, d, 25 * f, 1.07, Math.min(1, 5 * (1 - f)))
-        if (large && age < 1.36) {
-          // Stagger secondary lobes so the detonation grows unevenly through the smoke.
-          for (let j = 0; j < 3; j++) {
-            const a = age - 0.09 * (j + 1)
-            if (a > 0 && a < 1)
-              blast.add(
-                x + 2.1 * Math.cos(j * 2),
-                y + 1.5 + a * (1 + j),
-                z + 2 * Math.sin(j * 2),
-                4 + 3 * a,
-                4 + 4 * a,
-                25 * a,
-                0.94,
-                1 - a * a,
-                j,
-              )
-          }
-        }
-        for (let j = 0; j < 5; j++) {
-          const r = Math.sqrt(age) * d * 0.32
-          smoke.add(
-            x + r * Math.sin(j * 7),
-            y + 0.3 + 0.6 * age,
-            z + r * Math.cos(j * 7),
-            2 + r,
-            1 + age,
-            (age * 18 + j * 9) % 64,
-            -0.48,
-            0.71 * (1 - age / 3),
+        const scale = large ? 1 : 0.54
+        const lift = large ? 2.1 : 0.4
+        // Skip the blown-out opening cells. Offset the hot pockets in time and space.
+        for (let j = 0; j < (large ? 4 : 1); j++) {
+          const a = age - j * 0.055
+          if (a < 0 || a >= 1.45) continue
+          const d = scale * (4.8 + 5 * Math.sqrt(a)) * (j ? 0.67 : 1)
+          blast.add(
+            x + (j ? Math.sin(j * 2) * 2 : 0) + a,
+            y + lift + scale * (0.35 + a * (3.5 + j) - j * 0.34),
+            z + (j ? Math.cos(j * 2) * 2 : 0),
+            d, d * (0.85 + j * 0.17), 5 + a * 13, 1.08, 0.78 * (1 - a / 1.45), j * 2.7,
           )
+        }
+        const spread = Math.sqrt(age) * scale
+        for (let j = 0; j < 12; j++) {
+          const r = spread * (4 + 1.5 * Math.cos(j * 9))
+          smoke.add(
+            x + r * Math.sin(j * 7), y + 0.3 + age * 0.55, z + r * Math.cos(j * 7),
+            scale * 3 + r, scale * 2 + age, (age * 18 + j * 9) % 64,
+            -0.41, 0.8 * (1 - age / 3), Math.sin(j) * 0.22,
+          )
+          const h = spread * (4.4 + 3.6 * Math.sin(j * 21))
+          const d = scale * (2.5 + age * 3)
+          smoke.add(
+            x + r * Math.cos(j * 3) * 0.72 + age, y + lift + h * 0.72, z + r * Math.sin(j * 3),
+            d, d + h * 0.74, (age * 12 + j * 17) % 64,
+            -0.1 - 0.13 * age, 0.8 * (1 - age / 3), -0.7 * Math.cos(j * 3),
+          )
+        }
+        if (age < 1.6) {
+          for (let j = 0; j < (large ? 64 : 22); j++) {
+            const r = scale * age * (4 + 7 * Math.sin(j * 37))
+            const h = lift + scale * age * (7 + 8 * Math.cos(j * 21) - 10 * age)
+            if (h < 0) continue
+            const d = scale * (0.05 + 0.046 * (j % 5))
+            const ember = j % 4 === 0
+            const layer = ember ? blast : smoke
+            layer.add(
+              x + r * Math.sin(j * 17), y + h, z + r * Math.cos(j * 17),
+              d, d * 1.6, ember ? 1 : 8, ember ? 1.7 : 0.07, Math.min(1, 3 * ((ember ? 0.65 : 1.6) - age)), j + age * 9,
+            )
+          }
         }
       }
     }
@@ -326,7 +352,7 @@ export async function effects(
       const age = battle.time - e.time
       if (e.kind === 'tank' || e.kind === 'bunker') {
         const y = ground(e.x, e.z) + (e.kind === 'tank' ? 2.7 : e.x === 0 ? 1.4 : 3)
-        if (age < 0.24) blast.add(e.x, y, e.z, 5, 4, age * 14, 3.5, 1 - age / 0.24)
+        if (age < 0.24) blast.add(e.x, y, e.z, 4, 3, 5 + age * 19, 1.35, 1 - age / 0.24)
         smoke.add(e.x + age, y + age, e.z, 2 + age, 1.6 + age, age * 17, 0.94, 0.64 - age * 0.4)
       } else {
         if (e.time > last) impact(e.x, e.z)

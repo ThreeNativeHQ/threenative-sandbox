@@ -1,3 +1,6 @@
+import { createCast } from './cast.js'
+import { inland } from './inland.js'
+import { inlandHeight } from './inland-layout.js'
 import type { ICtx } from '@threenative/core'
 import { beachHeight } from './beach.js'
 import { terrainMaterial } from './terrain.js'
@@ -37,7 +40,12 @@ function burnt(x: number, z: number) {
   }
   return depth
 }
-export function ground(x: number, z: number) {
+const terrainGrids: T.PlaneGeometry[] = []
+export function ground(x:number,z:number) {
+  const grid=terrainGrids[z>=-62?0:z>=-66?1:2]
+  return grid && z>=-820 && z<=45 && Math.abs(x)<=865 ? beachHeight(grid,x,z) : elevation(x,z)
+}
+function elevation(x: number, z: number) {
   const slope = clamp((-z - 61) / 36)
   const height =
     -z * 0.041 -
@@ -49,12 +57,13 @@ export function ground(x: number, z: number) {
     (0.24 * sin(x * 0.38 + z * 0.21) + 0.15 * sin(x * 0.88) * sin(z * 0.75)) * clamp((-z + 4) / 24)
   // The post and bunker share a level earthwork, blended back into the bluff.
   const terrace = clamp((15 - Math.abs(x)) / 8) * clamp((-z - 77) / 14) * clamp((z + 119) / 12)
-  return height + (17 - height) * terrace * terrace * (3 - 2 * terrace)
+  return inlandHeight(x,z,height + (17 - height) * terrace * terrace * (3 - 2 * terrace))
 }
 export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>) {
   const { scene, camera } = ctx
   const gltf = new GLTFLoader(),
     loader = new T.TextureLoader()
+  const defender = import.meta.env.HAS_DEFENDER ? await gltf.loadAsync('/local/defender.glb') : null
   const ranger = import.meta.env.HAS_RANGERS ? await gltf.loadAsync('/ranger.glb') : null
   const [hedge, arms, prop, wreck, bunker, escort, radio, landing, armor, transport] = await Promise.all(
     ['hedge', 'arms', 'prop', 'wreck', 'bunker', 'escort', 'radio', 'landing', 'armor', 'transport'].map(
@@ -103,7 +112,6 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
   // A stationary sun only needs the moving cast refreshed, including after a restart.
   sun.shadow.autoUpdate = false
   let shadowFrame = -1
-  const scans = scatterCoast(scene, ground, rand)
   const surface = (map: T.Texture | null, c: number) =>
     new T.MeshStandardMaterial({ map, color: c, roughness: 0.87 })
   const concrete = surface(wall, 0x787878),
@@ -135,15 +143,14 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     return obj
   }
   const groundMaterial = await terrainMaterial(sand, grass, stone, shingle, sky)
-  let beach!: T.PlaneGeometry
-  const sandHeight = (x: number, z: number) => (z > -62 && z < 45 ? beachHeight(beach, x, z) : ground(x, z))
+  terrainGrids.length = 0
   for (const [lo, hi] of [
     [-62, 45],
     [-66, -62],
     [-820, -66],
   ]) {
     const g = new T.PlaneGeometry(2, 2, 460, hi - lo > 200 ? 155 : hi - lo)
-    if (lo === -62) beach = g
+    terrainGrids.push(g)
     const p = g.attributes.position,
       colors = []
     for (let i = 0; i < p.count; i++) {
@@ -151,7 +158,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
         v = (1 + p.getY(i)) * 0.5
       const x = 152 * u + 713 * u ** 7,
         z = hi - lo > 200 ? hi - 148 * v - 606 * v ** 8 : hi - (hi - lo) * v
-      p.setXYZ(i, x, ground(x, z), z)
+      p.setXYZ(i, x, elevation(x, z), z)
       const field =
         z < -105
           ? 0.77 + 0.16 * sin(Math.floor((x + 0.17 * z) / 49) * 13 + Math.floor((z - 0.12 * x) / 28) * 36)
@@ -176,6 +183,8 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     terrain.receiveShadow = true
     scene.add(terrain)
   }
+  const scans = scatterCoast(scene,ground,rand)
+  const country = inland(scene,ground,groundMaterial)
   const sea = channel(scene, ripples, sky, ground)
   // Combine static details by material so a whole row of landing craft shares draw calls.
   const batches = new T.Group()
@@ -197,9 +206,9 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
   })
   const disc = new T.CircleGeometry(1, 16).rotateX(-Math.PI / 2)
   function shadow(x: number, z: number, r: number) {
-    const s = piece(batches, shadowMat, x, sandHeight(x, z) + 0.022, z, r, 1, r * 0.61, disc)
-    s.rotation.x = Math.atan((sandHeight(x, z - r) - sandHeight(x, z + r)) / (2 * r))
-    s.rotation.z = Math.atan((sandHeight(x + r, z) - sandHeight(x - r, z)) / (2 * r))
+    const s = piece(batches, shadowMat, x, ground(x, z) + 0.022, z, r, 1, r * 0.61, disc)
+    s.rotation.x = Math.atan((ground(x, z - r) - ground(x, z + r)) / (2 * r))
+    s.rotation.z = Math.atan((ground(x + r, z) - ground(x - r, z)) / (2 * r))
   }
   hedge.scene.updateMatrixWorld(true)
   hedge.scene.traverse((o) => {
@@ -219,10 +228,10 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
       a.rotation.set(0.045 + (rand() - 0.5) * 0.14, rand() * 6, (rand() - 0.5) * 0.14)
       a.updateMatrix()
       const feet = tips.map((v) => v.clone().applyMatrix4(a.matrix).toArray())
-      a.position.y = seatHeight(feet, sandHeight) - (z > 0 ? 0.12 : 0)
+      a.position.y = seatHeight(feet, ground) - (z > 0 ? 0.12 : 0)
       // The steel extends below the surface. Shade where each leg enters the sand.
       for (const [fx, fy, fz] of feet) {
-        const depth = sandHeight(fx, fz) - (a.position.y + fy)
+        const depth = ground(fx, fz) - (a.position.y + fy)
         const u = clamp(depth / -fy)
         shadow(fx + (x - fx) * u, fz + (z - fz) * u, 0.74)
       }
@@ -233,9 +242,9 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     const x = rand() * 260 - 130,
       z = -rand() * 95,
       r = 0.035 + rand() ** 5 * 0.16
-    piece(batches, rock, x, sandHeight(x, z), z, r, r * 0.65, r * 0.77, pebble).rotation.y = x
+    piece(batches, rock, x, ground(x, z), z, r, r * 0.65, r * 0.77, pebble).rotation.y = x
     if (i % 17 === 0)
-      piece(batches, steel, x, sandHeight(x, z), z, r * 2, 0.11, r * 17).rotation.set(0.14, x, 0.12)
+      piece(batches, steel, x, ground(x, z), z, r * 2, 0.11, r * 17).rotation.set(0.14, x, 0.12)
   }
   // Splintered driftwood and shingle accumulate around the impact rims.
   for (const [cx, cz, r] of craters) {
@@ -245,7 +254,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
         x = cx + d * sin(a),
         z = cz + d * cos(a)
       const s = 0.04 + rand() ** 3 * 0.28
-      piece(batches, rock, x, sandHeight(x, z) - s * 0.13, z, s * 1.2, s * 0.52, s, shingleRock).rotation.set(
+      piece(batches, rock, x, ground(x, z) - s * 0.13, z, s * 1.2, s * 0.52, s, shingleRock).rotation.set(
         rand() * 0.8,
         a,
         rand() * 0.4,
@@ -393,8 +402,9 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     inst.receiveShadow = true
     scene.add(inst)
   }
-  await scans
-  fallen(scene, sandHeight, ranger)
+  await Promise.all([scans,country])
+  const hinterland = scene.getObjectByName('Inland')
+  fallen(scene, ground, ranger)
   const animateEffects = await effects(scene, ground, wreck.scene, camera, armor.scene)
   const fabric = surface(wall, 0x747158),
     canvas = surface(stone, 0x797254),
@@ -431,7 +441,10 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
       piece(knee, dark, 0, -0.426, -0.049, 0.087, 0.074, 0.152, ball)
       return { leg, knee }
     })
-    return (a: number, phase: number) => {
+    return (soldier: Battle['troops'][number]) => {
+      const {phase, action} = soldier
+      const a=action==='Walk'||action==='Run'?sin(phase):0
+      torso.position.y=action==='Crouch'?.56:.85
       torso.rotation.set(-0.32 + 0.06 * a, 0.15 * a, 0)
       legs.forEach(({ leg, knee }, i) => {
         leg.rotation.x = 0.21 + (i ? 1 : -1) * 0.65 * a
@@ -450,8 +463,9 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
 
     const fine: T.Mesh[] = []
     let run
-    if (ranger) {
-      const figure = clone(ranger.scene)
+    const actor = i >= 27 && defender ? defender : ranger
+    if (actor) {
+      const figure = clone(actor.scene)
       figure.rotation.y = Math.PI
       figure.scale.setScalar(0.252)
       b.add(figure)
@@ -460,7 +474,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
           if (o.geometry.index?.count < 470) fine.push(o)
           o.castShadow = i < 8 && o.geometry.index?.count > 1300
           o.receiveShadow = true
-          if (i >= 27) {
+          if (i >= 27 && !defender) {
             if (!enemyFabric.has(o.material)) {
               const grey = o.material.clone()
               grey.color.setHex(0x758a99)
@@ -470,9 +484,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
           }
         }
       })
-      const mixer = new T.AnimationMixer(figure)
-      mixer.clipAction(ranger.animations[0]).play()
-      run = (_: number, phase: number) => mixer.setTime(((phase + 200) * 0.8) / (2 * Math.PI))
+      run = createCast(figure, actor.animations)
     } else run = standIn(b, i)
     return { b, run, shade, fine }
   })
@@ -497,10 +509,13 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     return dim.y * scale
   }
   const post = ground(0, -92)
-  const tableHeight = crate ? setDown(crate.clone(), 0, post - 0.1, -92, 1.25) - 0.1 : 0.8
-  if (!crate) piece(scene, canvas, 0, post + 0.38, -92, 1.15, 0.84, 0.8)
   radio.scene.rotation.y = 0
-  setDown(radio.scene, 0, post + tableHeight, -92, 0.68)
+  for (const [x,z] of [[0,-92],[5,-232.1]]) {
+    const base = ground(x, z)
+    const tableHeight = crate ? setDown(crate.clone(), x, base - 0.1, z, 1.25) - 0.1 : 0.8
+    if (!crate) piece(scene, canvas, x, base + 0.38, z, 1.15, 0.84, 0.8)
+    setDown(radio.scene.clone(), x, base + tableHeight, z, 0.68)
+  }
   const lamp = new T.PointLight(0xffd69b, 23, 5)
   lamp.position.set(-1.15, post + 2.08, -90.9)
   scene.add(lamp)
@@ -515,7 +530,9 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
   }
   piece(scene, steel, -0.72, post + 1.65, -92.5, 0.045, 3.9, 0.045)
   piece(scene, khaki, -0.72, post + 3.25, -92.5, 0.6, 0.37, 0.02)
-  const markers = route.slice(0, 3).map(([x, z]) => {
+  const deliveries = [0,1,2,5,6]
+  const markers = deliveries.map(index => {
+    const [x,z]=route[index]
     const bag = piece(scene, canvas, +x, ground(+x, +z) + 0.246, +z, 0.86, 0.54, 0.58)
     bag.castShadow = true
     bag.receiveShadow = true
@@ -589,8 +606,14 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     step: number,
     impact: (x: number, z: number) => void,
   ) => {
+    // The bluff occludes all inland hedgerows at beach level.
+    if (hinterland) hinterland.visible = camera.position.z < -60 || camera.position.y > 7
     const frame = Math.floor(t * 30 + 1e-6)
     if (frame !== shadowFrame) {
+      const sx = Math.round(camera.position.x / 5) * 5
+      const sz = Math.min(-40, Math.round(camera.position.z / 5) * 5)
+      sun.target.position.set(sx,0,sz)
+      sun.position.set(sx+46,89,sz-38)
       sun.shadow.needsUpdate = true
       shadowFrame = frame
     }
@@ -604,7 +627,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
       b.rotation.x = Math.atan((front - back) / 8)
       b.rotation.z = 0.025 * sin(t * 2 + x)
     }
-    markers.forEach((o, i) => (o.visible = i >= step))
+    markers.forEach((o, i) => (o.visible = deliveries[i] >= step))
     view(dt, first, moving, sprinting, wading, focus)
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
@@ -620,8 +643,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
         true,
       )
     for (const [i, { b, run, shade, fine }] of squad.entries()) {
-      const { x, z: p, yaw, phase } = battle.troops[i]
-      const a = sin(phase)
+      const { x, z: p, yaw } = battle.troops[i]
       b.position.set(x, ground(x, p) - 0.014, p)
       b.rotation.y = yaw
       bound.center.copy(b.position)
@@ -630,7 +652,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
       if (b.visible) {
         const close = bound.center.distanceToSquared(camera.position) < 20 ** 2
         for (const mesh of fine) mesh.visible = close
-        run(a, phase)
+        run(battle.troops[i], dt)
       }
       shade.visible = b.visible
       if (b.visible) spray(x, p, t, i)

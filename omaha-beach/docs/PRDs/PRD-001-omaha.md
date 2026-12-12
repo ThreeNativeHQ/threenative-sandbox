@@ -30,6 +30,10 @@ The initial duplicate scene submitted 21.25 million triangles and 1,549 draws. T
 The first-person root drifted by 113 mm under sprint with draw-time camera interpolation. The frozen test had missed this. Parenting the animated group to the camera and interpolating the carry and socket removed the mismatch. The live profile now checks for drift over 0.1 mm. Capture 45 passed both outcomes, rescue and zoom. All six profile views stayed under 0.000001 mm of drift. Frame times still exceed budget.
 
 - [x] Eliminate hand flicker in live walking and sprinting.
-- [ ] Connect the landing, lookout, inland lanes and villages, with checkpoints.
+- [x] Connect the landing, lookout, inland lanes and villages, with checkpoints.
 - [ ] Resolve open scans and floating props, review all supplied assets.
 - [ ] Verify actor animation variety and consistent effects and sound in play.
+
+## Inland relay
+
+Capture 49 passed the eight-objective keyboard route, survey, church signal, timeout, restart and pause on NVIDIA WebGPU. The 17 tests include checkpoints, combat states, rock closure and terrain interpolation. The production build passed with third-party export warnings. Live audio produced a peak of 0.382 with active surf, distant battle, water, boots and radio. The optional local sound set used 121 ElevenLabs credits. The alternate uniform plays its own eight retargeted clips. The first blast revision removed white clipping but the closest flash still forms a circle. Whole-map grounding and sustained frame time remain open.

@@ -1,0 +1,113 @@
+import { readFile } from 'node:fs/promises'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { createServer } from 'vite'
+
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { beachHeight } from '../src/beach.js'
+
+test('hill sampler follows the stretched rows and triangle diagonals', () => {
+  const grid = new T.PlaneGeometry(2, 2, 3, 4).rotateX(-Math.PI / 2)
+  const p = grid.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i)
+    p.setXYZ(i, x + x ** 3, x * z + z ** 2, z + z ** 3 * 6)
+  }
+  const hill = new T.Mesh(grid)
+  for (const z of [-6.5, -2.1, -1, 0.73, 2.4, 6.8]) {
+    const ray = new T.Raycaster(new T.Vector3(0.5, 20, z), new T.Vector3(0, -1, 0))
+    assert.ok(Math.abs(beachHeight(grid, 0.5, z) - ray.intersectObject(hill)[0].point.y) < 1e-6)
+  }
+})
+
+test('real cliff and rock scans have no exposed open edges, and shrub stems reach the ground', async (t) => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const { scatterCoast, loadFlora } = await server.ssrLoadModule('/src/foliage.ts')
+  const { ground } = await server.ssrLoadModule('/src/coast.ts')
+  // Use the shipped geometry without decoding browser-only image textures.
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', async function (url) {
+    const data = await readFile('public' + url)
+    const json = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)))
+    for (const material of json.materials) {
+      material.name = url
+      delete material.pbrMetallicRoughness
+      delete material.normalTexture
+      delete material.occlusionTexture
+    }
+    data.fill(32, 20, 20 + data.readUInt32LE(12))
+    data.write(JSON.stringify(json), 20)
+    return this.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')
+  })
+  const scene = new T.Scene()
+  let seed = 556
+  await scatterCoast(scene, ground, () => (seed = (seed * 16807) % 2147483647) / 2147483647)
+  const matrix = new T.Matrix4(),
+    point = new T.Vector3()
+  const gaps = {},
+    end = new T.Vector3()
+  let stems = 0
+  for (const mesh of scene.children) {
+    const name = mesh.material.name
+    const geometry = mesh.isInstancedMesh
+      ? mesh.geometry
+      : mergeVertices(mesh.geometry.clone().deleteAttribute('normal').deleteAttribute('uv'), 1e-6)
+    const p = geometry.attributes.position
+    if (name.startsWith('/coast_')) {
+      for (let j = 0; j < p.count; j++) {
+        assert.ok(Math.abs(p.getX(j)) > 51 || Math.abs(p.getZ(j) + 66.5) > 2.5, name)
+      }
+    }
+    const edges = new Set()
+    const idx = geometry.index.array
+    for (let i = 0; i < idx.length; i++) {
+      const a = idx[i],
+        b = idx[i % 3 === 2 ? i - 2 : i + 1]
+      const key = Math.min(a, b) * p.count + Math.max(a, b)
+      if (!edges.delete(key)) edges.add(key)
+    }
+    for (let i = 0; i < (mesh.count ?? 1); i++) {
+      if (mesh.isInstancedMesh) mesh.getMatrixAt(i, matrix)
+      else matrix.identity()
+      if (name.includes('bush')) {
+        if (p.count !== 172) continue
+        let min = Infinity
+        for (let j = 0; j < p.count; j++) {
+          point.fromBufferAttribute(p, j).applyMatrix4(matrix)
+          min = Math.min(min, point.y - ground(point.x, point.z))
+        }
+        if (min > 0) gaps[name] = (gaps[name] ?? 0) + 1
+        stems++
+        continue
+      }
+      gaps[name] ??= 0
+      for (const key of edges) {
+        point.fromBufferAttribute(p, Math.floor(key / p.count)).applyMatrix4(matrix)
+        end.fromBufferAttribute(p, key % p.count).applyMatrix4(matrix)
+        if (point.y > ground(point.x, point.z) || end.y > ground(end.x, end.z)) gaps[name]++
+        point.lerp(end, 0.5)
+        if (point.y > ground(point.x, point.z)) gaps[name]++
+      }
+    }
+  }
+  const meadow = new T.Scene()
+  await loadFlora(meadow, ground)
+  for (const field of meadow.children) {
+    const out = { y: 35 }
+    assert.equal(field.place({ x: 42, z: -104 }, out), false)
+    assert.ok(field.place({ x: -65, z: -118 }, out))
+    assert.ok(out.y < ground(-65, -118))
+  }
+  assert.ok(stems > 150)
+  assert.equal(Object.keys(gaps).length, 4, JSON.stringify(gaps))
+  assert.ok(
+    Object.values(gaps).every((n) => n === 0),
+    JSON.stringify(gaps),
+  )
+})

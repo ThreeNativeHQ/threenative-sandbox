@@ -5,14 +5,18 @@ function soldier(_, i) {
     : i < 4
       ? [-1.06, 1.7, -4.4, 5][i]
       : 85 * Math.sin(i * 43)
-  const z = enemy ? -73 - (i % 3) * 5 : i < 4 ? [21.65, 21, 16, 13][i] : 21 - ((i * 47) % 76)
+  const z = enemy ? -64 - (i % 3) * 2 : i < 4 ? [21.65, 21, 16, 13][i] : 21 - ((i * 47) % 76)
   return {
     x,
     z,
     enemy,
     home: x,
-    line: enemy ? -79 + (i % 5) * 1.7 : -57 + ((i * 7) % 12),
+    line: enemy ? -68 + (i % 5) * 1.25 : -57 + ((i * 7) % 12),
     phase: i * 3.94,
+    action: enemy ? 'Walk' : 'Run',
+    elapsed: 0,
+    offset: (i * 5.73) % 13,
+    automatic: i % 4 === 1,
     yaw: enemy ? Math.PI : 0,
     mode: enemy ? 'patrol' : 'advance',
     until: 0,
@@ -103,7 +107,25 @@ export class Battle {
         dx = Math.max(-1, Math.min(1, (t.home - t.x) * 0.22 + 0.2 * Math.sin(time + t.home)))
         dz = -1
       }
-      const speed = t.mode === 'evade' ? 3.6 : t.mode === 'advance' ? 2.45 : 1.6
+      const cycle = (time + t.offset) % 13
+      let action = t.mode === 'advance' || cycle < 1.4 ? 'Run' : 'Walk'
+      if (t.mode === 'evade') action = 'Run'
+      else if (t.z < 8 && cycle >= 5) {
+        if (cycle < 6.5) action = 'Crouch'
+        else if (cycle < 7.9) action = 'Aim'
+        else if (cycle < 9.5) action = t.automatic ? 'Burst' : 'Rifle'
+        else if (t.mode !== 'advance') {
+          if (cycle < 11) action = 'Idle'
+          else if (cycle < 12.34 && Math.floor((time + t.offset) / 13) % 3 === 0) action = 'Throw'
+        }
+      }
+      t.elapsed = action === t.action ? t.elapsed + dt : 0
+      t.action = action
+      if (action !== 'Walk' && action !== 'Run') {
+        t.yaw = (t.enemy ? Math.PI : 0) + 0.22 * Math.sin(t.offset)
+        continue
+      }
+      const speed = t.mode === 'evade' ? 3.6 : action === 'Run' ? 2.45 : 1.6
       const stride = (dt * speed) / Math.hypot(dx, dz)
       t.x += dx * stride
       t.z += dz * stride

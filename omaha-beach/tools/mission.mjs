@@ -27,7 +27,7 @@ try {
   })
   await page.route('**/src/main.ts*', async (route) => {
     const response = await route.fetch()
-    const body = (await response.text()).replace(
+    const body = (await response.text()).replace('this.tick = tick;', 'window.landing=this; this.tick=tick;').replace(
       'autoBatch: false',
       'autoBatch:false,plugins:[{setup(ctx,api){window.clock=api;window.gameCtx=ctx}}]',
     )
@@ -161,13 +161,52 @@ try {
     console.log(i, await page.textContent('h2'), await page.textContent('strong'))
     await shot(['shore', 'beach', 'hill', 'bluff'][i])
   }
+  // Follow the route from simulation telemetry using only ordinary key events.
+  async function walkTo(x,z,step){
+    for(let n=0;n<35;n++){
+      const state=await page.evaluate(()=>{
+        const {yaw,run:{x,z,step,status}}=window.landing
+        return {x,z,step,yaw,status}
+      })
+      assert.equal(state.status,'Running',JSON.stringify(state))
+      if(state.step>step || Math.hypot(x-state.x,z-state.z)<.48)return
+      const diff=Math.atan2(x-state.x,state.z-z)-state.yaw
+      const ticks=Math.round(Math.atan2(Math.sin(diff),Math.cos(diff))/.03)
+      if(ticks)await hold(ticks>0?'ArrowRight':'ArrowLeft',Math.abs(ticks))
+      await hold('w',Math.min(90,Math.max(1,Math.floor(Math.hypot(x-state.x,z-state.z)*60/3.8))))
+      if(n===3)await shot('lane'+step)
+    }
+    throw Error('Route blocked before '+step+' at '+JSON.stringify(await page.evaluate(()=>[window.landing.run.x,window.landing.run.z])))
+  }
+  assert.equal(await page.textContent('h2'),'Survey the coast')
+  await walkTo(42,-111,4)
+  await hold('e',52)
+  await shot('lookout')
+  assert.match(await page.textContent('#aid'),/SURVEY COAST/)
+  await hold('e',24)
+  await walkTo(90,-150,5)
+  await shot('crossroads')
+  await walkTo(119,-184,6)
+  await shot('village')
+  await walkTo(5,-230,7)
+  await hold('e',52)
+  await shot('church')
+  assert.equal(await page.isVisible('#mark'), false)
+  await hold('e',22)
+  await shot('delivered')
   assert.equal(await page.textContent('h1'), 'Delivered')
   await page.click('button')
   await hold('', 110)
   await shot('burst')
-  await hold('', 770)
+  await hold('', 751)
+  await shot('ignition')
+  await hold('', 19)
   await shot('explosion')
-  await hold('', 3022)
+  await hold('', 31)
+  await shot('debris')
+  await hold('', 75)
+  await shot('plume')
+  await hold('', 2916)
   assert.equal(await page.textContent('h1'), 'Time expired')
   await page.click('button')
   await hold('', 1)

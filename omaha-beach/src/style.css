@@ -161,3 +161,12 @@ progress::-webkit-progress-value {
   padding: 10px 16px;
   border-bottom: 2px solid #b8dfc9;
 }
+#atlas span {
+  position:absolute;
+  transform:translate(-50%,-50%);
+  font:700 clamp(9px,1vw,17px) monospace;
+  padding:.3em .6em;
+  background:#181a19c9;
+  color:#ffedbd;
+  border-bottom:1px solid #dabb7d;
+}

@@ -5,11 +5,12 @@ test('dispatches must arrive in sequence before the deadline', () => {
   const r = new Run()
   r.advance(1, 0, 0)
   assert.equal(r.step, 0)
-  for (const [x, z] of route) {
-    for (let i = 0; i < 1000 && Math.hypot(x - r.x, z - r.z) > 1.5; i++) {
+  for (const [index, [x,z]] of route.entries()) {
+    for (let i = 0; i < 2600 && r.step === index; i++) {
       const d = Math.hypot(x - r.x, z - r.z)
-      r.advance(1 / 60, (x - r.x) / d, (z - r.z) / d)
+      r.advance(1 / 60, d > .12 ? (x-r.x)/d : 0, d > .12 ? (z-r.z)/d : 0, false, true)
     }
+    assert.equal(r.step,index+1, JSON.stringify([index,r.x,r.z,r.time]))
   }
   assert.equal(r.status, 'Delivered')
   r.advance(90, 1, 0)
@@ -27,13 +28,36 @@ test('the runner cannot walk through a wreck', () => {
   for (let i = 0; i < 180; i++) r.advance(1 / 60, 0, 1)
   assert.ok(r.z <= 7.55)
 })
-test('delivery can finish outside the bunker facade', () => {
+test('radio creates an inland checkpoint and a timed-out runner can resume', () => {
   const r = new Run()
   r.step = 3
   r.x = 0
   r.z = -92
   r.advance(1 / 60, 0, 0)
-  assert.equal(r.status, 'Delivered')
+  assert.equal(r.status, 'Running')
+  assert.equal(r.step,4)
+  r.advance(200,0,0)
+  assert.equal(r.status,'Time expired')
+  const resumed=r.retry()
+  assert.equal(resumed.step,4)
+  assert.ok(resumed.time>=100)
+  assert.equal(resumed.status,'Running')
+})
+
+test('lookout survey and last transmission require sustained interaction',()=>{
+  const r=new Run()
+  for (const i of [4,7]) {
+    r.step=i
+    ;[r.x,r.z]=route[i]
+    r.advance(.25,0,0)
+    assert.equal(r.step,i)
+    r.advance(.5,0,0,false,true)
+    r.advance(.1,0,0)
+    assert.equal(r.interaction,0)
+    r.advance(1.3,0,0,false,true)
+    assert.equal(r.step,i+1)
+  }
+  assert.equal(r.status,'Delivered')
 })
 
 test('each rescue needs 72 uninterrupted ticks, rewards once and resets on retry', () => {

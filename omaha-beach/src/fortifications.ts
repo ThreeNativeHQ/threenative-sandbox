@@ -78,6 +78,7 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
     for (let i = 0; i < 20; i++) {
       const x = side * (8 + i * 3.14),
         z = -102
+      if (x>18 && x<55)continue
       wall(x, ground(x, z) - 1.53, z, Math.PI / 2)
     }
     bags(side * 3.25, 16.91, -93, 0, 0.89)
