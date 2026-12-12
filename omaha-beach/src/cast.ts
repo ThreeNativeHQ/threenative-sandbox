@@ -52,6 +52,41 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   const orientation = new T.Matrix4()
   const local = new T.Matrix4()
   const point = new T.Vector3()
+  // Field rig faces +Z. Keep both hands and Carry together about the shoulder line.
+  const chest = figure.getObjectByName('Chest')
+  const joints = ['Hips','Chest','Arm1','Arm-1','Carry','Thigh1','Thigh-1','Shin1','Shin-1'].map(name => {
+    const bone = figure.getObjectByName(name)
+    return { bone, q: new T.Quaternion(), p: new T.Vector3() }
+  })
+  const pitch = new T.Quaternion(), axis = new T.Vector3(1,0,0)
+  const pivot = new T.Vector3(0,1.41,0)
+  let adjusted = false
+  const up = new T.Vector3(0, 1, 0)
+  function flatten(weight: number, slope?: T.Vector3) {
+    if (!chest || !weight) return
+    adjusted = true
+    for (const { bone, q, p } of joints) {
+      if (!bone) continue
+      q.copy(bone.quaternion)
+      p.copy(bone.position)
+      if (bone.name === 'Hips') {
+        if (!slope) continue
+        point.copy(slope).normalize()
+        if (figure.parent) point.applyQuaternion(pitch.copy(figure.parent.quaternion).invert())
+        point.applyQuaternion(pitch.copy(figure.quaternion).invert())
+        point.lerp(up, 1-weight).normalize()
+        bone.quaternion.premultiply(pitch.setFromUnitVectors(up,point))
+      } else if (bone === chest) bone.rotateX(1.16 * weight)
+      else if (bone.parent === chest) {
+        pitch.setFromAxisAngle(axis,-1.16 * weight)
+        bone.position.sub(pivot).applyQuaternion(pitch).add(pivot)
+        bone.quaternion.premultiply(pitch)
+      } else if (bone.name.startsWith('Thigh')) {
+        bone.rotateX((4.57 - T.MathUtils.euclideanModulo(bone.rotation.x,2*Math.PI)) * weight)
+        bone.rotateZ((bone.name.endsWith('-1') ? -.18 : .18) * weight)
+      } else bone.quaternion.slerp(pitch.setFromAxisAngle(axis,2.45 - 2.2*Math.max(0,2*weight-1)),Math.min(1,weight*3))
+    }
+  }
   let current: T.AnimationAction | undefined
   let guide = 0, torso = 0
   return (soldier: Battle['troops'][number], dt: number, slope?: T.Vector3, depth = 0) => {
@@ -69,11 +104,19 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
     current.time = soldier.action === 'Walk' || soldier.action === 'Run'
       ? (soldier.phase / (2 * Math.PI) % 1) * clip.duration
       : soldier.elapsed % clip.duration
+    if (adjusted) {
+      for (const { bone, q, p } of joints) {
+        bone?.quaternion.copy(q)
+        bone?.position.copy(p)
+      }
+      adjusted = false
+    }
     mixer.update(dt)
+    flatten(soldier.prone, slope)
     // Shift the hips over the supporting leg, pivoting at ground level.
     figure.rotation.z = walking?.isScheduled() ? -0.032 * Math.sin(soldier.phase - 0.65) * walking.getEffectiveWeight() : 0
     figure.position.y = 0
-    if (boots.length && (slope || soldier.action === 'Run' || current.getEffectiveWeight() < 1)) {
+    if (boots.length && (adjusted || slope || soldier.action === 'Run' || current.getEffectiveWeight() < 1)) {
       figure.updateMatrix()
       orientation.copy(figure.matrix)
       if (slope && figure.parent)
@@ -91,6 +134,7 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
         shin.updateMatrix()
         local.multiply(shin.matrix)
         feet[i].knee.setFromMatrixPosition(local)
+        if (adjusted) floor = Math.min(floor, (slope ? feet[i].knee.dot(slope) : feet[i].knee.y) - .08)
         let low = Infinity
         for (let j = 0; j < sole.length; j++) {
           point.copy(sole[j]).applyMatrix4(local)

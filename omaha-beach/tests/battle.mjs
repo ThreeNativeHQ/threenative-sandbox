@@ -183,6 +183,21 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: file
   scene.rotation.y = Math.PI
   scene.scale.setScalar(0.252)
   const hips = scene.getObjectByName('Hips')
+  for (const prone of [0, .25, .5, .75, 1, .75, .5, .25, 0]) {
+    pose({ action: 'Crouch', phase: 0, elapsed: .3, prone }, 1 / 60, new Vector3(0,1,0))
+    scene.updateMatrixWorld(true)
+    body.computeBoundingBox()
+    const box = body.boundingBox.clone().applyMatrix4(body.matrixWorld)
+    assert.ok(Math.abs(box.min.y) < .03, 'dive contact ' + box.min.y)
+    if (prone === 1) {
+      assert.ok(box.max.y < .72 && box.max.z-box.min.z > 1.6)
+    } else if (!prone) assert.ok(box.max.y > 1.2)
+  }
+  const bank = new Vector3(0, 1, .6)
+  pose({ action: 'Crouch', phase: 0, elapsed: .3, prone: 1 }, 1 / 60, bank)
+  scene.updateMatrixWorld(true)
+  const shoulder = scene.getObjectByName('Arm1').getWorldPosition(vertex).dot(bank)
+  assert.ok(shoulder < .48 && shoulder > .15, 'shoulder clearance on bank ' + shoulder)
   for (const action of ['Run', 'Walk']) {
     const flat = new Vector3(0, 1, 0)
     const cyclesPerSecond = action === 'Run' ? 2.45 / 1.9 : 1.25 / 1.1
@@ -313,11 +328,11 @@ test('soldiers shoot the nearest opponent after a reaction delay, hit or kick up
     return b
   }
   const runner = { x: 0, z: 40, stance: 'stand', shoves: [], blast(x, z, f) { this.shoves.push([x, z, f]) } }
-  // A German on the bluff and an American 10 m below him.
+  // A German and American 10 m apart in the seawall gap. At x=30 the wall blocks the muzzle.
   let b = quiet()
   const [us, them] = [b.troops[4], b.troops[28]]
-  Object.assign(us, { down: false, x: 30, z: -54, mode: 'regroup', action: 'Idle' })
-  Object.assign(them, { down: false, x: 30, z: -64, mode: 'patrol', action: 'Idle' })
+  Object.assign(us, { down: false, x: 2, z: -54, mode: 'regroup', action: 'Idle' })
+  Object.assign(them, { down: false, x: 2, z: -64, mode: 'patrol', action: 'Idle' })
   b.player = runner
   assert.equal(b.acquire(them), undefined, 'fired before reacting')
   b.time += reaction(10) + 1e-6

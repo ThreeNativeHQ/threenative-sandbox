@@ -988,7 +988,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       for (const mesh of fine) mesh.visible = close
       slope.set((ground(x - 0.25, p) - ground(x + 0.25, p)) * 2, 1,
         (ground(x, p - 0.25) - ground(x, p + 0.25)) * 2)
-      const feet = run(unit, dt, close ? slope : undefined, -b.position.y)
+      const feet = run(unit, dt, close || unit.prone ? slope : undefined, -b.position.y)
       if (feet && p > 0 && feet.length === 2) {
         churn(x, b.position.y, p, t, unit.phase, feet[0], slope)
         churn(x, b.position.y, p, t, unit.phase + Math.PI, feet[1], slope)

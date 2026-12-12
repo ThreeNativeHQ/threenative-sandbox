@@ -1,3 +1,4 @@
+import { height, posture, seek } from './infantry.js'
 import { bunkers, villages } from './inland-layout.js'
 import { drag } from './cover.js'
 
@@ -37,6 +38,8 @@ function soldier(_, i) {
     /** @type {object | undefined} What the soldier is shooting at: a soldier or the runner. */
     target: undefined,
     sighted: 0,
+    low: 0, prone: 0, scanAt: 0, seekAt: 0,
+    memory: undefined, cover: undefined,
     shotAt: -100,
     sx: 0,
     sz: 0,
@@ -67,6 +70,7 @@ export const reaction = (d) => 0.5 * (d < 9.75 ? 0.5 + (0.5 * d) / 9.75 : 1)
 export const hitChance = (d, burst, ducked, trench) => 0.25 * Math.exp(-d / 15) * (burst ? 0.25 : 1) * (ducked ? 0.5 : 1) * (trench ? 0.2 : 1)
 
 export class Battle {
+  #world
   time = 0
   troops = Array.from({ length: troopCount }, soldier)
   /** @type {{kind:string,x:number,y?:number,z:number,time:number}[]} */
@@ -85,7 +89,8 @@ export class Battle {
   rand() {
     return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647
   }
-  constructor(wrecks) {
+  constructor(wrecks, world) {
+    this.#world = world
     this.tanks = wrecks.map(([x, z], i) => ({
       x,
       z,
@@ -128,10 +133,18 @@ export class Battle {
   }
 
   fell(t, hit) {
+    t.target = t.memory = t.cover = undefined
     t.down = true
     t.mode = 'fallen'
     t.downAt = this.time
     t.hit = hit
+  }
+
+  suppress(t) {
+    if (t.down || (t.until && this.time < t.until + .5)) return
+    t.reactAt = this.time + .1 + .008*t.offset
+    t.duck = t.reactAt + .95
+    t.until = t.duck + .75
   }
 
   strike(x, z, target, kind) {
@@ -180,15 +193,25 @@ export class Battle {
     }
   }
 
+  clear(t, o, eye = height(t)-.13, target = height(o)-.16) {
+    return !this.shielded(t.x,t.z,o.x,o.z) &&
+      (!this.#world || this.#world.clear(t,o,eye,target,this.player?.ground))
+  }
+
   /** Nearest live opponent in range and in the clear; Germans count the runner. Resets the reaction clock on a new one. */
   acquire(t) {
     let best, range = RANGE
     const consider = (o) => {
       const d = Math.hypot(o.x - t.x, o.z - t.z)
-      if (d < range && !this.shielded(t.x, t.z, o.x, o.z)) (best = o), (range = d)
+      const forward = (t.x-o.x)*Math.sin(t.yaw) + (t.z-o.z)*Math.cos(t.yaw)
+      if (d < range && forward >= .34*d && this.clear(t,o)) (best = o), (range = d)
     }
     for (const o of this.troops) if (!o.down && o.enemy !== t.enemy && o.inland === t.inland) consider(o)
     if (t.enemy && this.player) consider(this.player)
+    if (best) {
+      t.memory ??= {}
+      Object.assign(t.memory, { x: best.x, z: best.z, until: this.time + 1.35 })
+    }
     if (best !== t.target) {
       t.target = best
       t.sighted = this.time
@@ -199,9 +222,11 @@ export class Battle {
   /** One round from t at the mark: a report and flash for the renderer, then a hit or a strike in the dirt beside it. */
   shoot(t, mark, burst) {
     const time = this.time
+    if (!mark || mark !== t.target || mark.down || t.low || !this.clear(t,mark,1.4)) return
     if (time - t.shotAt < (burst ? BURST : RIFLE)) return
-    t.shotAt = time
     const d = Math.hypot(mark.x - t.x, mark.z - t.z)
+    if (d >= RANGE || time-t.sighted < reaction(d) || Math.cos(Math.atan2(t.x-mark.x,t.z-mark.z)-t.yaw) <= .998) return
+    t.shotAt = time
     const yaw = Math.atan2(mark.x - t.x, mark.z - t.z)
     const report = { kind: 'rifle', x: t.x + 0.6 * Math.sin(yaw), z: t.z + 0.6 * Math.cos(yaw), yaw, tracer: burst && this.volleys % 3 === 0, tx: mark.x, tz: mark.z, time }
     this.events.push(report)
@@ -210,12 +235,14 @@ export class Battle {
     const ducked = runner ? mark.stance !== 'stand' : mark.mode === 'dive' || mark.action === 'Crouch'
     const trench = !runner && mark.enemy && !mark.inland && mark.z < -62
     // ponytail: village pairs trade suppressing fire only, so the villages are still manned when the runner arrives.
-    const chance = t.inland ? 0 : hitChance(d, burst, ducked, trench) * (runner && mark.stance === 'prone' ? 0.7 : 1)
+    const settled = Math.min(1, .45 + (time-t.sighted)*.5)
+    const chance = t.inland && !runner ? 0 : settled * hitChance(d, burst, ducked, trench) * (runner && mark.stance === 'prone' ? 0.7 : 1)
     if (this.rand() < chance) {
       if (runner) mark.blast?.(t.x, t.z, 0.12)
       else this.fell(mark, [Math.sin(yaw) * 1.2, 0.3, Math.cos(yaw) * 1.2])
       return
     }
+    if (!runner && !mark.inland && burst) this.suppress(mark)
     // A miss kicks up the ground past or beside the mark.
     const a = yaw + (this.rand() - 0.5) * 0.5, past = 0.6 + 2.5 * this.rand()
     this.events.push({ kind: 'dust', surface: undefined, x: mark.x + Math.sin(a) * past, z: mark.z + Math.cos(a) * past, time })
@@ -224,7 +251,7 @@ export class Battle {
   /** A stick grenade or a Mk 2 thrown at the soldier's mark: about 12 m/s, a 4 s fuse from the pin (Enemy Territory). */
   lob(t) {
     const mark = t.target
-    if (!mark || mark === this.player && !t.enemy) return
+    if (!mark || mark.down || mark === this.player && (!t.enemy || this.time-t.sighted < .5) || !this.clear(t,mark,1.4)) return
     const d = Math.hypot(mark.x - t.x, mark.z - t.z)
     if (d < 8 || d > 28 || t.inland) return
     const a = this.rand() * 6.28, miss = 1.5 * this.rand()
@@ -239,6 +266,7 @@ export class Battle {
   }
 
   advance(dt, player) {
+    if (dt <= 0) return
     const time = (this.time += dt)
     this.player = player
     while (this.events.length && this.events[0].time < time - 3) this.events.shift()
@@ -306,7 +334,7 @@ export class Battle {
     for (const t of this.troops) {
       if (t.down) continue
       let dx, dz
-      if (t.inland) {
+      if (t.inland && (time < t.reactAt || time >= t.until)) {
         t.mode = 'patrol'
         if (Math.abs(t.x - t.home) > 4.5) t.side = Math.sign(t.home - t.x)
         dx = t.side
@@ -323,10 +351,10 @@ export class Battle {
         dz = t.enemy ? -0.5 : 0.5
       } else if (t.enemy || t.z <= t.line) {
         t.mode = t.enemy ? 'patrol' : 'regroup'
-        const center = t.home + (t.enemy && player.z < -50 ? Math.max(-5, Math.min(5, player.x - t.home)) : 0)
+        const center = t.home
         if (Math.abs(t.x - center) > 6) t.side = Math.sign(center - t.x)
         dx = t.side
-        dz = t.enemy ? Math.max(-1, Math.min(1, (t.line + (player.z < -50 ? 4 : 0) - t.z) * 0.3)) : 0
+        dz = t.enemy ? Math.max(-1, Math.min(1, (t.line - t.z) * 0.3)) : 0
       } else {
         t.mode = 'advance'
         dx = Math.max(-1, Math.min(1, (t.home - t.x) * 0.22 + 0.2 * Math.sin(time + t.home)))
@@ -345,14 +373,38 @@ export class Battle {
           else if (cycle < 12.34 && Math.floor((time + t.offset) / 13) % 3 === 0) action = 'Throw'
         }
       }
-      if (action !== t.action && action === 'Throw') this.lob(t)
+      if (t.memory && time >= t.memory.until) t.memory = undefined
+      const aiming = action === 'Aim' || action === 'Rifle' || action === 'Burst'
+      const seeking = !t.inland && t.mode !== 'dive' && t.mode !== 'evade' && cycle >= 3 && cycle < 6.5
+      if (aiming || seeking || action === 'Throw' || action === 'Idle') {
+        if (time >= t.scanAt || t.target) {
+          this.acquire(t)
+          t.scanAt = time + .12
+        }
+      } else t.target = undefined
+      if (!seeking) t.cover = undefined
+      else if (this.#world && t.target && time >= t.seekAt) {
+        t.seekAt = time + .75
+        if (!t.cover || this.clear(t.cover,t.target,1.15)) t.cover = seek(this,t,t.target,this.#world.sites)
+      }
+      if (t.cover) {
+        dx = t.cover.x-t.x
+        dz = t.cover.z-t.z
+        action = Math.hypot(dx,dz) > .18 ? 'Run' : 'Crouch'
+      }
+      const flatten = t.mode === 'dive' || (action === 'Crouch' && t.cover?.prone)
+      if (t.prone > 0 && !flatten) action = 'Crouch'
+      posture(t,dt,action,flatten)
+      const moving = action === 'Walk' || action === 'Run'
+      const mark = t.target
+      const point = mark ?? t.memory
+      const heading = moving ? Math.atan2(-dx, -dz) : point ? Math.atan2(t.x - point.x,t.z - point.z) : (t.enemy ? Math.PI : 0) + .22*Math.sin(t.offset)
+      const ready = !t.low && mark && time-t.sighted >= reaction(Math.hypot(mark.x-t.x,mark.z-t.z)) && Math.cos(heading-t.yaw) > .998
+      if (aiming && !ready && action !== 'Crouch') action = 'Aim'
+      if (ready && action !== t.action && action === 'Throw') this.lob(t)
       t.elapsed = action === t.action ? t.elapsed + dt : 0
       t.action = action
-      const moving = action === 'Walk' || action === 'Run'
-      const aiming = action === 'Aim' || action === 'Rifle' || action === 'Burst'
-      const mark = aiming ? this.acquire(t) : undefined
-      if (mark && action !== 'Aim') this.shoot(t, mark, action === 'Burst')
-      const heading = moving ? Math.atan2(-dx, -dz) : mark ? Math.atan2(t.x - mark.x, t.z - mark.z) : (t.enemy ? Math.PI : 0) + 0.22 * Math.sin(t.offset)
+      if (ready && (action === 'Rifle' || action === 'Burst')) this.shoot(t, mark, action === 'Burst')
       const delta = heading - t.yaw
       const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
       t.yaw += Math.max(-7 * dt, Math.min(7 * dt, turn))
