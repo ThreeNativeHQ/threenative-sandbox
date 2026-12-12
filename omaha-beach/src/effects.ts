@@ -29,7 +29,7 @@ export async function effects(
   grain.needsUpdate = true
   // A single draw per Unity Labs atlas. Each instance carries its own frame and fade.
   async function atlas(file: string, cols: number, rows: number, capacity: number, order: number) {
-    const spark = file === 'Flash particles'
+    const spark = file.endsWith('particles')
     const map = spark ? grain : await loader.loadAsync('/vfx/' + file + '.webp')
     if (!spark) map.colorSpace = T.SRGBColorSpace
     const plane = new T.PlaneGeometry()
@@ -56,9 +56,6 @@ export async function effects(
       const tint = frame.z.lessThan(0).select(vec3(1, 0.78, 0.57), vec3(1, 0.99, 0.98))
       const lit = pixel.rgb.mul(frame.z.abs()).mul(grit.mul(0.48).add(1)).mul(tint)
       material.colorNode = vec4(lit, density.mul(frame.w))
-    } else if (file === 'explosion02hd') {
-      const hot = pixel.rgb.mul(vec3(1, 0.44, 0.17)).mul(frame.z)
-      material.colorNode = vec4(hot, pixel.a.mul(frame.w))
     } else material.colorNode = vec4(pixel.rgb.mul(frame.z), pixel.a.mul(frame.w))
     const mesh = new T.InstancedMesh(plane, material, capacity)
     mesh.name = file
@@ -102,7 +99,7 @@ export async function effects(
   const layers = await Promise.all([
     atlas('cloud02', 8, 8, 640, 1),
     atlas('flame02', 16, 4, 24, 2),
-    atlas('explosion02hd', 5, 5, 160, 3),
+    atlas('Fire particles', 1, 1, 1200, 3),
     atlas('Flash particles', 1, 1, 20, 4),
   ])
   const [smoke, fire, blast, sparks] = layers
@@ -330,6 +327,33 @@ export async function effects(
       blast.add(x + drift, y + 2 + drift * 0.34, z + 1, 5, 0.77, 1, 1, 0.21 * h, 0.35)
     }
     contacts.instanceMatrix.needsUpdate = true
+    // Hot particles thrown from one point along a direction: a white core, then streaks that slow, swell,
+    // cool from white to red and fade.
+    const lift = new T.Vector3()
+    function flare(
+      x: number, y: number, z: number, age: number, life: number, count: number, size: number,
+      reach: number, dx: number, dy: number, dz: number, spread: number, rise: number, seed: number, streak = 1,
+    ) {
+      const flash = age / (life * 0.35)
+      if (flash >= 0 && flash < 1) blast.add(x, y, z, size * 2.4, size * 2.4, 0, 3, (1 - flash) ** 2)
+      right.set(1, 0, 0).applyQuaternion(camera.quaternion)
+      lift.set(0, 1, 0).applyQuaternion(camera.quaternion)
+      for (let j = 0; j < count; j++) {
+        const k = j * 7.13 + seed * 31.7
+        const a = age / (life * (0.55 + 0.45 * Math.sin(k) ** 2))
+        if (a < 0 || a >= 1) continue
+        const c = Math.cos(k * 3.7), s = Math.sqrt(1 - c * c), h = k * 2.39
+        const vx = dx + spread * s * Math.cos(h), vy = dy + spread * c, vz = dz + spread * s * Math.sin(h)
+        const go = reach * (0.3 + 0.7 * Math.sin(k * 5.3) ** 2) * (1 - (1 - a) ** 3)
+        const d = size * (0.25 + 0.75 * Math.cos(k * 1.9) ** 4) * (0.6 + a)
+        // Stretch each particle along its motion on screen while it is fast.
+        const turn = Math.atan2(-(vx * right.x + vy * right.y + vz * right.z), vx * lift.x + vy * lift.y + vz * lift.z)
+        blast.add(
+          x + vx * go, y + vy * go + rise * a * a, z + vz * go,
+          d, d * (1 + streak * (1 - a) ** 2), 0, 2.6 * (1 - a) + 0.3, (1 - a) ** 1.4, turn,
+        )
+      }
+    }
     function burst(x: number, z: number, age: number, large: boolean) {
       const y = Math.max(0, ground(x, z)),
         water = z > 1 && !large
@@ -381,27 +405,17 @@ export async function effects(
           smoke.add(px, ground(px, pz) + height * .35, pz, 2 + radius * 1.65, height * 1.65,
             (i * 12 + age * 10) % 64, -.64, .46 * Math.sin(Math.PI * Math.sqrt(f)) * (1 - f))
         }
-        // Skip the blown-out opening cells. Offset the hot pockets in time and space.
-        for (let j = 0; j < (large ? 4 : 1); j++) {
-          const a = age - j * 0.055
-          if (a < 0 || a >= 1.45) continue
-          const d = scale * (4.8 + 5 * Math.sqrt(a)) * (j ? 0.67 : 1)
-          blast.add(
-            x + (j ? Math.sin(j * 2) * 2 : 0) + a,
-            y + lift + scale * (0.35 + a * (3.5 + j) - j * 0.34),
-            z + (j ? Math.cos(j * 2) * 2 : 0),
-            d * (j ? 0.68 : 1), d * (0.76 + j * 0.17),
-            6 + (j % 2) + a * 12, 1.12, 0.65 * (1 - a / 1.45) * (j ? Math.min(1, a * 16) : 1), j * 2.7,
-          )
-        }
-        // Draw cool cells across the near edge in the same batch as the hot pockets.
+        // The fireball: a hemisphere of hot particles that rises as it cools.
+        flare(x, y + lift * 0.5, z, age, large ? 0.9 : 0.5, large ? 64 : 32, 1.5 * scale, (large ? 5 : 3.5) * scale,
+          0, 0.75, 0, 0.8, 2.5 * scale, x + z)
+        // Dark combustion smoke across the near edge.
         if (large && age < 0.8) {
           for (let j = 0; j < 5; j++) {
             const side = j - 2
-            blast.add(
+            smoke.add(
               x + side * (1.05 + age), y + 1.6 + Math.sin(j * 4) * 0.51 + age * (2 + j * 0.6),
               z + 2.3 + Math.cos(j) * 0.5, 3.2 + age * 4, 2.6 + age * 5,
-              15 + age * 10, 1, 0.46 * (1 - age / 0.8), j * 2.1,
+              (age * 18 + j * 11) % 64, -0.12, 0.46 * (1 - age / 0.8), j * 2.1,
             )
           }
         }
@@ -498,7 +512,7 @@ export async function effects(
         if (distant && f < 0.55) continue
         const y0 = distant ? 160 : ground(s.fromX, s.fromZ) + 3, y1 = Math.max(0, ground(s.x, s.z))
         const apex = distant ? 0 : Math.hypot(s.x - s.fromX, s.z - s.fromZ) * 0.06
-        // The ember cell of the explosion atlas, as the clods' sparks use it.
+        // A hot glow particle, as the clods' sparks use.
         blast.add(
           s.fromX + (s.x - s.fromX) * f, y0 + (y1 - y0) * f + 4 * apex * f * (1 - f), s.fromZ + (s.z - s.fromZ) * f,
           0.9 - k * 0.2, 0.9 - k * 0.2, 1, 2.4 - k * 0.6, 1 - k * 0.3,
@@ -542,14 +556,18 @@ export async function effects(
         const x = gun ? gun.x : e.x, z = gun ? gun.z : e.z
         const y = gun ? gun.y : ground(e.x, e.z) + (e.x === 0 ? 1.4 : 3)
         const yaw = (e as { yaw?: number }).yaw ?? 0, fx = gun ? Math.sin(yaw) : 0, fz = gun ? Math.cos(yaw) : 0
-        if (age < 0.24) blast.add(x + fx * 0.6, y, z + fz * 0.6, gun ? 2.6 : 4, gun ? 2 : 3, 5 + age * 19, 1.35, 1 - age / 0.24)
+        // A jet of hot gas along the bore and a short ring out of the muzzle; an embrasure flashes all round.
+        if (gun) {
+          flare(x + fx * 0.3, y, z + fz * 0.3, age, 0.18, 40, 0.5, 3.4, fx, 0.04, fz, 0.2, 0.2, 1, 4)
+          flare(x + fx * 0.3, y, z + fz * 0.3, age, 0.12, 16, 0.35, 1.2, 0, 0, 0, 1, 0, 2, 2)
+        } else flare(x, y, z, age, 0.24, 30, 1.1, 2.6, 0, 0, 0, 1, 0.4, 3)
         // Muzzle smoke is thrown forward along the bore, then drifts.
         smoke.add(x + fx * (1 + 3 * Math.sqrt(age)) + age, y + age, z + fz * (1 + 3 * Math.sqrt(age)), 2 + age, 1.6 + age, age * 17, 0.94, 0.64 - age * 0.4)
       } else {
         if (e.kind === 'vehicle') {
           // Metal contact stays above the wash even when the crossing lies in the surf.
           const y = ground(e.x, e.z) + 2.15
-          if (age < 0.19) blast.add(e.x, y, e.z, 2.4, 2, 6 + age * 24, 1.3, 1 - age / 0.19)
+          flare(e.x, y, e.z, age, 0.22, 22, 0.7, 3, 0, 0.3, 0, 1, 0, 4)
           for (let j = 0; j < 5; j++) {
             const size = 0.84 + age * 1.17
             smoke.add(e.x + age + 0.53 * Math.sin(j * 8), y + age * (1.1 + j * 0.24),

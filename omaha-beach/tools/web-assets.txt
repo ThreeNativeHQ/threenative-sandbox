@@ -74,7 +74,6 @@ vegetation/tussock-1944-lod0.glb
 vegetation/tussock-1944-lod1.glb
 vegetation/tussock-1944-lod2.glb
 vfx/cloud02.webp
-vfx/explosion02hd.webp
 vfx/flame02.webp
 village/families.jpg
 village/gravel_road.jpg
