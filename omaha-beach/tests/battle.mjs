@@ -187,6 +187,11 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: file
       // reach the inner 8.5 cm of the contact shadow.
       assert.ok(contact < 0.085, action + ' shadow misses the planted sole by ' + contact)
       assert.equal(feet.length, 2)
+      const knees = body.skeleton.bones.filter(bone => bone.name.startsWith('Shin'))
+      for (const [i, foot] of feet.entries()) {
+        assert.ok(foot.knee?.distanceTo(knees[i].getWorldPosition(vertex)) < 1e-5, 'spray knee follows pose')
+        assert.ok(foot.hip?.distanceTo(knees[i].parent.getWorldPosition(vertex)) < 1e-5, 'spray hip follows pose')
+      }
       assert.ok(Math.abs(Math.min(...feet.map(f => f.y))) < 1e-5)
     }
   }

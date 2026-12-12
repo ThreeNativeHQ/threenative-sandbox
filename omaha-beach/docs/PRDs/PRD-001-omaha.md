@@ -485,3 +485,11 @@ The four Poly Haven scans had twelve embedded images even though stoneBatch reco
 Interleaved local production runs averaged 67.18 MB before and 56.02 MB after through the overview. Both builds measured about 60 browser callbacks per second while stationary with the Xvfb flag. The improvement is download size. Switching the presentation configuration changes the baseline. The private display previously limited a bare NVIDIA WebGPU colour clear to around 28 FPS. With Chromium's Vulkan presentation surface disabled the same control averaged 60.01 FPS at 1440×810. The NVIDIA WebGPU device stays active. This flag only affects diagnostic launches.
 
 The nine-view Store art profiler on Vite measured 57.44–60.13 main-camera FPS browser-paced on NVIDIA Turing at 1440×810. Church was lowest. Uncapped means ranged from 140.28 to 207.89, with p95 intervals up to 23.2 ms. The live build measured 59.20 stationary browser callbacks per second at the beach and 54.05 MB transferred with no duplicate requests. Real monitor performance and sustained 60 FPS are unverified. Independent review of all four screenshot pairs found no visible rock regression and flagged water contact at the squad's legs.
+
+## Squad wakes
+
+The previous generic mist followed the middle of the soldier. Close figures now use the animated sole, knee and hip to estimate each leg’s crossing of the wave. A small band of foam on the four lead uniforms uses the shared wave phase. The wake splits behind them, with the same 1,600-instance spray budget.
+
+The new joint assertion first failed on the public field model. The three rigs now match knee and hip positions through 48 samples each of eight actions. All 95 tests and the typed Store build passed. In fixed-step captures the first particle revision left disconnected grey spots. A fresh judge confirmed connected foam in the revised frames at ticks 58, 78 and 101. The objective text obscures part of tick 93. The 96-frame clip was recorded at fixed steps for visual inspection.
+
+Deployment 0437a462 matched the built JavaScript. Live Chrome passed the overview, pause, resume and movement checks with no duplicate requests. At 1440×810 the stationary beach averaged 60.00 browser callbacks per second and p95 16.7 ms with the Xvfb diagnostic flag. This does not establish sustained physical display performance.

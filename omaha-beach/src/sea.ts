@@ -144,9 +144,13 @@ export function channel(
   let contact = crest.add(hull.abs().smoothstep(0.04, 0.64).oneMinus().mul(0.93))
     .add(obstacle.smoothstep(0.16, 0.67).oneMinus().mul(1.24))
   for (const wake of wakes) {
-    const trail = pt.sub(wake).sub(vec2(0, 0.38))
-    const dist = trail.mul(vec2(1, 0.62)).length().add(grain.x.mul(0.44)).add(chop.y.mul(0.66))
-    contact = contact.add(dist.smoothstep(0.27, 0.99).oneMinus().mul(1.38))
+    // Two diverging ripples leave a darker channel directly behind the runner.
+    const trail = pt.sub(wake)
+    const along = trail.y.clamp(0, 2)
+    const spread = along.mul(0.32).add(0.19)
+    const edge = trail.x.add(chop.y.mul(0.37)).abs().sub(spread).abs().add(grain.y.mul(0.36))
+    const fade = trail.y.smoothstep(-0.5, 0.08).mul(along.smoothstep(0.24, 2).oneMinus())
+    contact = contact.add(edge.smoothstep(0.01, 0.37).oneMinus().mul(fade).mul(1.55))
   }
   const foam = contact.add(rim.mul(0.74)).add(froth.mul(0.44)).mul(bubbles.mul(0.97).add(0.07)).clamp(0, 0.89)
   const body = mix(color(0x29424a), color(0x486563), shore)
@@ -157,7 +161,14 @@ export function channel(
   water.colorNode = mix(shallows, color(0xf0f5f5).mul(grain.y.mul(0.72).add(0.92)), foam)
   const mesh = new T.Mesh(geo, water)
   scene.add(mesh)
+  // Compare skinned cloth to the same wave phase as the surface. Keep the foam on the wet edge.
+  const clothUV = pt.add(positionWorld.y.mul(vec2(0.42, 1.3)))
+  const fleck = texture(ripples, clothUV.mul(3.7).add(drift.mul(4))).x
+  const gap = positionWorld.y.sub(sea.heightNode({ point: pt })).sub(grain.x.mul(0.048))
+  const lip = gap.smoothstep(-0.008, 0.044).oneMinus().mul(pt.y.smoothstep(5, 10))
+    .mul(fleck.smoothstep(0.26, 0.64)).mul(vec3(0.58, 0.68, 0.72))
   return {
+    lip,
     mesh,
     setDistance(inland: number) {
       if (inland > 80) mesh.geometry = far

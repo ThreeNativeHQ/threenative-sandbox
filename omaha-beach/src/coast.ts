@@ -582,6 +582,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     shade.updateMatrix()
     shades.setMatrixAt(shades.count++, shade.matrix)
   }
+  const wetCloth = new Map<T.Material, MeshStandardNodeMaterial>()
   const squad = Array.from({ length: troopCount }, (_, i) => {
     const b = new T.Group()
     scene.add(b)
@@ -597,6 +598,15 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
         if (o.geometry.index?.count < 470) fine.push(o)
         if (o.geometry.index?.count > 1300) casters.push({ mesh: o, index: i })
         o.receiveShadow = true
+        if (i < 4 && o.name.startsWith('DrawCall_0')) {
+          if (!wetCloth.has(o.material)) {
+            const wet = new MeshStandardNodeMaterial()
+            T.MeshStandardMaterial.prototype.copy.call(wet, o.material)
+            wet.emissiveNode = sea.lip
+            wetCloth.set(o.material, wet)
+          }
+          o.material = wetCloth.get(o.material)
+        }
         if (isEnemy(i) && !defender) {
           if (!enemyFabric.has(o.material)) {
             const grey = o.material.clone()
@@ -667,10 +677,22 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     return marker
   })
   // One instanced draw for small, ballistic arcs of water near the moving cast and hulls.
+  // Break larger crests into flecks. Mipmaps keep the fine droplets stable at distance.
+  const flecks = falloff.slice()
+  let spraySeed = 1944
+  for (let i = 3; i < flecks.length; i += 4) {
+    spraySeed = (spraySeed * 16807) % 2147483647
+    flecks[i] = min(255, flecks[i] * (0.016 + 12 * (spraySeed / 2147483647) ** 8))
+  }
+  const sprayMap = new T.DataTexture(flecks, 64, 64)
+  sprayMap.generateMipmaps = true
+  sprayMap.minFilter = T.LinearMipmapLinearFilter
+  sprayMap.magFilter = T.LinearFilter
+  sprayMap.needsUpdate = true
   const mist = new T.InstancedMesh(
     new T.PlaneGeometry(),
     new T.MeshBasicMaterial({
-      map: soft,
+      map: sprayMap,
       color: 0xe9f3f5,
       transparent: true,
       depthWrite: false,
@@ -683,6 +705,8 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
   // A shared camera basis and precomputed spray pattern avoid hundreds of Object3D updates per tick.
   const droplets = Array.from({ length: 240 }, (_, j) => ({
     side: j % 2 ? 1 : -1,
+    dx: sin(j * 2.4),
+    dz: cos(j * 2.4),
     lift: 0.38 + 0.62 * sin(j * 34.16) ** 2,
     drift: 0.15 + 0.37 * sin(j * 47) ** 2,
     offset: cos(j * 13.1) * 0.24,
@@ -715,6 +739,34 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       const width = size * (1.12 - 0.73 * q),
         height = width * (1 + 0.64 * Math.abs(1 - 2 * q))
       drop(x + side * (0.14 + q * drift), y + 4 * q * (1 - q) * rise - 0.025, z + offset + q * 0.51, width, height)
+    }
+  }
+  // Intersect each moving leg with the local wave, keeping the burst in the existing mist batch.
+  const hit = new T.Vector3()
+  function churn(x: number, y: number, z: number, t: number, phase: number,
+    foot: T.Vector3 & { knee: T.Vector3; hip: T.Vector3 }, slope: T.Vector3) {
+    const { knee, hip } = foot
+    const sole = foot.y - foot.x * slope.x - foot.z * slope.z
+    const level = sea.heightAt(x + knee.x, z + knee.z, t) - y
+    if (level < sole - 0.04) return
+    if (level < knee.y) {
+      hit.set(foot.x, sole, foot.z).lerp(knee, clamp((level - sole) / max(0.01, knee.y - sole)))
+    } else {
+      hit.copy(knee).lerp(hip, clamp((level - knee.y) / max(0.01, hip.y - knee.y)))
+    }
+    x += hit.x
+    z += hit.z
+    y = sea.heightAt(x, z, t)
+    const strength = clamp((level - sole + 0.04) * 8) * (0.8 + 0.2 * cos(phase))
+    for (let j = 0; j < 72; j++) {
+      const { drift, lift, size, dx, dz } = droplets[j]
+      const q = (phase / Math.PI + lift * 7.1 + j * 0.427) % 1
+      const base = j < 44
+      const radius = 0.14 + (base ? 0.38 : 0.72) * drift * q
+      const rise = 4 * q * (1 - q) * lift * strength * (base ? 0.087 : 0.27)
+      const width = (base ? 0.049 + size * 1.9 : size * 1.3) * (1 - 0.65 * q) * strength
+      drop(x + dx * radius, y + rise - 0.009,
+        z + dz * radius + 0.12 * q, width, width * (base ? 0.82 : 1.62))
     }
   }
   const view = createViewmodel(ctx, arms, prop)
@@ -822,7 +874,10 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
       slope.set((ground(x - 0.25, p) - ground(x + 0.25, p)) * 2, 1,
         (ground(x, p - 0.25) - ground(x, p + 0.25)) * 2)
       const feet = run(unit, dt, close ? slope : undefined)
-      spray(x, p, t, i)
+      if (feet && p > 0 && feet.length === 2) {
+        churn(x, b.position.y, p, t, unit.phase, feet[0], slope)
+        churn(x, b.position.y, p, t, unit.phase + Math.PI, feet[1], slope)
+      } else spray(x, p, t, i)
       shade.rotation.set(Math.atan(slope.z), 0, -Math.atan(slope.x))
       contact(x, b.position.y + 0.04, p, 0.48, 0.52)
       if (feet) {

@@ -20,7 +20,7 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
       if (sole.length) boots.push({ shin, sole, heights: new Float32Array(sole.length) })
     }
   })
-  const feet = boots.map(() => new T.Vector3())
+  const feet = boots.map(() => Object.assign(new T.Vector3(), { knee: new T.Vector3(), hip: new T.Vector3() }))
   const orientation = new T.Matrix4()
   const local = new T.Matrix4()
   const point = new T.Vector3()
@@ -51,11 +51,15 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
       for (let i = 0; i < boots.length; i++) {
         const { shin, sole, heights } = boots[i]
         local.identity()
-        for (let bone: T.Object3D | null = shin; bone && bone !== figure; bone = bone.parent) {
+        for (let bone = shin.parent; bone && bone !== figure; bone = bone.parent) {
           bone.updateMatrix()
           local.premultiply(bone.matrix)
         }
         local.premultiply(orientation)
+        feet[i].hip.setFromMatrixPosition(local)
+        shin.updateMatrix()
+        local.multiply(shin.matrix)
+        feet[i].knee.setFromMatrixPosition(local)
         let low = Infinity
         for (let j = 0; j < sole.length; j++) {
           point.copy(sole[j]).applyMatrix4(local)
@@ -78,7 +82,11 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
       }
       figure.position.y = -floor
       if (slope) {
-        for (const foot of feet) foot.y -= floor
+        for (const foot of feet) {
+          foot.y -= floor
+          foot.knee.y -= floor
+          foot.hip.y -= floor
+        }
         return feet
       }
     }
