@@ -102,6 +102,8 @@ test('village patrols cross the squares without entering buildings or the player
 
 test('both sides vary their movement and plant their feet for each gesture', () => {
   const b = new Run().battle
+  // Exercise the complete animation cycles without losing the actors mid-test.
+  b.strike = () => {}
   const states = b.troops.map(() => new Set())
   for (let tick = 0; tick < 80 * 30; tick++) {
     const before = b.troops.map(({ x, z }) => [x, z])
@@ -121,7 +123,7 @@ test('both sides vary their movement and plant their feet for each gesture', () 
 for (const file of ['public/ranger.glb', 'public/local/defender.glb'])
 test(file + ' clips keep the planted boot grounded while blending', { skip: !existsSync(file) }, async (t) => {
   const server = await createServer({
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => server.close())
@@ -149,4 +151,16 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: !exi
       assert.ok(Math.abs(floor) < 0.025, action + ' floor ' + floor)
     }
   }
+})
+
+test('a direct impact stops the actor for the fall and retry restores movement', () => {
+  const run = new Run()
+  for (const t of [run.battle.troops[9], run.battle.troops[27]]) {
+    const {x,z} = t
+    run.battle.strike(x,z)
+    assert.ok(t.down)
+    for(let i=0;i<90;i++) run.advance(1/60,0,0)
+    assert.deepEqual([t.x,t.z],[x,z])
+  }
+  assert.ok(run.retry().battle.troops.every(t => !t.down))
 })

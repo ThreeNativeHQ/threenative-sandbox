@@ -48,6 +48,7 @@ export const solids = [
   church,
   market,
   [5, -232.1, 0.625, 0.55],
+  [-1, -239.8, 1.32, 0.98],
   [126, -177.55, 0.5, 1.05],
   [124, -191, 0.45, 0.45],
 ]
@@ -64,8 +65,14 @@ export function inlandHeight(x, z, height) {
     const d = Math.hypot(x - a, z - b)
     height += (22 - height) * blend((54 - d) / 22)
   }
-  const rise = Math.max(Math.abs(x - 42), (z + 111) * 1.9, -111 - z)
-  return height + (27.5 - height) * blend((25 - rise) / 19)
+  const rise = Math.hypot(x - 42, (z + 111) * (z > -111 ? 1.9 : 1))
+  height += (27.5 - height) * blend((25 - rise) / 17)
+  // Grade the access lane between the two level platforms, feathering into both banks.
+  const along = (42 * x - 19 * (z + 92)) / 46.1
+  const across = Math.abs(19 * x + 42 * (z + 92)) / 46.1
+  const lane = blend((13 - across) / 9) * blend((-89 - z) / 5) *
+    blend((along + 3) / 6) * blend((57 - along) / 10)
+  return height + (17 + 10.5 * blend((along - 1) / 39) - height) * lane
 }
 
 export function isLane(x, z) {

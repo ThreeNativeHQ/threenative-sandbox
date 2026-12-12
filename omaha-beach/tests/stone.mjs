@@ -25,12 +25,21 @@ test('hill sampler follows the stretched rows and triangle diagonals', () => {
 
 test('real cliff and rock scans have no exposed open edges, and shrub stems reach the ground', async (t) => {
   const server = await createServer({
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => server.close())
   const { scatterCoast, loadFlora } = await server.ssrLoadModule('/src/foliage.ts')
   const { ground } = await server.ssrLoadModule('/src/coast.ts')
+  // Keep the whole width of the path walkable, including its cross slope.
+  for (let x = 3; x <= 41; x += 0.5) {
+    for (const offset of [-2, 0, 2]) {
+      const z = -92 - x * 19 / 42 + offset
+      const grade = Math.hypot(ground(x + 0.5, z) - ground(x - 0.5, z),
+        ground(x, z + 0.5) - ground(x, z - 0.5))
+      assert.ok(grade < 0.5, 'lookout grade ' + grade + ' at ' + [x, z])
+    }
+  }
   // Use the shipped geometry without decoding browser-only image textures.
   t.mock.method(GLTFLoader.prototype, 'loadAsync', async function (url) {
     const data = await readFile('public' + url)
@@ -48,6 +57,34 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
   const scene = new T.Scene()
   let seed = 556
   await scatterCoast(scene, ground, () => (seed = (seed * 16807) % 2147483647) / 2147483647)
+  const { avoidRocks } = await server.ssrLoadModule('/src/rocks.js')
+  let probes = 0
+  for (const mesh of scene.children) {
+    if (!mesh.material.name.startsWith('/coast_')) continue
+    const p = mesh.geometry.attributes.position
+    for (let i = 0; i < p.count; i += 113) {
+      const x = p.getX(i), z = p.getZ(i)
+      if (p.getY(i) - ground(x,z) < 0.48) continue
+      const unit = { x, z }
+      avoidRocks(unit)
+      assert.ok(Math.hypot(x-unit.x,z-unit.z) > 0.32, 'soldier intersects rock at ' + [x,z])
+      probes++
+    }
+  }
+  assert.ok(probes > 50)
+  const { Run } = await server.ssrLoadModule('/src/run.js')
+  const run = new Run()
+  for (let frame = 0; frame < 3600; frame++) {
+    run.advance(1 / 60, 0, 0)
+    if (frame % 6) continue
+    for (const actor of run.battle.troops) {
+      if (actor.down) continue
+      const probe = { x: actor.x, z: actor.z }
+      avoidRocks(probe)
+      assert.ok(Math.hypot(probe.x - actor.x, probe.z - actor.z) < 0.01,
+        'patrol forced into rock ' + JSON.stringify([frame, actor.x, actor.z]))
+    }
+  }
   const matrix = new T.Matrix4(),
     point = new T.Vector3()
   const gaps = {},

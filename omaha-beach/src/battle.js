@@ -17,6 +17,7 @@ function soldier(_, i) {
     x,
     z,
     enemy,
+    down: false,
     inland: !!village,
     home: x,
     line: village ? z : enemy ? -68 + (i % 5) * 1.25 : -57 + ((i * 7) % 12),
@@ -60,7 +61,12 @@ export class Battle {
     }
     this.events.push({ kind: target?.hp === 0 ? 'explosion' : 'impact', x, z, time })
     for (const t of this.troops) {
-      if ((t.x - x) ** 2 + (t.z - z) ** 2 < 144) {
+      if (t.down) continue
+      const distanceSq = (t.x - x) ** 2 + (t.z - z) ** 2
+      if (distanceSq < (target?.hp === 0 ? 25 : 4.4) && t.z < 1) {
+        t.down = true
+        t.mode = 'fallen'
+      } else if (distanceSq < 144) {
         t.until = time + 1.3
         t.side = t.x < x ? -1 : 1
       }
@@ -99,6 +105,7 @@ export class Battle {
     }
 
     for (const t of this.troops) {
+      if (t.down) continue
       let dx, dz
       if (t.inland) {
         t.mode = 'patrol'

@@ -1,3 +1,4 @@
+import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { inland } from './inland.js'
 import { inlandHeight } from './inland-layout.js'
@@ -94,21 +95,24 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
   }
   sky.mapping = T.EquirectangularReflectionMapping
   scene.environment = sky
-  scene.environmentIntensity = 0.42
+  scene.environmentIntensity = 0.76
   scene.background = sky
   scene.backgroundIntensity = 1.15
   scene.fog = new T.FogExp2(0x939da9, 0.008)
-  scene.add(new T.HemisphereLight(0xd6e5fa, 0xc3b7a8, 3.25))
-  const sun = new T.DirectionalLight(0xffedd5, 2.75)
-  sun.position.set(46, 89, -78)
-  sun.target.position.set(0, 0, -40)
+  scene.add(new T.HemisphereLight(0xc3d8f3, 0xb9a188, 2.32))
+  const sun = new T.DirectionalLight(0xfff5e6, 3.05)
+  const sunlight = new T.Vector3(64, 78, -34)
+  sun.position.copy(sunlight)
+  const right = new T.Vector3(sunlight.z, 0, -sunlight.x).normalize()
+  const up = new T.Vector3().crossVectors(sunlight, right).normalize()
+  const casters: { mesh: T.Mesh; index: number }[] = []
   scene.add(sun, sun.target)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 1, far: 210 })
-  sun.shadow.normalBias = 0.05
-  sun.shadow.bias = -0.00018
-  sun.shadow.radius = 3
+  Object.assign(sun.shadow.camera, { left: -56, right: 56, top: 56, bottom: -56, near: 1, far: 210 })
+  sun.shadow.normalBias = 0.036
+  sun.shadow.bias = -0.00009
+  sun.shadow.radius = 3.5
   // A stationary sun only needs the moving cast refreshed, including after a restart.
   sun.shadow.autoUpdate = false
   let shadowFrame = -1
@@ -184,7 +188,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     scene.add(terrain)
   }
   const scans = scatterCoast(scene,ground,rand)
-  const country = inland(scene,ground,groundMaterial)
+  const country = inland(scene,ground)
   const sea = channel(scene, ripples, sky, ground)
   // Combine static details by material so a whole row of landing craft shares draw calls.
   const batches = new T.Group()
@@ -246,6 +250,23 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     if (i % 17 === 0)
       piece(batches, steel, x, ground(x, z), z, r * 2, 0.11, r * 17).rotation.set(0.14, x, 0.12)
   }
+  // Thin gravel wash lines gather around the last tide, with darker damp edges.
+  const wash = new T.InstancedMesh(pebble, rock, 2700)
+  const chip = new T.Object3D()
+  const tint = new T.Color()
+  for (let i = 0; i < wash.count; i++) {
+    const x = 54 * sin(i * 462.33)
+    const z = -3 - (i % 6) * 5 + 2 * sin(x * 0.38 + i % 6) + 1.4 * sin(i * 21.41)
+    const r = 0.009 + 0.055 * sin(i * 31.75) ** 8
+    chip.position.set(x, ground(x, z) - 0.09 * r, z)
+    chip.scale.set(r, r * 0.48, r * 0.79)
+    chip.rotation.y = i
+    chip.updateMatrix()
+    wash.setMatrixAt(i, chip.matrix)
+    wash.setColorAt(i, tint.setScalar(0.27 + 1.15 * sin(i * 81) ** 2))
+  }
+  wash.receiveShadow = true
+  scene.add(wash)
   // Splintered driftwood and shingle accumulate around the impact rims.
   for (const [cx, cz, r] of craters) {
     for (let j = 0; j < 72; j++) {
@@ -472,7 +493,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
       figure.traverse((o) => {
         if (o instanceof T.Mesh) {
           if (o.geometry.index?.count < 470) fine.push(o)
-          o.castShadow = i < 8 && o.geometry.index?.count > 1300
+          if (o.geometry.index?.count > 1300) casters.push({ mesh: o, index: i })
           o.receiveShadow = true
           if (isEnemy(i) && !defender) {
             if (!enemyFabric.has(o.material)) {
@@ -486,7 +507,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
       })
       run = createCast(figure, actor.animations)
     } else run = standIn(b, i)
-    return { b, run, shade, fine }
+    return { b, run, shade, fine, fall: null as ReturnType<typeof createRagdoll>, settled: false }
   })
   function shadeGround(x: number, z: number) {
     piece(scene, shadowMat, x, ground(x, z) + 0.04, z, 0.76, 1, 0.46, disc).rotation.x = 0.05
@@ -610,10 +631,19 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     if (hinterland) hinterland.visible = camera.position.z < -60 || camera.position.y > 7
     const frame = Math.floor(t * 30 + 1e-6)
     if (frame !== shadowFrame) {
-      const sx = Math.round(camera.position.x / 5) * 5
-      const sz = Math.min(-40, Math.round(camera.position.z / 5) * 5)
-      sun.target.position.set(sx,0,sz)
-      sun.position.set(sx+46,89,sz-38)
+      // Snap in light space so moving across the beach never slides the shadow texels.
+      const focus = sun.target.position.copy(camera.position)
+      if (focus.y > 100) focus.set(0, 12, -93)
+      const texel = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x
+      for (const axis of [right, up]) {
+        const d = focus.dot(axis)
+        focus.addScaledVector(axis, Math.round(d / texel) * texel - d)
+      }
+      sun.position.copy(focus).add(sunlight)
+      for (const { mesh, index } of casters) {
+        const { x, z } = battle.troops[index]
+        mesh.castShadow = (x - focus.x) ** 2 + (z - focus.z) ** 2 < 24 ** 2
+      }
       sun.shadow.needsUpdate = true
       shadowFrame = frame
     }
@@ -643,7 +673,26 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
         true,
       )
     for (const [i, { b, run, shade, fine }] of squad.entries()) {
-      const { x, z: p, yaw } = battle.troops[i]
+      const unit = battle.troops[i]
+      const actor = squad[i]
+      const { x, z: p, yaw } = unit
+      if (unit.down) {
+        if (!actor.fall) {
+          b.position.set(x, ground(x, p), p)
+          b.rotation.y = yaw
+          run(unit, 0)
+          actor.fall = createRagdoll(b, ground, unit.side * 0.48, 0.3)
+        }
+        if (actor.fall && !actor.settled) actor.settled = actor.fall(dt)
+        shade.visible = false
+        b.visible = !!actor.fall && b.position.distanceToSquared(camera.position) < 100 ** 2
+        continue
+      }
+      if (actor.fall) {
+        actor.fall.reset()
+        actor.fall = null
+        actor.settled = false
+      }
       // The bluff separates the villages from the beach below.
       if (camera.position.y < 32 && ((p < -150 && camera.position.z > -60) ||
           (p > -76 && camera.position.z < -155))) {

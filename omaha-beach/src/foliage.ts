@@ -1,3 +1,4 @@
+import { clearRocks, registerRock } from './rocks.js'
 import { isLane } from './inland-layout.js'
 import * as T from 'three'
 import { InstancedModel, ScatterField3D } from '@threenative/core'
@@ -55,6 +56,7 @@ function stoneBatch(source: T.BufferGeometry, cliff = false) {
         point.y = ground(point.x, point.z)
         point.toArray(points, i * 3)
       }
+      if (!cliff) registerRock(points, heights)
       for (let i = 0; i < faces.length; i += 3) {
         const a = faces[i],
           b = faces[i + 1],
@@ -89,6 +91,7 @@ export async function scatterCoast(
   const cliff = loader.loadAsync('/coastal_cliff_02.glb')
   const ids = ['sand_rocks_small_01', 'coast_rocks_05', 'coast_land_rocks_03', 'wild_rooibos_bush']
   const models = await Promise.all(ids.map((id) => loader.loadAsync('/' + id + '.glb')))
+  clearRocks()
   models.forEach(({ scene: source }, i) => {
     const bounds = new T.Box3().setFromObject(source)
     const center = bounds.getCenter(new T.Vector3())

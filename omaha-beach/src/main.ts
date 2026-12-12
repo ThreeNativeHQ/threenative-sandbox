@@ -120,13 +120,14 @@ class Landing extends Scene<State, undefined> {
         s = Math.sin(this.yaw)
       moving = !!(dx || dz)
       const saved = r.rescued
-      const px=r.x,pz=r.z,previous=r.step
+      const gait = r.gait, previous = r.step
       const targetYaw = r.step === 4 ? Math.PI + .3 : Math.atan2(5 - r.x, r.z + 232.1)
       const survey=r.prompt && keys.has('KeyE') && !this.map
       this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
       this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?(r.step === 4 ? -.14 : -.29)-this.pitch:0,9,dt)
       r.advance(dt, dx * c - dz * s, dx * s + dz * c, keys.has('ShiftLeft'), keys.has('KeyE')&&!this.map)
-      this.sound.move(dt,Math.hypot(r.x-px,r.z-pz),r,previous)
+      moving = r.gait > gait
+      this.sound.move(gait, r, previous)
       if(r.step!==previous && r.step===r.checkpoint)this.checkpointUntil=this.clock+3
       if (r.rescued > saved) this.savedUntil = this.clock + 2
       if (r.status !== 'Running') {
@@ -152,11 +153,11 @@ class Landing extends Scene<State, undefined> {
       camera.position.set(0,241,64)
       camera.lookAt(0, 10, -93)
     } else {
-      camera.position.set(r.x, height + 1.7 + (moving ? 0.049 * Math.sin(this.clock * 14) : 0), r.z)
+      camera.position.set(r.x, height + 1.7 - r.bob * Math.cos(2 * Math.PI * r.gait) * (1 - 0.8 * this.focus), r.z)
       camera.rotation.set(
         this.pitch + this.surveyPitch + 0.45 * climb * Math.cos(this.yaw),
         -this.yaw-this.surveyYaw,
-        0.017 * r.shock * Math.sin(this.clock * 46),
+        0.017 * r.shock * Math.sin(this.clock * 46) + 0.14 * r.bob * Math.sin(Math.PI * r.gait) * (1 - this.focus),
         'YXZ',
       )
     }
@@ -204,7 +205,9 @@ class Landing extends Scene<State, undefined> {
     const point = new T.Vector3(+x, ground(+x, +z) + (r.step === 3 ? 2.15 : 2.65), +z).project(camera)
     const clamp = (a: number) => T.MathUtils.clamp(a, 7, 93)
     mark.hidden = !!r.prompt && !this.map
-    mark.style.left = (point.z > 1 ? (point.x > 0 ? 6 : 94) : clamp(50 + 50 * point.x)) + '%'
+    mark.style.left = point.z > 1
+      ? (point.x > 0 ? 'max(6%, 82px)' : 'min(94%, 100% - 82px)')
+      : clamp(50 + 50 * point.x) + '%'
     mark.style.top = T.MathUtils.clamp(point.z > 1 ? 50 : 50 - 50 * point.y, 17, 81) + '%'
     labelText('strong', (point.z > 1 ? 'TURN · ' : '') + Math.ceil(Math.hypot(+x - r.x, +z - r.z)) + ' M')
     labelText('h2', String(label))

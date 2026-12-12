@@ -3,3 +3,9 @@ ThreeNative WaveField supplies wave heights and normals. Foam, shoreline and cam
 `src/foliage.ts` uses InstancedModel cells for coastal scans and ScatterField3D for vegetation. A separate world-cell manifest would duplicate the procedural height and density rules on this short route. Core 0.3.40 applied the tile origin twice for placed vegetation. The local core pack includes the correction in `packages/core/src/scatter-field.ts` and a nonzero-origin regression test.
 
 The sand stretches nonuniformly along X. A uniform Heightfield cannot reproduce its crater edges exactly. `src/beach.js` interpolates the rendered PlaneGeometry triangles only for placement on this beach. The regression compares the result with real Three.js ray hits on both diagonals.
+
+## Patrols and falling uniforms
+
+`NavigationObstacle3D` needs a Recast navmesh and physics context. This route uses fixed-step movement and the same scan transforms as the render batches. `src/rocks.js` derives the beach-specific avoidance footprints during `src/foliage.ts` placement. `tests/stone.mjs` also probes elevated scan vertices.
+
+`Joint3D` needs a separate physics context. `measureBodyCapsules` and `SoftBody3D` target cloth. The bone layout, ground contact and settling poses in `src/ragdoll.ts` depend on the two local Blender rigs. The game keeps those visual decisions and verifies their limits in `tests/ragdoll.mjs`.

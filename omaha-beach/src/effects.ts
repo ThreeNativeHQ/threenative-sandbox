@@ -202,7 +202,7 @@ export async function effects(
         const d = (4.2 + f * 19) * (hp ? 0.48 : 1) * (1 + 0.19 * Math.sin(j * 18 + i))
         const lift = f * (i % 2 ? 22 : 34) * (hp ? 0.35 : 1)
         smoke.add(
-          x + f * f * (hp ? 6 : 22) + Math.sin(j * 9 + i + t * 0.29) * d * 0.13,
+          x + f * f * (hp ? 9 : 29) + Math.sin(j * 9 + i + t * 0.29) * d * 0.13,
           base + 0.86 + lift,
           z + Math.cos(j * 7) * d * 0.18,
           d,
@@ -228,14 +228,14 @@ export async function effects(
         const f = (t * 0.095 + j / 21 + Math.abs(x) * 0.11) % 1
         const d = (2.6 + f * 11) * (1 + 0.21 * Math.cos(j * 72))
         smoke.add(
-          x + f * f * (7 + 6 * Math.cos(x)) + Math.sin(j * 9 + x + t * 0.42) * d * 0.23,
-          y + f * (21 + 9 * Math.sin(x)),
+          x + f * f * (16 + 5 * Math.cos(x)) + Math.sin(j * 9 + x + t * 0.42) * d * 0.23,
+          y + f * (28 + 6 * Math.sin(x)),
           z,
           d,
           d * 1.26,
           (t * 10 + j * 13) % 64,
           0.08 + 0.17 * f,
-          0.59 * (1 - f),
+          0.77 * (1 - f),
           j + t * 0.15,
         )
       }

@@ -1,3 +1,4 @@
+import { avoidRocks } from './rocks.js'
 import { solids as buildings } from './inland-layout.js'
 import { Battle } from './battle.js'
 export const route = [
@@ -70,6 +71,10 @@ export class Run {
   battle = new Battle(wrecks)
   x = 0
   z = 24
+  gait = 0
+  bob = 0
+  vx = 0
+  vz = 0
   step = 0
   time = 65
   status = 'Running'
@@ -119,11 +124,24 @@ export class Run {
     }
     const fast = sprint && this.energy > 0 && !!(dx || dz)
     this.energy = Math.max(0, Math.min(1, this.energy + dt * (fast ? -0.18 : sprint ? 0 : 0.09)))
-    const stride = ((fast ? 7 : 3.8) * (this.z > 6 ? 0.68 : 1) * dt) / Math.max(1, Math.hypot(dx, dz))
-    this.x = Math.max(-185, Math.min(185, this.x + dx * stride))
-    this.z = Math.max(-255, Math.min(28, this.z + dz * stride))
+    // Cap the whole velocity change so a diagonal gets the same 100 ms start as a straight run.
+    const speed = (fast ? 7 : 3.8) * (this.z > 6 ? 0.68 : 1)
+    const scale = speed / Math.max(1, Math.hypot(dx, dz))
+    const ax = dx * scale - this.vx, az = dz * scale - this.vz
+    const change = Math.min(1, 10 * dt * speed / Math.max(1e-9, Math.hypot(ax, az)))
+    this.vx += ax * change
+    this.vz += az * change
+    const startX = this.x, startZ = this.z
+    this.x = Math.max(-185, Math.min(185, this.x + this.vx * dt))
+    this.z = Math.max(-255, Math.min(28, this.z + this.vz * dt))
     this.battle.advance(dt, this)
     avoid(this, this.battle.tanks)
+    avoidRocks(this)
+    // Camera and footfalls use accepted travel so pushing into cover stays quiet.
+    const distance = Math.min(speed * dt, Math.hypot(this.x - startX, this.z - startZ))
+    this.gait += distance / (fast ? 1.88 : this.z > 6 ? 1.25 : 1.52)
+    const amplitude = Math.min(1, distance / Math.max(0.001, dt * 3.8)) * (fast ? 0.041 : 0.027)
+    this.bob += (amplitude - this.bob) * (1 - Math.exp(-14 * dt))
     const patient = aidHeld && this.patient
     this.aid = patient ? this.aid + dt / 1.2 : 0
     if (patient && this.aid >= 1 - 1e-9) {
@@ -134,9 +152,11 @@ export class Run {
     }
     const troops = this.battle.troops
     for (const [i, t] of troops.entries()) {
+      if (t.down) continue
       avoid(t, this.battle.tanks)
       for (let j = 0; j < i; j++) separate(t, troops[j].x, troops[j].z, 0.68)
       separate(t, this.x, this.z, 1.15)
+      avoidRocks(t)
     }
     const [x, z] = route[this.step]
     if(this.step===4||this.step===7){

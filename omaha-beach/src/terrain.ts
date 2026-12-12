@@ -1,3 +1,4 @@
+import { farmland } from './inland.js'
 import { RepeatWrapping, SRGBColorSpace, TextureLoader, type Texture } from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import {
@@ -21,18 +22,20 @@ export async function terrainMaterial(
   sky: Texture,
 ) {
   const loader = new TextureLoader()
-  const [beachN, grassN, rockN, beach, tracks] = await Promise.all([
+  const [beachN, grassN, rockN, beach, tracks, road, roadN] = await Promise.all([
     ...['coast_sand_01', 'aerial_grass_rock', 'coast_sand_rocks_02'].map((id) =>
       loader.loadAsync('/' + id + '_nor_gl_1k.jpg'),
     ),
     import.meta.env.HAS_SAND ? loader.loadAsync('/coast_sand_01.jpg') : sand,
     loader.loadAsync('/tide-tracks.png'),
+    loader.loadAsync('/village/gravel_road.jpg'),
+    loader.loadAsync('/village/gravel_road_nor_gl.jpg'),
   ])
-  for (const map of [beachN, grassN, rockN, beach, tracks]) {
+  for (const map of [beachN, grassN, rockN, beach, tracks, road, roadN]) {
     map.wrapS = map.wrapT = RepeatWrapping
-    map.anisotropy = 2
+    map.anisotropy = 4
   }
-  beach.colorSpace = SRGBColorSpace
+  road.colorSpace = beach.colorSpace = SRGBColorSpace
   const mat = new MeshStandardNodeMaterial({ vertexColors: true })
   const p = vec2(positionWorld.x, positionWorld.z.negate())
   const coarse = p.mul(0.24),
@@ -44,7 +47,7 @@ export async function terrainMaterial(
   const band = p.y.add(pockets.mul(4)).add(grit.r.mul(5))
   const gravel = band.smoothstep(57, 66)
   const bluff = band.smoothstep(66, 74)
-  const wet = band.smoothstep(6, 15).oneMinus()
+  const wet = band.smoothstep(9, 24).oneMinus()
   const dune = mix(texture(sand, p.mul(0.121)).rgb, grit, pockets.mul(0.52).add(0.34))
   const beachColor = dune.mul(color(0xd0c9bf)).mul(pockets.mul(0.36).add(0.81))
   const pebbles = texture(shingle, p.mul(0.41)).rgb.mul(color(0x8b8279))
@@ -52,23 +55,26 @@ export async function terrainMaterial(
   const hill = mix(texture(grass, turf).rgb.mul(color(0x96948d)), outcrop, pockets.mul(0.69).add(0.11))
   // Packed tile in metres. RG holds tread and footprint relief, B compaction, A pooled water.
   const marks = texture(tracks, p.add(vec2(23, -41.5)).div(24))
-  const flat = band.smoothstep(59, 66).oneMinus()
-  const rut = marks.b.mul(flat)
-  const water = marks.a.sub(0.5).mul(2).add(grit.r.sub(0.22).mul(1.3)).add(pockets.mul(0.09))
-  const damp = water.smoothstep(0.12, 0.62).mul(flat)
-  const pool = water.smoothstep(0.59, 0.86).mul(flat)
+  const drift = texture(tracks, vec2(p.x.mul(0.61).sub(p.y.mul(0.27)), p.y.mul(1.31)).div(19))
   const grain = texture(beach, p.mul(0.81)).rgb
-  const sandTone = beachColor.mul(grain.mul(3.62).add(0.39)).mul(color(0xd8e2f7))
-  const ground = mix(mix(sandTone, pebbles, gravel), hill, bluff)
-  mat.colorNode = ground.mul(rut.mul(-0.64).add(1)).mul(damp.mul(-0.52).add(1))
+  const sandTone = beachColor.mul(grain.mul(4.08).add(0.4)).mul(color(0xd8e2f7))
+  const { tint, lane } = farmland(mix(mix(sandTone, pebbles, gravel), hill, bluff), road)
+  const flat = band.smoothstep(59, 66).oneMinus().max(lane)
+  const rut = marks.b.mul(flat)
+  const water = marks.a.max(drift.a.mul(0.89)).sub(0.5).mul(2)
+    .add(grit.r.sub(0.22).mul(1.7)).add(pockets.mul(0.12)).add(rut.mul(0.37))
+  const damp = water.smoothstep(0.12, 0.62).mul(flat)
+  const pool = water.smoothstep(0.58, 0.775).mul(flat).mul(wet.mul(0.36).add(0.64))
+  mat.colorNode = tint.mul(rut.mul(-0.64).add(1)).mul(damp.mul(-0.39).add(1))
   const ray = positionWorld.sub(cameraPosition).normalize()
   const reflected = reflect(ray, vec3(grit.r.sub(0.22).mul(0.36), 1, grit.g.sub(0.17).mul(0.4)).normalize())
   const skyLight = texture(sky, equirectUV(vec3(reflected.x, reflected.y.abs(), reflected.z))).rgb
-  mat.emissiveNode = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.42).add(0.095))
+  mat.emissiveNode = skyLight.mul(pool).mul(ray.y.abs().oneMinus().pow(2).mul(0.79).add(0.16))
   const hillNormal = mix(texture(grassN, turf).rgb, texture(rockN, rock).rgb, pockets)
-  const detail = mix(texture(beachN, coarse).rgb, hillNormal, gravel)
-  const relief = detail.add(vec3(marks.rg.sub(0.502).mul(flat), 0))
-  mat.normalNode = normalMap(relief, vec2(wet.mul(-0.66).add(1.62).mul(pool.mul(-0.9).add(1))))
-  mat.roughnessNode = mix(wet.mul(-0.43).add(0.86).sub(damp.mul(0.26)), 0.22, pool)
+  const detail = mix(mix(texture(beachN, coarse).rgb, hillNormal, gravel),
+    texture(roadN, p.mul(0.34)).rgb, lane)
+  const relief = detail.add(vec3(marks.rg.sub(0.502).mul(flat).mul(1.27), 0))
+  mat.normalNode = normalMap(relief, vec2(wet.mul(-0.48).add(1.72).mul(pool.mul(-0.9).add(1))))
+  mat.roughnessNode = mix(wet.max(lane.mul(0.64)).mul(-0.38).add(0.82).sub(damp.mul(0.23)), 0.17, pool)
   return mat
 }

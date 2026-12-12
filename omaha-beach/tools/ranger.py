@@ -30,7 +30,9 @@ bone('Carry',chest.head,chest.tail,chest)
 for s in (-1,1):
     thigh = bone(f"Thigh{s}",(.43*s,0,3.59),(.46*s,-.18,1.86),root)
     bone(f"Shin{s}",thigh.tail,(.49*s,.09,.39),thigh)
-    bone(f"Arm{s}",(.85*s,0,5.54),(1.76*s,-1.4,4.27),chest)
+    arm = bone(f"Arm{s}",(.85*s,0,5.54),(1.58*s,-.45,4.87),chest)
+    fore = bone(f"Fore{s}",arm.tail,(1.79*s,-1.41,4.36),arm)
+    bone(f"Hand{s}",fore.tail,(1.81*s,-1.66,4.23),fore)
 bpy.ops.object.mode_set(mode="OBJECT")
 
 def ramp(x):
@@ -49,11 +51,14 @@ for i, obj in enumerate(meshes):
         x,y,z = v.co
         # The inside seam on the right knee crosses the mesh origin.
         s = 1 if x>0 or (1.5<z<1.75 and x>-.006) else -1
-        arm = ramp((abs(x)-.91)/.36)*ramp((z-3.5)/.35) if i==0 else 0
-        leg = ramp((3.82-z)/.83) if i==0 else 0
+        arm = ramp((abs(x)-.78)/.73)*ramp((z-3.5)/.35) if i==0 else 0
+        leg = ramp((3.82-z)/.83)*(1-arm) if i==0 else 0
+        fore = ramp((abs(x) - y - z + 3.22)/.76)
+        hand = ramp((-y - 1.31 + (4.36-z)*.32)/.18)
         calf = ramp((2.21-z)/.7)
         trunk = ramp((z-3.78)/.69)
-        weights = {f"Arm{s}":arm, f"Thigh{s}":leg*(1-calf), f"Shin{s}":leg*calf,
+        weights = {f"Arm{s}":arm*(1-fore), f"Fore{s}":arm*fore*(1-hand),
+                   f"Hand{s}":arm*fore*hand, f"Thigh{s}":leg*(1-calf), f"Shin{s}":leg*calf,
                    "Chest":trunk*(1-arm), "Hips":1-leg-arm-trunk*(1-arm)}
         for name, weight in weights.items():
             if weight>0:
@@ -69,13 +74,7 @@ bpy.context.view_layer.objects.active=prop
 decimate=prop.modifiers.new("Distant mesh","DECIMATE")
 decimate.ratio=.105
 bpy.ops.object.modifier_apply(modifier=decimate.name)
-def palm(s):
-    joint = Vector((s*.85,0,5.54))
-    hand = Vector((s*1.86,-1.56,4.27))
-    swing = Quaternion((0,0,1),.78 if s<0 else -.72) @ Quaternion((1,0,0),-.33 if s<0 else .16)
-    return joint + swing @ (hand-joint)
-right,left=palm(-1),palm(1)
-prop.data.transform(Matrix.Translation(right.lerp(left,.53)) @ (left-right).to_track_quat("Y","Z").to_matrix().to_4x4() @ Matrix.Scale(2.12,4))
+prop.data.transform(Matrix.Scale(2.12,4))
 prop.parent=rig
 prop.modifiers.new("Run","ARMATURE").object=rig
 prop.vertex_groups.new(name="Carry").add(list(range(len(prop.data.vertices))),1,"REPLACE")
@@ -125,33 +124,49 @@ def bake(name, path, end):
         lean = {"Run":.29,"Crouch":.47,"Walk":.15}.get(name,.09)
         chest_q = yaw(.48*math.atan2(shoulder.y,shoulder.x)) @ pitch(lean-kick)
         rotate("Chest",chest_q,frame)
+        # The two grips stay fixed in prop space. Solve the elbows rather than
+        # changing the whole sleeve as the prop moves into the raised pose.
+        slope = .015 + lean - kick if aim else -.22
+        axis = yaw(-2.78 if aim else -2.22) @ pitch(slope)
+        origin = Vector((-.18,-1.65,5.98) if aim else (.06,-1.30,4.84))
+        if aim:
+            origin.z += .45*(lean-.09)
+            origin.y += kick
+        carry = rotate("Carry", axis, frame)
+        pivot = carry.bone.head_local
+        carry.location = carry.bone.matrix_local.to_quaternion().inverted() @ (origin-pivot+axis@pivot)
+        carry.keyframe_insert(data_path="location",frame=frame)
         for s,side in [(-1,"r"),(1,"l")]:
             thigh = angle("thigh_"+side,"calf_"+side)
             shin = angle("calf_"+side,"foot_"+side)
             rotate(f"Thigh{s}",pitch(thigh*.85),frame)
             rotate(f"Shin{s}",pitch((shin-thigh)*.85),frame)
-            swing = yaw(.78 if s<0 else -.72) @ pitch(-.33 if s<0 else .16)
-            if aim:
-                swing = yaw(.81 if s<0 else -.81) @ pitch(-.78-kick-(.27 if name=="Crouch" else 0))
-            if name=="Throw" and s<0:
-                hand = point("hand_r")-point("upperarm_r")
-                swing = Vector((-1.01,-1.56,-1.27)).rotation_difference(chest_q.inverted() @ hand)
-            arm = rotate(f"Arm{s}",swing,frame)
-            arm.scale.y = .53 if aim and s<0 else 1
-            arm.keyframe_insert(data_path="scale",frame=frame)
-
-        # Follow the palms in chest space, including the shortened reach of the bent arm.
-        def posed_hand(s):
-            b = rig.pose.bones[f"Arm{s}"]
-            return b.matrix @ b.bone.matrix_local.inverted() @ Vector((s*1.86,-1.56,4.27))
-        bpy.context.view_layer.update()
-        inv = (rig.pose.bones["Chest"].matrix @ rig.data.bones["Chest"].matrix_local.inverted()).inverted()
-        r,l = inv @ posed_hand(-1), inv @ posed_hand(1)
-        rotation = (left-right).rotation_difference(l-r) if aim else Quaternion()
-        carry = rotate("Carry",rotation,frame)
-        pivot = carry.bone.head_local
-        carry.location = carry.bone.matrix_local.to_quaternion().inverted() @ (l-pivot-rotation @ (left-pivot))
-        carry.keyframe_insert(data_path="location",frame=frame)
+            upper, fore, hand = [rig.data.bones[f"{n}{s}"] for n in ("Arm","Fore","Hand")]
+            shoulder = upper.head_local
+            palm = origin + axis @ Vector((-.03,-.83,-.08) if s<0 else (-.03,.27,-.035))
+            # Place the wrists on either side of the chest, with the fingers wrapping under.
+            grip = axis @ yaw(-math.pi + (.37 if s<0 else -.35)) @ Quaternion((0,1,0),.32 if s<0 else 2.15)
+            if s < 0:
+                grip = grip @ pitch(-.56)
+            target = palm - grip @ (hand.tail_local - hand.head_local)
+            if name == "Throw" and s < 0:
+                motion = point("hand_r") - point("upperarm_r")
+                reach = chest_q.inverted() @ motion.normalized()
+                target = shoulder + reach*1.98
+                grip = (hand.tail_local - hand.head_local).rotation_difference(reach)
+            d = target - shoulder
+            h = min(d.length,upper.length + fore.length - .005)
+            direction = d.normalized()
+            bend = Vector((s*.56,.3,-.95))
+            bend -= direction * bend.dot(direction)
+            projection = (upper.length**2 - fore.length**2 + h*h)/(2*h)
+            joint = direction*projection + bend.normalized()*math.sqrt(max(0,upper.length**2-projection**2))
+            upper_q = (upper.tail_local - shoulder).rotation_difference(joint)
+            fore_q = (fore.tail_local - fore.head_local).rotation_difference(direction*h-joint)
+            rotate(upper.name,upper_q,frame)
+            rotate(fore.name,upper_q.inverted() @ fore_q,frame)
+            rotate(hand.name,fore_q.inverted() @ grip,frame)
+            assert d.length < h+.01, (name, frame, s, d.length-h)
         evaluated = meshes[0].evaluated_get(bpy.context.evaluated_depsgraph_get())
         hips = rig.pose.bones["Hips"]
         hips.location.y -= min(v.co.z for v in evaluated.data.vertices)

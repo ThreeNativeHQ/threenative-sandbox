@@ -1,6 +1,6 @@
 """Run blender -b -P tools/defender.py after tools/ranger.py."""
 from pathlib import Path
-import bpy
+import bpy, math
 from mathutils import Matrix, Quaternion, Vector
 
 public = Path(__file__).resolve().parents[1] / "public"
@@ -24,9 +24,13 @@ def ramp(x):
 # Match the wider A-pose to the Ranger's rest shoulders and wrists.
 arms = {}
 for s in (-1, 1):
-    shoulder = rig.data.bones[f"Arm{s}"].head_local
-    turn = Vector((s*1.51, -.36, -1.47)).rotation_difference(Vector((s*1.01, -1.56, -1.27)))
-    arms[s] = Matrix.Translation(shoulder) @ turn.to_matrix().to_4x4() @ Matrix.Translation(-shoulder)
+    a, b, c = (rig.data.bones[f"{k}{s}"].head_local for k in ("Arm","Fore","Hand"))
+    u, v, w = Vector((.90*s,.26,5.66)), Vector((1.62*s,.29,4.88)), Vector((2.20*s,-.10,4.37))
+    def align(start, dest, vec, aim):
+        q = vec.rotation_difference(aim)
+        return Matrix.Translation(dest) @ q.to_matrix().to_4x4() @ Matrix.Translation(-start)
+    arms[s] = (align(u,a,v-u,b-a),align(v,b+Vector((s*.045,-.13,-.06)),w-v,c-b),
+               Matrix.Translation(c+Vector((-.015*s,.07,.015))) @ Matrix.Scale(.86,4) @ align(w,Vector(),Vector((s*.32,-.24,-.48)),Vector((s*.05,-.35,-.13))))
 
 for obj in meshes:
     obj.data.transform(Matrix.Translation((0, 0, 3.64)) @ Matrix.Scale(3.64, 4) @ obj.matrix_world)
@@ -38,22 +42,35 @@ for obj in meshes:
     for v in obj.data.vertices:
         x, y, z = v.co
         s = 1 if x > 0 else -1
-        arm = ramp((abs(x)-.69)/.42) if z > 3.44 and obj.active_material.name in ("Skin", "Wermarcht") else 0
+        arm = ramp((abs(x)-.69)/.42) if obj.active_material.name in ("Skin", "Wermarcht") else 0
+        if abs(x)<1.24: arm *= ramp((z-3.85)/.65)
         # Relax the fully extended fingers in the source pose.
         if obj.active_material.name == "Skin" and z < 4 and abs(x) > 2.4:
             knuckle = Vector((s*2.5, y, 3.96))
             bend = Quaternion((0, 1, 0), s * 1.68 * ramp((4-z)/.34) * ramp((abs(x)-2.4)/.1))
             v.co = knuckle + bend @ (v.co-knuckle)
+        fore = ramp((abs(x)-z+3.26+.43)/.86)
+        hand = int(obj.active_material.name == "Skin" and abs(x)>1.96)
         if arm:
-            v.co = v.co.lerp(arms[s] @ v.co, arm)
+            a,b,c = arms[s]
+            fixed = c @ v.co if hand else (a @ v.co).lerp(b @ v.co,fore)
+            v.co = v.co.lerp(fixed,arm)
+            if not hand:
+                # Keep small fabric gathers near elbows and cuffs in the silhouette.
+                t = (abs(x)-z+3.26)*.68
+                fold = math.sin(21*t + 4*y) + .33*math.sin(38*t-8*y)
+                v.co += v.normal * (.025*fold*arm)
+            if hand:
+                hand = ramp((-v.co.y - 1.16)/.12)
         leg = ramp((3.78-z)/.76) * (1-arm)
         calf = ramp((2.23-z)/.73)
         chest = ramp((z-3.78)/.72) * (1-arm)
-        for name, weight in [(f"Arm{s}", arm), (f"Thigh{s}", leg*(1-calf)), (f"Shin{s}", leg*calf),
+        for name, weight in [(f"Arm{s}",arm*(1-fore)*(1-hand)), (f"Fore{s}",arm*fore*(1-hand)),
+                             (f"Hand{s}",arm*hand), (f"Thigh{s}", leg*(1-calf)), (f"Shin{s}", leg*calf),
                              ("Chest", chest), ("Hips", 1-arm-leg-chest)]:
             if weight > 0:
                 groups[name].add([v.index], weight, "REPLACE")
-    ratio = {"Skin": .45, "Gear": .55, "material": .4}.get(obj.active_material.name, .8)
+    ratio = {"Skin": .45, "Gear": .55, "material": .4}.get(obj.active_material.name, .8000)
     bpy.context.view_layer.objects.active = obj
     reduce = obj.modifiers.new("Distance", "DECIMATE")
     reduce.ratio = ratio

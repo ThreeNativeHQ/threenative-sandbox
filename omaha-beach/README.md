@@ -67,3 +67,7 @@ With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs 
 Run `tools/capture-lock.sh node tools/profile.mjs` with Vite on 127.0.0.1 port 5319. This collects Chrome DevTools CPU profiles, heap usage, rendered geometry and frame intervals in an uncapped 1440×810 Vulkan window on a private virtual display. The ordinary mission test leaves display synchronization enabled.
 
 For a second timing pass without CPU sampling, append `--timing-only` to the profile command. The profiler counts main-camera render callbacks and browser frames with at least one new render. It reports the share of those intervals within 16.67 ms. Neither counter measures physical display presentation.
+
+## Movement references
+
+The local [ThreeNative game references](https://github.com/ThreeNativeHQ/threenative-reverse-engineer-mcp) (CC BY 4.0) supplied two design references through the engine MCP. The [ground movement card](https://github.com/etlegacy/etlegacy/blob/240d8ef68afd9e2129340dc827ba8af250a9bc42/src/game/bg_pmove.c#L87) informed the 100 ms velocity change. The [camera motion card](https://github.com/id-Software/Quake-2/blob/372afde46e7defc9dd2d719a1732b8ace1fa096e/game/p_view.c#L958) informed the shared rhythm for footsteps, camera lift and alternating roll. Breakwater measures accepted travel in metres and dampens motion during focus.

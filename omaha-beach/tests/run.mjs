@@ -160,3 +160,32 @@ test('village relay gives the same deadline on arrival and retry', () => {
   assert.equal(retry.step, 7)
   assert.equal(retry.time, remaining)
 })
+
+test('foot speed ramps up, brakes and respects shore and sprint limits', () => {
+  for (const [z, sprint, cap] of [[24, false, 3.8 * .68], [-120, false, 3.8], [-120, true, 7]]) {
+    const r = new Run()
+    r.z = z
+    function tick(dx) {
+      const x = r.x
+      r.advance(1 / 60, dx, 0, sprint)
+      return 60 * (r.x - x)
+    }
+    const first = tick(1)
+    assert.ok(first > 0 && first < cap, 'first step at ' + first)
+    for (let i = 0; i < 10; i++) assert.ok(tick(1) <= cap + 1e-8)
+    assert.ok(Math.abs(tick(1) - cap) < 1e-8)
+    const release = tick(0)
+    assert.ok(release > 0 && release < cap)
+    for (let i = 0; i < 12; i++) tick(0)
+    assert.equal(tick(0), 0)
+  }
+})
+
+test('the camera stride follows actual motion and stops against the map boundary', () => {
+  const r = new Run()
+  r.x = 185
+  for (let i=0;i<60;i++) r.advance(1/60,1,0)
+  assert.equal(r.gait, 0)
+  for (let i=0;i<60;i++) r.advance(1/60,-1,0)
+  assert.ok(r.gait > 1 && r.gait < 3)
+})

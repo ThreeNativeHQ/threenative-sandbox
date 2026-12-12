@@ -43,3 +43,25 @@ Capture 49 passed the eight-objective keyboard route, survey, church signal, tim
 Six patrols now move across the three inland villages. Both local rigs pass boot-height tests through all eight states. The countdown ends on the correct 60 Hz tick, and each checkpoint gives the same deadline on first arrival and retry. All 21 tests and the production build pass. The README lists the 18 supplied sources in use and the reasons for setting 12 aside.
 
 A fresh visual review passed the 23 landing-view blast frames from ticks 858–880. Smoke cuts through the initial flame, and the white disc is gone. Secondary flames now fade in for the first 62.5 ms. Arm drift and scan edge checks do not cover every asset from every viewpoint. The game remains below its frame-pacing target. A control with the scene and HUD hidden and zero draw calls measured 20.4 and 35.1 ms p95 in the same virtual display.
+
+## Interleaved frame timings
+
+Chrome timing-only runs 50, 52, 53, 54 alternated original and reduced shrub bark (524 and 180 triangles). Each column is the mean of two runs, including the per-run p95s. The original-geometry control in 53 used the same browser route with the earlier GLB. The host also ran independent GPU and compiler jobs. The reduced village averaged 619,086 fewer triangles. Large timing variance prevents attributing the FPS changes to geometry. The last of these runs averaged at least 60 FPS in 2 of 9 views. None reached 16.67 ms p95.
+
+| View | Original FPS | Reduced FPS | Original p95 ms | Reduced p95 ms | Original triangles | Reduced triangles |
+|---|---:|---:|---:|---:|---:|---:|
+| surf | 67.3 | 65.6 | 51.7 | 40.1 | 2826122 | 2850844 |
+| walk | 70.0 | 68.6 | 41.8 | 37.1 | 2840114 | 2850546 |
+| sprint | 68.0 | 53.8 | 46.0 | 54.9 | 2708648 | 2782328 |
+| overview | 61.9 | 24.0 | 37.7 | 127.2 | 4501290 | 4266828 |
+| hill | 71.5 | 43.0 | 45.5 | 68.5 | 2676505 | 2797382 |
+| post | 45.1 | 47.4 | 87.0 | 61.9 | 4812726 | 4251802 |
+| lookout | 45.2 | 50.5 | 63.7 | 49.2 | 3856842 | 3751899 |
+| village | 47.5 | 76.6 | 62.5 | 44.9 | 3235142 | 2616056 |
+| church | 49.8 | 60.3 | 89.2 | 59.6 | 2537904 | 2212435 |
+
+## Character interaction
+
+The survey path exceeded a 0.5 grade at x = 19.5. A continuous bank now joins the radio terrace and bluff, tested at three offsets every half metre. Capture 55 passed the mission. Actor avoidance originally failed at the rock vertex (26.34, −57.93). A footprint now uses the elevated part of each rotated and embedded boulder. Probes of high vertices and 60 simulated seconds of patrols pass. The check covers live actors. The ragdoll uses terrain contact, so a falling limb can still enter another prop.
+
+Capture 56 passed keyboard delivery, timeout, restart and pause with the revised movement, camera cadence, initial village textures and falling rigs enabled. The local game references MCP was queried for ground acceleration and camera bob. Movement uses speed-limited changes and the camera now shares a distance-based clock with footsteps. The README credits both pinned cards.

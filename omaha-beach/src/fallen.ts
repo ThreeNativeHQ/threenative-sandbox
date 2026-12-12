@@ -107,7 +107,7 @@ export function fallen(scene: T.Scene, ground: (x: number, z: number) => number,
     patch.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     stains.push(patch)
   }
-  for (const figure of figures) figure.build({ parent: scene, receiveShadow: true })
+  for (const figure of figures) figure.build({ parent: scene, receiveShadow: true, castShadow: true })
   const geometry = mergeGeometries(stains)
   scene.add(
     new T.Mesh(

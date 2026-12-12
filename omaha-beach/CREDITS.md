@@ -5,3 +5,8 @@
 - coast_sand_01_nor_gl_1k.jpg: unknown (cc0, https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_01/coast_sand_01_nor_gl_1k.jpg)
 - aerial_grass_rock_nor_gl_1k.jpg: unknown (cc0, https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_nor_gl_1k.jpg)
 - coast_sand_rocks_02_nor_gl_1k.jpg: unknown (cc0, https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coast_sand_rocks_02/coast_sand_rocks_02_nor_gl_1k.jpg)
+- village/roof_slates_03.jpg and roof_slates_03_nor_gl.jpg by Rob Tuytel via Poly Haven (CC0, https://polyhaven.com/a/roof_slates_03)
+- village/plaster_stone_wall_02.jpg and plaster_stone_wall_02_nor_gl.jpg by Charlotte Baglioni via Poly Haven (CC0, https://polyhaven.com/a/plaster_stone_wall_02)
+- village/wood_planks_grey.jpg and wood_planks_grey_nor_gl.jpg by Rob Tuytel via Poly Haven (CC0, https://polyhaven.com/a/wood_planks_grey)
+- village/plastered_wall_03.jpg by Rob Tuytel via Poly Haven (CC0, https://polyhaven.com/a/plastered_wall_03)
+- village/gravel_road.jpg and gravel_road_nor_gl.jpg by Amal Kumar via Poly Haven (CC0, https://polyhaven.com/a/gravel_road)
