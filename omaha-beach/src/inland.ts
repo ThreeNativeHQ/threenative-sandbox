@@ -545,6 +545,11 @@ export async function inland(
 
   // Catch the same overcast sky on the saloon's curved lacquer and village panes.
   const sky = texture(ctx.scene.environment!, equirectUV(ray)).rgb
+  // Old panes pick up a muted, uneven reflection, strongest at grazing angles.
+  const grazing = ray.dot(n).abs().oneMinus().pow2()
+  const dust = texture(render, face.div(1.65)).r
+  const glazing = sky.mul(vec3(0.68, 0.81, 0.91)).mul(dust.mul(0.48).add(0.78))
+    .mul(ray.y.smoothstep(-0.13, 0.42).mul(0.095).add(grazing.mul(0.12)).add(0.025))
   const reflections = new Map<T.Material, MeshStandardNodeMaterial>()
   residences.scene.traverse(o => {
     if (!(o instanceof T.Mesh)) return
@@ -554,7 +559,8 @@ export async function inland(
     if (!finish) {
       finish = new MeshStandardNodeMaterial()
       T.MeshStandardMaterial.prototype.copy.call(finish, source)
-      finish.emissiveNode = sky.mul(ray.y.smoothstep(-0.15, 0.45).mul(source.name === 'Glazing' ? 0.31 : 0.14).add(0.025))
+      finish.emissiveNode = source.name === 'Glazing' ? glazing
+        : sky.mul(ray.y.smoothstep(-0.15, 0.45).mul(0.14).add(0.025))
       reflections.set(source, finish)
     }
     o.material = finish

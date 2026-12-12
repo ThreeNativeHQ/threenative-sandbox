@@ -74,6 +74,13 @@ def game_mesh(source):
     for i, mat in enumerate(mesh.materials):
         if not mat:
             continue
+        # Imported furniture already has glTF-ready nodes, including packed
+        # roughness/metalness, normal maps and the mantel clock's clear lens.
+        if 'tone' not in mat and any(n.type == 'TEX_IMAGE' and n.image for n in mat.node_tree.nodes):
+            for node in mat.node_tree.nodes:
+                if node.type == 'TEX_IMAGE' and node.image and node.image.size[0] > 512:
+                    node.image.scale(512, 512)
+            continue
         mask = slots == i
         uv.reshape(-1, 2)[mask] /= mat.get('tile', 1)
         rgba[mask, :3] *= mat.get('tone', (1, 1, 1))

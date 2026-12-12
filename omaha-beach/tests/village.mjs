@@ -18,15 +18,35 @@ function readModel(file) {
     assert.ok(model.materials.some(m => m.name === 'Lacquer'))
   }
   assert.ok((model.images ?? []).every(image => Number.isInteger(image.bufferView)), file)
-  return data
+  return { data, model }
 }
 
 test('village library ships textured modules and the same house bundle as the game', () => {
   const files = readdirSync(library).filter(f => f.endsWith('.glb'))
   assert.equal(files.length, 40)
   for (const file of files) readModel(file)
-  assert.ok(readModel('houses.glb').equals(readFileSync('public/village/houses.glb')))
+  assert.ok(readModel('houses.glb').data.equals(readFileSync('public/village/houses.glb')))
   assert.ok(readFileSync('tools/web-assets.txt', 'utf8').split('\n').includes('village/houses.glb'))
+})
+
+test('furniture keeps its grain, relief and transparent clock lens in the game bundle', () => {
+  const { nodes, meshes, materials, textures, images } = readModel('houses.glb').model
+  const parts = prefix => nodes.filter(n => n.name.startsWith(prefix))
+    .map(n => materials[meshes[n.mesh].primitives[0].material])
+  const chairs = parts('painted_wooden_chair_01')
+  assert.equal(chairs.length, 6)
+  for (const chair of chairs) {
+    const map = chair.pbrMetallicRoughness.baseColorTexture
+    assert.match(images[textures[map.index].source].name, /rough_wood/)
+    assert.ok(chair.normalTexture)
+  }
+  const lenses = parts('mantel_clock_01_glass')
+  assert.equal(lenses.length, 3)
+  for (const lens of lenses) assert.equal(lens.alphaMode, 'BLEND')
+  for (const name of ['wooden_bookshelf_worn', 'painted_wooden_cabinet_02', 'mantel_clock_01.']) {
+    const [finish] = parts(name)
+    assert.ok(finish.normalTexture && finish.pbrMetallicRoughness.metallicRoughnessTexture, name)
+  }
 })
 
 test('village models and planting fit the streets, cottage entrances and story tables', async t => {
@@ -47,10 +67,21 @@ test('village models and planting fit the streets, cottage entrances and story t
     assert.ok(!isRoad(x, z))
     assert.ok(!solids.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d))
   }
-  const data = readModel('houses.glb')
+  const { data, model } = readModel('houses.glb')
   const loader = new GLTFLoader()
   loader.register(() => ({ name: 'skipImageDecode', loadTexture: () => Promise.resolve(null) }))
   const { scene } = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')
+  // Mapped surfaces can be tinted white. Plain glass and metal rely on vertex
+  // colour alone, which Blender can lose on secondary material slots.
+  const plain = new Set(model.materials.filter(m => !m.pbrMetallicRoughness.baseColorTexture).map(m => m.name))
+  assert.ok(plain.has('Glazing'))
+  scene.traverse(o => {
+    if (!o.isMesh || !plain.has(o.material.name)) return
+    const paint = o.geometry.getAttribute('color')
+    const ceiling = o.material.name === 'Glazing' ? 0.2 : 0.98
+    for (let i = 0; i < paint.count; i++)
+      assert.ok((paint.getX(i) + paint.getY(i) + paint.getZ(i)) / 3 < ceiling, o.name)
+  })
   const group = new Group()
   const { buildings } = planVillage(() => 0)
   const { dressVillage } = await server.ssrLoadModule('/src/village-props.ts')
