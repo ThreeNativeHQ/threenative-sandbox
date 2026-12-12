@@ -1,0 +1,1 @@
+The installed WaveField supplies wave heights and normals. The foam, shoreline profile and camera styling in src/coast.ts decide this game's appearance and stay here. No matching field runner mission was expected in engine_search_capabilities. The ordered route and countdown in src/run.js are gameplay.

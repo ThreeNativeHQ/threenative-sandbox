@@ -1,0 +1,89 @@
+import './style.css'
+import {defineGame,Scene,AudioBus,type ICtx} from '@threenative/core'
+import * as T from 'three'
+import {Run,route} from './run.js'
+import {coast,ground} from './coast.js'
+
+const get=(s:string)=>document.querySelector<HTMLElement>(s)!
+const button=document.querySelector('button')!,brief=get('#brief'),mark=get('#mark')
+type State={step:number}
+class Landing extends Scene<State,undefined>{
+ static override readonly initialState={step:0}
+ tick?:ReturnType<typeof coast> extends Promise<infer A>? A:never
+ run=new Run()
+ clock=0
+ yaw=0
+ pitch=-.04
+ playing=false
+ map=false
+ bus!:AudioBus
+ enter(ctx:ICtx<State,undefined>){void this.load(ctx).catch(e=>{console.error(e);button.textContent="Landing failed — refresh"})}
+ async load(ctx:ICtx<State,undefined>){
+ const bus=this.bus=new AudioBus({camera:ctx.camera})
+ const [tick,sound]=await Promise.all([coast(ctx.scene,ctx.camera),new T.AudioLoader().loadAsync('/surf.ogg')])
+ this.tick=tick
+ let started=false
+ button.disabled=false;button.textContent='Begin landing  ›'
+ button.onclick=()=>{
+ if(!started){void bus.unlock();bus.play(sound,{loop:true,volume:.5});started=true}
+ if(this.run.status!=='Running'){this.run=new Run();this.yaw=0;this.pitch=-.04;this.clock=0}
+ this.playing=true;this.map=false;brief.hidden=true;button.blur()
+ ctx.input.captureMouse()
+ }
+ }
+ exit(){this.bus.dispose()}
+ update(ctx:ICtx<State,undefined>,dt:number){
+ if(!this.tick)return
+ const {input,camera}=ctx,{keys,pointer}=input.raw
+ const held=(key:string)=>Number(keys.has(key))
+ const r=this.run
+ if(input.justPressed('Enter')&&!this.playing)button.click()
+ if(this.playing&&input.justPressed('KeyM'))this.map=!this.map
+ if(this.playing&&input.justPressed('KeyP'))this.playing=false
+ const active=this.playing
+ let moving=false
+ if(active){
+ this.clock+=dt
+ if(pointer.down&&!pointer.captured)input.captureMouse()
+ this.yaw+=(held('ArrowRight')-held('ArrowLeft'))*dt*1.8+(pointer.captured?pointer.relative.x*.002:0)
+ this.pitch=T.MathUtils.clamp(this.pitch+(held('ArrowUp')-held('ArrowDown'))*dt-(pointer.captured?pointer.relative.y*.002:0),-1.2,1.2)
+ const dx=held('KeyD')-held('KeyA'),dz=held('KeyS')-held('KeyW'),c=Math.cos(this.yaw),s=Math.sin(this.yaw)
+ moving=!!(dx||dz)
+ r.advance(dt,dx*c-dz*s,dx*s+dz*c,keys.has('ShiftLeft'))
+ if(r.status!=='Running')this.playing=false
+ }
+ if(!this.playing&&brief.hidden){
+ input.releaseMouse();brief.hidden=false
+ get('h1').textContent=r.status==='Running'?'Paused':r.status
+ button.textContent=r.status==='Running'?'Resume':'Retry landing'
+ get('p').textContent=Math.min(3,r.step)+' of 3 dispatches recovered'
+ }
+ const [x,z,label]=route[Math.min(3,r.step)]
+ const height=ground(r.x,r.z)
+ if(r.status==='Delivered'){
+ camera.position.set(0,ground(0,-98)+1.48,-94.6);camera.lookAt(-42,1,8)
+ }else if(this.map){
+ camera.position.set(44,100,52);camera.lookAt(0,0,-36)
+ }else{
+ camera.position.set(r.x,height+1.7+(moving?.049*Math.sin(this.clock*14):0),r.z)
+ camera.rotation.set(this.pitch,-this.yaw,0,'YXZ')
+ }
+ camera.updateMatrixWorld()
+ const point=new T.Vector3(+x,ground(+x,+z)+2.65,+z).project(camera)
+ const clamp=(a:number)=>T.MathUtils.clamp(a,6,94)
+ mark.style.left=clamp(50+50*point.x*(point.z>1?-20:1))+'%'
+ mark.style.top=clamp(point.z>1?50:50-50*point.y)+'%'
+ get('strong').textContent=Math.ceil(Math.hypot(+x-r.x,+z-r.z))+' M'
+ get('h2').textContent=String(label)
+ get('section small').textContent='0'+(r.step+1)+'  /  FIELD RUNNER'
+ get('#timer').textContent=active?Math.ceil(r.time)+' s':''
+ document.querySelector('meter')!.value=r.energy
+ this.tick(this.clock,active?dt:0,!this.map&&r.status!=='Delivered',moving,r.step)
+ }
+}
+const game=defineGame<State>({
+ camera:{projection:'perspective',fov:68,near:.035,far:650},scenes:{landing:Landing},start:'landing',autoBatch:false,step:1/60,
+ renderer:{projection:false,alphaAntialiasing:true},
+ input:{KeyM:{keys:['KeyM']},KeyP:{keys:['KeyP']},Enter:{keys:['Enter']},aim:{pointerRelative:true,captureOnClick:false}}
+})
+void game.start()
