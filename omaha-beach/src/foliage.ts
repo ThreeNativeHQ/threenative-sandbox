@@ -16,7 +16,7 @@ export async function scatterCoast(scene:T.Scene,ground:(x:number,z:number)=>num
  if(o.material.transparent){o.material.transparent=false;o.material.alphaTest=.42}
  }
  })
- const batch=new InstancedModel({source,cellSize:36})
+ const batch=new InstancedModel({source,cellSize:115})
  const count=[215,115,62,22,1150][i]
  for(let j=0;j<count;j++){
  let x=(random()-.5)*[180,200,240,540,314][i],z=0,scale=1,turn=random()*6.28
@@ -32,6 +32,6 @@ export async function scatterCoast(scene:T.Scene,ground:(x:number,z:number)=>num
  const slope=i===3?0:Math.atan2(ground(x,z-.4)-ground(x,z+.4),.8)
  batch.place({position:[x,ground(x,z)-[.175,.35,.46,5.7,.04][i]*scale,z],rotation:[slope,turn,0],scale})
  }
- for(const mesh of batch.build()){mesh.castShadow=i!==0;mesh.receiveShadow=true;scene.add(mesh)}
+ for(const mesh of batch.build()){mesh.castShadow=i===3;mesh.receiveShadow=true;scene.add(mesh)}
  })
 }

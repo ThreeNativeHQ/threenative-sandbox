@@ -1,3 +1,4 @@
+import {fortifications} from './fortifications.js'
 import {createViewmodel} from './viewmodel.js'
 import {scatterCoast} from './foliage.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -79,6 +80,7 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  const sea=channel(scene,ripples,sky)
  // Combine static details by material so a whole row of landing craft shares draw calls.
  const batches=new T.Group()
+ const works=fortifications(batches,ground)
  const falloff=new Uint8Array(64*64*4)
  for(let i=0;i<4096;i++)falloff.set([255,255,255,255*max(0,1-((i%64-32)**2+((i>>6)-32)**2)/1024)**2],i*4)
  const soft=new T.DataTexture(falloff,64,64);soft.needsUpdate=true
@@ -132,21 +134,13 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  casemate.position.set(x,y-1.7,z)
  casemate.rotation.y=Math.sin(i*8)*.56
  casemate.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}})
- scene.add(casemate)
+ batches.add(casemate)
  }else{
  piece(batches,concrete,x,y-1.8,z,12,5.2,7)
- for(let j=0;j<11;j++){
- const bag=piece(batches,concrete,x+j*.9-4.5,y+.8,z+3.15,.54,.11,.31,ball)
- bag.rotation.y=.25*sin(j)
- }
  piece(batches,dark,x,y+1.45,z-2.5,10,1.5,.3)
  for(let k=-4;k<=4;k++)piece(batches,steel,x+k,y+1.96,z,.18,.22,7.3)
  piece(batches,concrete,x,y+2.6,z,12.5,1.2,7.5)
  for(const side of [-5,5])piece(batches,concrete,x+side,y+1,z,1.6,3,7)
- }
- for(let j=0;j<22;j++){
- const a=x-20+j*1.8,b=-62+sin(j)
- if(Math.abs(a)>3)piece(batches,concrete,a,ground(a,b)+.38,b,1.77,.8,.76).rotation.z=rand()*.18
  }
  }
  const boats:T.Group[]=[]
@@ -160,8 +154,9 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  hull.getObjectByName('cable')!.visible=false
  }
  hull.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}})
- b.add(hull);b.position.set(x,0,z);b.rotation.y=angle;scene.add(b)
- boats.push(b)
+ b.add(hull);b.position.set(x,0,z);b.rotation.y=angle
+ if(Math.abs(x)<22&&z<34){scene.add(b);boats.push(b)}
+ else batches.add(b)
  }
  for(const [x,z,angle] of craft)boat(x,z,angle)
  for(let i=-9;i<=9;i++){
@@ -171,7 +166,7 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  ship.rotation.y=1.18+sin(i*5)*.46
  ship.scale.setScalar(.42+.13*sin(i*1.2))
  ship.position.set(i*50+sin(i)*26,-.61,125+rand()*85)
- scene.add(ship)
+ batches.add(ship)
  }
  const foliage=surface(grass,0x524e35)
  for(let k=0;k<8;k++)for(let j=-80;j<80;j++){
@@ -180,16 +175,17 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  const size=1.85+rand()
  piece(batches,foliage,x,ground(x,z),z,size,size*(.7+rand()),size,ball)
  }
+ await works
  batches.updateMatrixWorld(true)
  const groups=new Map<string,T.Mesh[]>()
- batches.traverse(o=>{if(o instanceof T.Mesh){
+ batches.traverse(o=>{if(o instanceof T.Mesh && o.visible){
  const key=o.material.uuid+o.geometry.uuid
  if(!groups.has(key))groups.set(key,[])
  groups.get(key)!.push(o)
  }})
  for(const list of groups.values()){
  const inst=new T.InstancedMesh(list[0].geometry,list[0].material,list.length)
- list.forEach((m,i)=>inst.setMatrixAt(i,m.matrixWorld));inst.castShadow=list[0].material!==shadowMat;inst.receiveShadow=true;scene.add(inst)
+ list.forEach((m,i)=>inst.setMatrixAt(i,m.matrixWorld));inst.castShadow=list[0].material!==shadowMat&&list.length<1200&&list[0].geometry.attributes.position.count<10000;inst.receiveShadow=true;scene.add(inst)
  }
  await scans
  const animateEffects=effects(scene,ground,wreck.scene)
@@ -227,24 +223,24 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  })
  }
  }
- const squad=Array.from({length:39},(_,i)=>{
+ const squad=Array.from({length:27},(_,i)=>{
  const b=new T.Group();scene.add(b)
  const shade=piece(scene,shadowMat,0,0,0,.58,1,.62,disc)
  const wake=new T.Sprite(new T.SpriteMaterial({map:soft,color:0xe3ecef,opacity:.45,depthWrite:false}))
- scene.add(wake)
+ 
  let run
  if(ranger){
  const figure=clone(ranger.scene)
  figure.rotation.y=Math.PI;figure.scale.setScalar(.252)
  b.add(figure)
- figure.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}})
+ figure.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=i<8;o.receiveShadow=true}})
  const mixer=new T.AnimationMixer(figure)
  mixer.clipAction(ranger.animations[0]).play()
  run=(_:number,phase:number)=>mixer.setTime((phase+200)*.8/(2*Math.PI))
  }else run=standIn(b,i)
  const spray=Array.from({length:7},()=>{
  const drop=new T.Sprite(new T.SpriteMaterial({map:soft,color:0xe8f1f3,depthWrite:false}))
- scene.add(drop);return drop
+ return drop
  })
  return {b,run,shade,wake,spray,x:i<4?[-1.06,1.7,-4.4,5][i]:rand()*190-95,z:i<4?[21.65,21,16,13][i]:rand()*76-55}
  })
@@ -292,6 +288,10 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  shadeGround(bag.position.x,bag.position.z)
  return bag
  })
+ const waterSprites=squad.flatMap(({wake,spray})=>[wake,...spray])
+ const mist=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:soft,color:0xe1eff5,transparent:true,depthWrite:false,opacity:.35}),waterSprites.length)
+ mist.frustumCulled=false
+ scene.add(mist)
  const view=createViewmodel(scene,arms,prop)
  return (t:number,dt:number,first:boolean,moving:boolean,sprinting:boolean,wading:boolean,step:number,impact:(x:number,z:number)=>void)=>{
  animateEffects(t,impact)
@@ -308,8 +308,10 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  for(const {b,run,shade,wake,spray,x,z} of squad){
  const phase=t*8+x,a=sin(phase),p=25-((25-z+t*2.45)%84)
  b.position.set(x+sin(t+x)*.42,ground(x,p)-.014,p)
- run(a,phase)
- wake.visible=p>0
+ b.visible=Math.abs(camera.position.x-b.position.x)<63||!first
+ if(b.visible)run(a,phase)
+ shade.visible=b.visible
+ wake.visible=p>0&&b.visible
  for(let j=0;j<spray.length;j++){
  const drop=spray[j]
  drop.visible=wake.visible
@@ -327,5 +329,11 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  shade.rotation.x=Math.atan((ground(b.position.x,p-.25)-ground(b.position.x,p+.25))*2)
  shade.rotation.z=Math.atan((ground(b.position.x+.25,p)-ground(b.position.x-.25,p))*2)
  }
+ let visible=0
+ for(const s of waterSprites)if(s.visible){
+ s.quaternion.copy(camera.quaternion)
+ s.updateMatrix();mist.setMatrixAt(visible++,s.matrix)
+ }
+ mist.count=visible;mist.instanceMatrix.needsUpdate=true
  }
 }
