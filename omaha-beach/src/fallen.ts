@@ -6,7 +6,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const sites = [
   ...aidSites.slice(0, 3),
-  [-4, -2],
   [3, -4],
   [-1, -7],
   [1, -12],
@@ -14,7 +13,6 @@ const sites = [
   [10, -21],
   [14, -28],
   [8, -34],
-  [-2, -43],
   [-8, -50],
   [-19, -43],
   [-24, -37],

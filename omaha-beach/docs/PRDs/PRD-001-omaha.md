@@ -371,3 +371,15 @@ At the foot of the bluff, the fixed climb frame went from 3,513,651 to 2,629,453
 Two interleaved pairs of browser-paced Chrome DevTools samples on NVIDIA Turing at 1440 × 810 reduced climb draw calls from 406–407 to 304 and upper slope calls from 371 to 256–257. Post-change samples ranged from 22.5 to 28.4 FPS with p95 render intervals of 43.3–61.5 ms. Timing results overlap and do not establish a consistent speedup. The 60 FPS gate remains open.
 
 All 56 tests passed. The build completed with warnings. The headed WebGPU route through Colleville passed delivery, timeout, restart and pause. Independent still review passed for the roof openings. The church angle shows less depth than the western street.
+
+## Eight playable landing sectors
+
+Charlie, Dog White, Dog Red, Easy Red and Fox Red join the three green sectors. The extreme starts are 338 game metres apart. This remains a compressed game map. All starts share the missing courier and radio post, with a choice of either inland relay. The 65–95 second initial deadlines reflect crossing distance. The overview marks the selected sector in red.
+
+Simulation caught Fox Red’s long third leg and a squad member inside a boat at Dog White. Adjusting the second dispatch and moving the squad cleared both. The first Fox Red screenshots showed detached sections of hull. Near craft now use the more detailed transport, with lighter models offshore. Review confirmed the hull repair. Repositioning two casualties cleared label overlaps at Charlie and Fox Red. Chrome checked all eight selections and overview markers at 1440 × 810.
+
+The display control submitted only a changing colour clear to a WebGPU canvas. The NVIDIA Vulkan compositor averaged 29.6 FPS at 1440 × 810 and 27.7 FPS at 480 × 270 on the private display. The idle page ran at about 60 callbacks per second. Reducing game resolution would not resolve that control result.
+
+77 tests passed including all 16 landing and relay combinations. The typed build passed with warnings. Headed WebGPU runs passed delivery, pause, timeout and restart from Charlie via Vierville, Fox Red via Colleville and Easy Green via Colleville. Charlie preceded the near-boat swap. Both extreme runs preceded the map label adjustment. The final overview pass checked all eight sectors.
+
+DevTools sampled the actual squads on NVIDIA Turing at 1440 × 810 with browser pacing. Charlie, Easy Green and Fox Red averaged 26.8, 23.2 and 26.6 FPS. P95 render intervals were 44, 71.8 and 52.4 ms. GPU p95 was 6.8, 24.7 and 11.9 ms over 12–13 samples per view. The central start still exceeds the GPU budget on slower frames.

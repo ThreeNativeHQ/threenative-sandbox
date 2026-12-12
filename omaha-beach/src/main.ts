@@ -3,7 +3,7 @@ import { loadFlora } from './foliage.js'
 import './style.css'
 import { defineGame, Scene, AudioBus, type ICtx } from '@threenative/core'
 import * as T from 'three'
-import { Run, route } from './run.js'
+import { Run, route, sectors, center } from './run.js'
 import { ledger } from './inland-layout.js'
 import { coast, ground } from './coast.js'
 
@@ -16,6 +16,22 @@ const button = document.querySelector('button')!,
   brief = get('#brief'),
   landings = document.querySelector('fieldset')!,
   mark = get('#mark')
+for (const [i, sector] of sectors.entries()) {
+  const label = document.createElement('label')
+  const radio = document.createElement('input')
+  radio.type = 'radio'
+  radio.name = 'sector'
+  radio.value = String(i - center)
+  radio.checked = i === center
+  const duration = document.createElement('small')
+  duration.textContent = sector.seconds + ' s'
+  label.append(radio, sector.name, duration)
+  get('#landings div').append(label)
+  const pin = document.createElement('span')
+  pin.textContent = sector.name.toUpperCase()
+  if (radio.checked) pin.setAttribute('aria-current', 'true')
+  get('#atlas').append(pin)
+}
 type State = { step: number }
 class Landing extends Scene<State, undefined> {
   static override readonly initialState = { step: 0 }
@@ -68,7 +84,10 @@ class Landing extends Scene<State, undefined> {
     }
     landings.disabled = false
     landings.onchange = (event) => {
-      reset(new Run(Number((event.target as HTMLInputElement).value)))
+      const flank = Number((event.target as HTMLInputElement).value)
+      reset(new Run(flank))
+      get('#atlas [aria-current]').removeAttribute('aria-current')
+      get('#atlas').children[4 + center + flank].setAttribute('aria-current', 'true')
       get('h1').textContent = 'Breakwater'
       get('p').textContent = briefing
       button.textContent = 'Begin landing  ›'

@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Run, route } from '../src/run.js'
-for (const flank of [-1, 0, 1]) for (const west of [false, true])
+import { Run, route, craft, blocks } from '../src/run.js'
+const starts = new Map([[-4,-168],[-3,-125],[-2,-81],[-1,-27],[0,0],[1,79],[2,125],[3,170]])
+for (const flank of starts.keys()) for (const west of [false, true])
 test('complete the ' + (west ? 'western' : 'eastern') + ' dispatches from landing ' + flank, () => {
   const r = new Run(flank)
   r.advance(1, 0, 0)
@@ -77,7 +78,7 @@ test('lookout survey and last transmission require sustained interaction',()=>{
   assert.equal(r.status,'Delivered')
 })
 
-for (const flank of [-1, 0, 1]) test('each rescue needs 72 uninterrupted ticks and rewards once at landing ' + flank, () => {
+for (const flank of starts.keys()) test('each rescue needs 72 uninterrupted ticks and rewards once at landing ' + flank, () => {
   const r = new Run(flank)
   const help = (ticks) => {
     for (let i = 0; i < ticks; i++) r.advance(1 / 60, 0, 0, false, true)
@@ -280,14 +281,14 @@ test('the ledger must be read indoors and the exit marker guides the runner back
   assert.equal(r.status,'Running')
 })
 
-for (const flank of [-1, 1]) test('flank landing ' + flank + ' reaches the post and preserves retries', () => {
+for (const flank of starts.keys()) if (flank) test('flank landing ' + flank + ' reaches the post and preserves retries', () => {
   const r = new Run(flank)
-  assert.equal(r.x, 125 * flank)
-  assert.equal(r.time, 80)
+  assert.equal(r.x, starts.get(flank))
+  assert.equal(r.time, [95,80,75,65,65,75,80,95][flank+4])
   assert.equal(r.waypoint[0], r.x)
   assert.ok(r.battle.troops.slice(0, 4).every(t => Math.abs(t.x - r.x) <= 5))
   assert.ok(r.wounded.some(t => Math.abs(t.x - r.x) < 30))
-  r.advance(81, 0, 0)
+  r.advance(r.time + 1, 0, 0)
   const retry = r.retry()
   assert.equal(retry.x, r.x)
   for (let i = 0; i < 4; i++) {
@@ -304,4 +305,16 @@ for (const flank of [-1, 1]) test('flank landing ' + flank + ' reaches the post 
   assert.equal(post.step, 4)
   assert.equal(post.flank, flank)
   assert.equal(post.x, 0)
+})
+
+test('every starting squad and dispatch clears the landing craft and beach obstacles', () => {
+  for (const flank of starts.keys()) {
+    const r = new Run(flank)
+    for (const t of [r, ...r.battle.troops.slice(0,4)]) {
+      for (const [x,z,a] of craft) for (let d=-4; d<=4; d+=2)
+        assert.ok(Math.hypot(t.x-x-d*Math.sin(a),t.z-z-d*Math.cos(a)) >= 2.2, 'boat at landing ' + flank)
+    }
+    for (const [x,z] of r.route.slice(0,2)) for (const [a,b] of blocks)
+      assert.ok(Math.hypot(x-a,z-b) >= 1.5, 'dispatch at landing ' + flank)
+  }
 })

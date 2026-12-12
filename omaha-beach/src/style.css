@@ -215,6 +215,11 @@ main:has(#atlas:not([hidden])) {
   background: #ffefd6d4;
   border-bottom: 2px solid #832f27;
 }
+#atlas span[aria-current] {
+  background: #7a3024;
+  color: #fff2cf;
+  border-bottom-color: #ffd584;
+}
 @media (max-width: 800px) {
   #atlas span:nth-child(2n+5) { margin-top: 24px }
 }
@@ -226,8 +231,14 @@ main:has(#atlas:not([hidden])) {
   text-transform: uppercase;
 }
 #landings legend { margin-bottom: 8px; font-size: 11px; color: #ffd584 }
+#landings div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  max-width: 560px;
+}
 #landings label {
-  display: inline-grid;
+  display: grid;
   position: relative;
   gap: 5px;
   padding: 10px clamp(7px,1.1vw,18px);

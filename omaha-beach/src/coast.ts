@@ -403,7 +403,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
   }
   function boat(x: number, z: number, angle: number) {
     const b = new T.Group()
-    const hull = (Math.abs(x) < 22 && z < 34 ? transport : landing).scene.clone()
+    const hull = (z < 34 ? transport : landing).scene.clone()
     hull.position.z = -1.29
     if (z < 34) {
       const ramp = hull.getObjectByName('door')!

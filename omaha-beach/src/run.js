@@ -81,7 +81,20 @@ function avoid(unit, tanks) {
 }
 const checkpointTime = step => step === 4 ? 75 : 70
 
-export const aidSites = [[-1,-3], [6,-17], [3,-43], [-100,-12], [-45,-37], [100,-12], [45,-34]]
+export const aidSites = [[-1,-3], [6,-17], [3,-43], [-100,-12], [-45,-37], [100,-12], [45,-34], [-150,-17], [150,-17]]
+
+// Ordered west to east as on the overview. Easy Green keeps the original crossing.
+export const sectors = [
+  { name: 'Charlie', x: -168, signal: -88, seconds: 95, patients: [7,4,2] },
+  { name: 'Dog Green', x: -125, signal: -66, seconds: 80, patients: [3,4,2] },
+  { name: 'Dog White', x: -81, signal: -48, seconds: 75, patients: [3,4,2] },
+  { name: 'Dog Red', x: -27, signal: -21, seconds: 65, patients: [0,4,2] },
+  { name: 'Easy Green', x: 0, signal: 16, seconds: 65, patients: [0,1,2] },
+  { name: 'Easy Red', x: 79, signal: 40, seconds: 75, patients: [5,6,2] },
+  { name: 'Fox Green', x: 125, signal: 66, seconds: 80, patients: [5,6,2] },
+  { name: 'Fox Red', x: 170, signal: 78, seconds: 95, patients: [8,6,2] },
+]
+export const center = sectors.findIndex(s => s.x === 0)
 
 export class Run {
   battle = new Battle(wrecks)
@@ -92,7 +105,6 @@ export class Run {
   vx = 0
   vz = 0
   step = 0
-  time = 65
   status = 'Running'
   energy = 1
   shock = 0
@@ -102,14 +114,14 @@ export class Run {
   route = route
   constructor(flank = 0) {
     this.flank = flank
-    this.x = flank * 125
-    const patients = flank < 0 ? [3,4,2] : flank > 0 ? [5,6,2] : [0,1,2]
+    const {x, signal, seconds, patients} = sectors[center + flank]
+    this.x = x
+    this.time = seconds
     this.wounded = patients.map(i => ({ x: aidSites[i][0], z: aidSites[i][1], saved: false }))
     if (!flank) return
-    this.time = 80
     this.route = [
       [this.x, -3, 'Recover the field orders'],
-      [66 * flank, -25, 'Collect the signal book'],
+      [signal, -25, 'Collect the signal book'],
       ...route.slice(2),
     ]
     for (const ally of this.battle.troops.slice(0, 4)) {

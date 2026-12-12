@@ -59,11 +59,18 @@ try {
     await page.evaluate((n) => window.clock.fixedStep(n, { render: false }), n)
     if (key) await page.keyboard.up(key)
   }
-  const flank = process.argv.includes('--dog') ? -1 : process.argv.includes('--fox') ? 1 : 0
+  const sector = process.argv.find(a => a.startsWith('--sector='))?.slice(9)
+  const flank = process.argv.includes('--dog') ? -3 : process.argv.includes('--fox') ? 2 : Number(sector ?? 0)
+  assert.ok(Number.isInteger(flank) && flank >= -4 && flank <= 3)
   if (flank) {
     await page.locator('input[value="' + flank + '"]').check()
     await hold('', 2)
   }
+  const start = await page.evaluate(() => ({x:window.landing.run.x,time:window.landing.run.time}))
+  assert.equal(await page.locator('#landings input').count(), 8)
+  const selected = page.locator('#landings label:has(:checked)')
+  assert.equal(await selected.locator('small').textContent(), start.time + ' s')
+  const sectorName = await selected.evaluate(label => label.childNodes[1].textContent.toUpperCase())
   await shot('brief')
   assert.equal(
     await page.evaluate(() => {
@@ -128,6 +135,7 @@ try {
   await hold('m', 1)
   await shot('map')
   await hold('', 1)
+  assert.equal(await page.textContent('#atlas [aria-current]'), sectorName)
   const mapClear = await page.evaluate(() => {
     const labels = [...document.querySelectorAll('#atlas span')].slice(0,3)
     const marker = document.querySelector('#mark i').getBoundingClientRect()
@@ -138,7 +146,8 @@ try {
       roofs: labels.every(el => el.getBoundingClientRect().bottom < el.offsetTop - innerHeight * 0.05),
       aid: [...document.querySelectorAll('.medic:not([hidden])')].every(el => {
         const r = el.getBoundingClientRect()
-        return r.left > marker.right || r.right < marker.left || r.top > marker.bottom || r.bottom < marker.top
+        const clear = (b, gap = 0) => r.left > b.right + gap || r.right < b.left - gap || r.top > b.bottom + gap || r.bottom < b.top - gap
+        return clear(marker) && [...document.querySelectorAll('#atlas span')].every(label => clear(label.getBoundingClientRect(), 3))
       }),
     }
   })
@@ -315,12 +324,12 @@ try {
   await shot('debris')
   await hold('', 75)
   await shot('plume')
-  await hold('', flank ? 3816 : 2916)
+  await hold('', start.time * 60 - 984)
   assert.equal(await page.textContent('h1'), 'Time expired')
   await page.click('button')
   await hold('', 1)
   assert.equal(await page.textContent('h2'), 'Recover the field orders')
-  assert.equal(await page.evaluate(() => window.landing.run.x), flank * 125)
+  assert.equal(await page.evaluate(() => window.landing.run.x), start.x)
   assert.deepEqual(errors, [])
   console.log('PASS delivery, timeout, restart, pause')
 } finally {
