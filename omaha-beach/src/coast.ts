@@ -808,7 +808,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     fireTime.value = t
     mist.count = 0
     animateEffects(t, impact, battle, drop, hinterland.visible && !!country.inland)
-    sea.setTime(t, battle.troops)
+    sea.setTime(t, battle.troops, battle.tanks[0])
     for (const b of boats) {
       const { x, z } = b.position
       const front = sea.heightAt(x, z - 4, t),

@@ -1,6 +1,7 @@
 import { bunkers, villages } from './inland-layout.js'
 
 const beachCount = 33
+export const crossingEnd = 11
 export const troopCount = beachCount + villages.length * 2
 export const isEnemy = (i) => i < beachCount ? i >= 27 : (i - beachCount) % 2 === 1
 
@@ -45,7 +46,7 @@ export class Battle {
       x,
       z,
       enemy: i === 2,
-      yaw: i === 0 ? -Math.PI / 2 : i === 2 ? -Math.PI / 2 : i < 2 ? 0 : x,
+      yaw: i === 0 ? Math.PI / 2 : i === 1 ? Math.PI : i === 2 ? -Math.PI / 2 : x,
       hp: i < 3 ? 3 : 0,
       destroyedAt: -100,
       next: 3 + i * 2.5,
@@ -59,7 +60,7 @@ export class Battle {
       z = target.z
       if (--target.hp === 0) target.destroyedAt = time
     }
-    this.events.push({ kind: target?.hp === 0 ? 'explosion' : 'impact', x, z, time })
+    this.events.push({ kind: target?.hp === 0 ? 'explosion' : target ? 'vehicle' : 'impact', x, z, time })
     for (const t of this.troops) {
       if (t.down) continue
       const distanceSq = (t.x - x) ** 2 + (t.z - z) ** 2
@@ -92,7 +93,7 @@ export class Battle {
     }
     for (const t of this.tanks) {
       if (!t.hp) continue
-      if (t === this.tanks[0]) t.x = Math.min(11, t.x + 1.02 * dt)
+      if (t === this.tanks[0]) t.x = Math.min(crossingEnd, t.x + 1.02 * dt)
       else if (t.enemy) t.x = Math.min(-8, t.x + 0.8 * dt)
       else t.z = Math.max(t.x < 0 ? -21 : -46, t.z - 0.8 * dt)
       if (time < t.next) continue

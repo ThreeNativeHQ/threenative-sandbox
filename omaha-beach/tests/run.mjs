@@ -45,7 +45,9 @@ test('the runner cannot walk through a wreck', () => {
   r.x = 52
   r.z = 4
   for (let i = 0; i < 180; i++) r.advance(1 / 60, 0, 1)
-  assert.ok(r.z <= 7.55)
+  const wreck = r.battle.tanks[3]
+  const side = (r.x - wreck.x) * Math.cos(wreck.yaw) - (r.z - wreck.z) * Math.sin(wreck.yaw)
+  assert.ok(side >= 1.7 - 1e-6 && r.z < wreck.z)
 })
 test('radio creates an inland checkpoint and a timed-out runner can resume', () => {
   const r = new Run()
@@ -94,7 +96,8 @@ for (const flank of starts.keys()) test('each rescue needs 72 uninterrupted tick
     r.advance(1 / 60, 0, 0)
     assert.equal(r.aid, 0)
     help(36)
-    r.z += 4
+    // Leave inland to avoid teleporting into the moving vehicle at the waterline.
+    r.z -= 4
     help(1)
     assert.equal(r.patient, undefined)
     assert.equal(r.aid, 0)

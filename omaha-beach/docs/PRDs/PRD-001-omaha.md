@@ -519,3 +519,13 @@ The effects pass looked up the village before streaming attached it. The three d
 In matched Vierville and Saint-Laurent frames the smoke rose from the openings, but the first review found the broken timbers still black against the flame. The second pass uses the same clock as the window light for amber reflections on nearby rafters and slate. The visual review passed for the Vierville close-up and Colleville street.
 
 A three-second fixed-step clip retained the flame in all 90 frames. The keyboard mission passed delivery, timeout, restart and pause. The Store build passed its asset checks with existing bundle warnings. Live Worker 08e86e84 served the matching bundle and passed movement, map, deferred downloads and pause/resume. The stationary beach sample measured 60.00 FPS on the NVIDIA virtual display. This does not measure sustained village performance.
+
+## Grounding the crossing in the surf
+
+Six camera angles exposed two steel obstacles in the lead vehicle’s path, backward travel and a missing contact shadow under the shallow water. Measured the existing model at 6.6 by 2.69 metres. The runner and troops now clear oriented hulls, with room to pass the sides. The two lead models face their movement, the path stays clear and the sea shader shades and foams around the moving tracks and offshore wreck. The static distance texture keeps the rest of the moving path clear.
+
+The regression tests first found steel at (0.765, −0.209), missed the front collision, and found no imprint at the wreck. The first visual review then found a spray column clipped by the hull. A simulated vehicle hit in shallow water emitted 308 droplets. It now emits none and has a separate flash and smoke effect. The second review passed for side, near and crossing stills.
+
+All 100 tests passed. Adjusted the collision expectations to the actual hull faces and moved the rescue interruption test inland to avoid teleporting into a passing vehicle. The keyboard mission with the optional note passed delivery, timeout, restart and pause. The paced 41.48 m cold crossing under Chromium WebGPU with Store art averaged 60.03 FPS, with 20.2 ms p95 and 32.8 ms worst frame on the virtual NVIDIA display.
+
+Reviewed the four-second crossing clip at twelve points including the hit. The Store build passed its public asset check with existing bundle warnings. Worker 597ad78b served the verified JavaScript. Live Chrome reached the briefing in 2.89 s and passed movement, map, deferred downloads, pause and resume. A stationary five-second sample measured 60.00 FPS. The virtual display does not establish sustained physical frame rates.

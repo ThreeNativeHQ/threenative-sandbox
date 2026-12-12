@@ -1,4 +1,4 @@
-import { craft } from './run.js'
+import { craft, wrecks } from './run.js'
 import * as T from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import {
@@ -22,20 +22,23 @@ const surfWidth = 416, surfDepth = 48, shoreZ = -6
 export function surfDistances(waterline: [number, number][]) {
   const scale = 8, width = surfWidth * scale, height = surfDepth * scale
   const data = new Uint8Array(width * height * 2).fill(255)
-  function stamp(x: number, z: number, yaw: number, hull: boolean) {
+  function stamp(x: number, z: number, yaw: number, hull: boolean, halfWidth = 1.62, halfLength = 5.9) {
     const cx = (x + surfWidth / 2) * scale, cz = (z - shoreZ) * scale
     const cos = Math.cos(yaw), sin = Math.sin(yaw), radius = (hull ? 9 : 3) * scale
     for (let j = Math.max(0, Math.floor(cz - radius)); j < height && j <= cz + radius; j++)
       for (let i = Math.max(0, Math.floor(cx - radius)); i < width && i <= cx + radius; i++) {
         const dx = (i + 0.5 - cx) / scale, dz = (j + 0.5 - cz) / scale
         const d = hull
-          ? Math.max(Math.abs(dx * cos - dz * sin) - 1.62, Math.abs(dx * sin + dz * cos) - 5.9) + 2
+          ? Math.max(Math.abs(dx * cos - dz * sin) - halfWidth, Math.abs(dx * sin + dz * cos) - halfLength) + 2
           : Math.hypot(dx, dz)
         const k = 2 * (j * width + i) + (hull ? 0 : 1)
         data[k] = Math.min(data[k], Math.round(d * (hull ? 255 / 4 : 255 / 3)))
       }
   }
   for (const [x, z, yaw] of craft) stamp(x, z, yaw, true)
+  // The offshore wreck uses its x coordinate for the same seeded yaw as Battle.
+  const [wx, wz] = wrecks[3]
+  stamp(wx, wz, wx, true, 1.34, 2.85)
   for (const [x, z] of waterline) stamp(x, z, 0, false)
   const map = new T.DataTexture(data, width, height, T.RGFormat)
   map.magFilter = map.minFilter = T.LinearFilter
@@ -97,6 +100,7 @@ export function channel(
   // Depth-test the sky after the opaque landscape.
   skyMesh.renderOrder = 10
   scene.add(skyMesh)
+  const crossing = uniform(new T.Vector2())
   const wakes = Array.from({ length: 4 }, () => uniform(new T.Vector2()))
   const water = new MeshBasicNodeMaterial()
   const h = sea.heightNode({ point: positionGeometry.xz })
@@ -141,7 +145,13 @@ export function channel(
   const distances = texture(surfDistances(waterline), uv).rg
   const hull = distances.x.mul(4).sub(2).add(chop.x.mul(0.64)).add(wash.y.mul(0.57))
   const obstacle = distances.y.mul(3).add(chop.x.mul(0.46)).add(wash.y.mul(0.31))
-  let contact = crest.add(hull.abs().smoothstep(0.04, 0.64).oneMinus().mul(0.93))
+  // The moving tracks interrupt both the sky reflection and the shore wash.
+  const local = pt.sub(crossing)
+  const tracks = local.x.sub(0.48).abs().sub(2.19).max(local.y.abs().sub(1.34))
+    .add(chop.x.mul(0.43)).add(grain.y.mul(0.23))
+  const edgeDistance = hull.min(tracks)
+  const shade = edgeDistance.smoothstep(-0.21, 1.04).mul(0.7).add(0.3)
+  let contact = crest.add(edgeDistance.abs().smoothstep(0.04, 0.64).oneMinus().mul(0.93))
     .add(obstacle.smoothstep(0.16, 0.67).oneMinus().mul(1.24))
   for (const wake of wakes) {
     // Two diverging ripples leave a darker channel directly behind the runner.
@@ -158,7 +168,7 @@ export function channel(
   const reflection = texture(sky, equirectUV(vec3(ray.x, ray.y.abs(), ray.z))).rgb.mul(0.89)
   const surface = mix(body, mix(color(0x8e9eac), reflection, near.mul(0.76)), fresnel)
   const shallows = mix(color(0x524a40), surface, shoal.mul(0.68).add(0.32))
-  water.colorNode = mix(shallows, color(0xf0f5f5).mul(grain.y.mul(0.72).add(0.92)), foam)
+  water.colorNode = mix(shallows.mul(shade), color(0xf0f5f5).mul(grain.y.mul(0.72).add(0.92)), foam)
   const mesh = new T.Mesh(geo, water)
   scene.add(mesh)
   // Compare skinned cloth to the same wave phase as the surface. Keep the foam on the wet edge.
@@ -174,8 +184,9 @@ export function channel(
       if (inland > 80) mesh.geometry = far
       else if (inland < 68) mesh.geometry = geo
     },
-    setTime(t: number, troops: { x: number; z: number }[]) {
+    setTime(t: number, troops: { x: number; z: number }[], lead: { x: number; z: number }) {
       sea.setTime(t)
+      crossing.value.set(lead.x, lead.z)
       wakes.forEach((wake, i) => wake.value.set(troops[i].x, troops[i].z))
     },
     heightAt(x: number, z: number, t: number) {

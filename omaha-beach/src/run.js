@@ -1,6 +1,6 @@
 import { avoidRocks } from './rocks.js'
 import { bunkers, ledgerRoom, familyNotes, solids as buildings } from './inland-layout.js'
-import { Battle } from './battle.js'
+import { Battle, crossingEnd } from './battle.js'
 const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
 const doorZ = houseZ + halfDepth
 const entrance = [houseX, doorZ + 1.25, 'Enter the ledger cottage']
@@ -51,7 +51,9 @@ for (let i = -18; i <= 18; i++)
       const along = (x-a)*Math.sin(yaw) + (z-b)*Math.cos(yaw)
       return Math.abs(side) < 3.7 && along > -8.1 && along < 9
     })
-    obstacleSites.push(occupied ? null : [x,z])
+    // Preserve the random draws for removed sites along the first vehicle's full crossing.
+    const crossing = Math.abs(z - wrecks[0][1]) < 3 && x > wrecks[0][0] - 4.8 && x < crossingEnd + 4.8
+    obstacleSites.push(occupied || crossing ? null : [x,z])
   }
 export const blocks = obstacleSites.filter(site => site !== null)
 const solids = blocks.map(([x, z]) => [x, z, 1.17])
@@ -85,7 +87,19 @@ function avoid(unit, tanks) {
   }
   const row = beachRows[Math.floor((unit.z + 70) / 10)]
   if (row) for (const s of row) separate(unit, s[0], s[1], s[2])
-  for (const tank of tanks) separate(unit, tank.x, tank.z, 2.45)
+  for (const tank of tanks) {
+    const dx = unit.x - tank.x, dz = unit.z - tank.z
+    if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue
+    // Project into the hull axes and leave shoulder clearance at the closest face.
+    const s = Math.sin(tank.yaw), c = Math.cos(tank.yaw)
+    const along = dx*s + dz*c, side = dx*c - dz*s
+    const endGap = 3.61 - Math.abs(along), sideGap = (tank.enemy ? 2 : 1.7) - Math.abs(side)
+    if (endGap <= 0 || sideGap <= 0) continue
+    const a = endGap < sideGap ? endGap * (Math.sign(along) || 1) : 0
+    const b = endGap < sideGap ? 0 : sideGap * (Math.sign(side) || 1)
+    unit.x += a*s + b*c
+    unit.z += a*c - b*s
+  }
 }
 const checkpointTime = step => step === 4 ? 75 : 70
 

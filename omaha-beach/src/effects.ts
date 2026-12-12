@@ -383,7 +383,17 @@ export async function effects(
         smoke.add(e.x + age, y + age, e.z, 2 + age, 1.6 + age, age * 17, 0.94, 0.64 - age * 0.4)
       } else {
         if (e.time > last) impact(e.x, e.z)
-        burst(e.x, e.z, age, e.kind === 'explosion')
+        if (e.kind === 'vehicle') {
+          // Metal contact stays above the wash even when the crossing lies in the surf.
+          const y = ground(e.x, e.z) + 2.15
+          if (age < 0.19) blast.add(e.x, y, e.z, 2.4, 2, 6 + age * 24, 1.3, 1 - age / 0.19)
+          for (let j = 0; j < 5; j++) {
+            const size = 0.84 + age * 1.17
+            smoke.add(e.x + age + 0.53 * Math.sin(j * 8), y + age * (1.1 + j * 0.24),
+              e.z + 0.63 * Math.cos(j * 8), size, size * 1.25, age * 17 + j * 9,
+              0.04, 0.69 * Math.max(0, 1 - age / 2.1) ** 2, j)
+          }
+        } else burst(e.x, e.z, age, e.kind === 'explosion')
       }
     }
     for (let i = 0; i < 4; i++) {

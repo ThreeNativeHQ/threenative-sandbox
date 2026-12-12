@@ -4,7 +4,7 @@ import { Group, Vector3 } from 'three'
 import { createServer } from 'vite'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Run } from '../src/run.js'
+import { Run, blocks } from '../src/run.js'
 import { solids, villages } from '../src/inland-layout.js'
 
 test('permanent wreck fires stay on the beach or in the landing shallows', () => {
@@ -69,7 +69,7 @@ test('moving vehicles block at current position, vacating their original spot', 
   r.advance(1 / 60, 0, 0)
   assert.equal(r.z, -41)
   for (let tick = 0; tick < 100; tick++) r.advance(1 / 60, 0, -1)
-  assert.equal(r.z, vehicle.z + 2.45)
+  assert.equal(r.z, vehicle.z + 3.61)
 })
 
 test('regrouping troops spread across the beach and stay clear of the player', () => {
@@ -207,4 +207,30 @@ test('a direct impact stops the actor for the fall and retry restores movement',
     assert.deepEqual([t.x,t.z],[x,z])
   }
   assert.ok(run.retry().battle.troops.every(t => !t.down))
+})
+
+test('the crossing vehicle faces its travel and clears the surf obstacles', () => {
+  const r = new Run()
+  const [lead, second] = r.battle.tanks
+  const start = lead.x
+  for (let tick = 0; tick < 750; tick++) {
+    r.advance(1/60, 0, 0)
+    for (const [x,z] of blocks)
+      assert.ok(Math.abs(lead.x-x) > 4.8 || Math.abs(lead.z-z) > 3, 'steel inside vehicle path at ' + [x,z])
+  }
+  assert.ok(lead.x > start && Math.sin(lead.yaw) > .99)
+  assert.ok(Math.cos(second.yaw) < -.99)
+})
+
+test('the runner clears the ends of the vehicle but can walk beside its tracks', () => {
+  const r = new Run()
+  const lead = r.battle.tanks[0]
+  r.x = lead.x + 2.8
+  r.z = lead.z
+  r.advance(1/60, 0, 0)
+  assert.ok(r.x - lead.x >= 3.5)
+  r.x = lead.x
+  r.z = lead.z + 1.9
+  r.advance(1/60, 0, 0)
+  assert.ok(Math.abs(r.z - lead.z - 1.9) < .01)
 })

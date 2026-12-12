@@ -456,6 +456,13 @@ test('offshore spray fans out when seen from either shore or sea', async (t) => 
     at(2.05)
     assert.equal(heights.length, 0)
   }
+  const { Battle } = await server.ssrLoadModule('/src/battle.js')
+  const battle = new Battle(wrecks)
+  battle.strike(0, 0, battle.tanks[0])
+  battle.time = 0.6
+  let drops = 0
+  render(0.6, () => {}, battle, () => drops++, false)
+  assert.equal(drops, 0, 'a vehicle hit in shallow water must not emit wave spray')
 })
 
 test('garden hedges shelter all three villages without growing into roads or eaves', async t => {
@@ -542,6 +549,8 @@ test('all landing sectors have a fine wave grid and foam around hulls and obstac
     assert.ok(sample(x,z,0) < 48)
     assert.ok(Math.abs(sample(x+1.62*Math.cos(yaw),z-1.62*Math.sin(yaw),0)-128) < 8)
   }
+  assert.ok(sample(52,10,0) < 50, "submerged wreck must interrupt the wave field")
+  assert.equal(sample(-1.4,1.05,0),255, "moving hull must not leave a stationary imprint")
   for (const [x,z] of legs) assert.ok(sample(x,z,1) < 12)
   assert.ok(sample(-125,1,1) > 70, 'clear water between steel supports')
   // Clamp sampling beyond the atlas must extend clear water in all directions.
