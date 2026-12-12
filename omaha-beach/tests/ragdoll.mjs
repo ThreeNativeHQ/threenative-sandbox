@@ -1,0 +1,153 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Group, Vector3, PerspectiveCamera, DirectionalLight } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { coastVisibility } from '../src/beach.js'
+import { createServer } from 'vite'
+
+test('falling rigs settle on inclined terrain, preserve limbs and reset for replay', async (t) => {
+  const server = await createServer({
+    server: { middlewareMode: true, ws: false, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const { createRagdoll } = await server.ssrLoadModule('/src/ragdoll.ts')
+  const { createCast } = await server.ssrLoadModule('/src/cast.ts')
+  const ground = (x, z) => 4 + 0.13 * x - 0.09 * z
+  assert.equal(createRagdoll(new Group(), ground), null)
+  for (const path of ['public/field.glb', 'public/ranger.glb', 'public/local/defender.glb']) {
+    await t.test(path, { skip: !existsSync(path) }, async () => {
+      const data = readFileSync(path)
+      const end = 20 + data.readUInt32LE(12)
+      const json = JSON.parse(data.subarray(20, end))
+      json.materials = json.materials.map(() => ({}))
+      data.fill(32, 20, end)
+      data.write(JSON.stringify(json), 20)
+      const { scene, animations } = await new GLTFLoader().parseAsync(
+        data.buffer.slice(data.byteOffset, data.byteOffset + data.length),
+        '',
+      )
+      if (path !== 'public/local/defender.glb') {
+        const { fallen } = await server.ssrLoadModule('/src/fallen.ts')
+        const beach = new Group()
+        const { meshes: batches, update } = fallen(beach, ground, { scene })
+        assert.equal(batches?.length, beach.children.length)
+        const helmets = beach.getObjectByName('Loose helmets')
+        assert.ok(helmets, 'missing helmets along the crossing')
+        const shell = helmets.geometry.attributes.position
+        if (path === 'public/ranger.glb')
+          assert.equal(shell.count, 13 * scene.getObjectByName('DrawCall_1_DrawCall_1022_Material_#5967_0').geometry.attributes.position.count)
+        const gaps = new Map()
+        for (let i = 0; i < shell.count; i++) {
+          const x = shell.getX(i), z = shell.getZ(i)
+          const key = Math.floor(i * 13 / shell.count)
+          gaps.set(key, Math.min(gaps.get(key) ?? Infinity, shell.getY(i) - ground(x, z)))
+        }
+        assert.equal(gaps.size, 13)
+        assert.ok([...gaps.values()].every(gap => gap < 0 && gap > -0.06), 'helmet floats or sinks')
+        const eye = new PerspectiveCamera(68, 16 / 9, .05, 500)
+        const cull = coastVisibility([], batches, new DirectionalLight())
+        const groups = batches.filter(mesh => mesh.isInstancedMesh)
+        const { position, color } = batches.find(mesh => !mesh.isInstancedMesh).geometry.attributes
+        const centers = groups.flatMap(mesh => Array.from({ length: mesh.count }, (_, i) =>
+          new Vector3().fromArray(mesh.instanceMatrix.array, i * 16 + 12)))
+        assert.ok(centers.every(c => c.z <= -3), 'loose figure inside the swash')
+        let trail = false
+        for (let j = 0; j < color.count; j++) {
+          if (color.getX(j) - color.getY(j) < 0.25) continue
+          const x = position.getX(j), z = position.getZ(j)
+          assert.ok(Math.abs(position.getY(j) - ground(x, z) - 0.023) < 0.0001)
+          if (Math.abs(x) < 8 && z > -12 && centers.every(c => Math.hypot(c.x - x, c.z - z) > 1.5)) trail = true
+        }
+        assert.ok(trail, 'landing lacks a visible stain beyond the figure footprint')
+        const count = () => groups.reduce((n,mesh) => n + (mesh.visible ? mesh.count : 0), 0)
+        const all = groups.reduce((n,mesh) => n + mesh.count, 0)
+        const initial = groups.map(mesh => mesh.instanceMatrix.array.slice())
+        if (path === 'public/field.glb') assert.equal(groups.length, 2)
+        eye.position.set(0, 22, -86)
+        update(cull(eye))
+        assert.equal(count(), groups.length, 'only the two trench figures should remain beyond the radio post')
+        eye.position.set(0, 22, -108)
+        update(cull(eye))
+        assert.ok(batches.every(mesh => !mesh.visible), 'beach submitted beyond the trenches')
+        eye.position.set(0, 1.7, 24)
+        update(cull(eye))
+        assert.ok(count() > 0 && count() < all, 'landing should skip off-screen flank figures')
+        eye.position.set(0, 180, 100)
+        eye.lookAt(0, 4, -30)
+        update(cull(eye))
+        assert.equal(count(), all, 'overview should restore both flanks')
+        groups.forEach((mesh,i) => assert.deepEqual(mesh.instanceMatrix.array, initial[i]))
+        const versions = groups.map(mesh => mesh.instanceMatrix.version)
+        update(cull(eye))
+        assert.deepEqual(groups.map(mesh => mesh.instanceMatrix.version), versions)
+        const lowest = [Infinity, Infinity, Infinity, Infinity]
+        for (const mesh of beach.children) {
+          if (!mesh.isInstancedMesh) continue
+          const p = mesh.geometry.attributes.position
+          const indices = mesh.geometry.index
+          for (let k = 0; k < indices.count; k += 3) {
+            const ids = [indices.getX(k), indices.getX(k+1), indices.getX(k+2)]
+            if (ids.every(i => p.getZ(i) < -0.25))
+              assert.ok(ids.every(i => p.getX(i) * p.getX(ids[0]) >= 0), 'triangle bridges lower legs')
+          }
+          for (let j = 0; j < p.count; j++) {
+            assert.ok(Math.hypot(p.getX(j), p.getY(j), p.getZ(j)) <= 1.5, "fallen figure exceeds its visibility radius")
+            const limb = p.getZ(j) < -0.7 ? 0 : Math.abs(p.getX(j)) > 0.48 ? 2 : -1
+            if (limb < 0) continue
+            const index = limb + Number(p.getX(j) > 0)
+            lowest[index] = Math.min(lowest[index], p.getY(j))
+          }
+        }
+        for (const y of lowest) assert.ok(y >= -0.07 && y <= 0.01, 'boot or hand clearance ' + y)
+      }
+      const root = new Group().add(scene)
+      scene.scale.setScalar(0.252)
+      scene.rotation.y = Math.PI
+      root.position.set(4, ground(4, 7), 7)
+      const pose = createCast(scene, animations)
+      const hips = scene.getObjectByName('Hips')
+      const knee = scene.getObjectByName('Shin1')
+      const thigh = scene.getObjectByName('Thigh1')
+      const at = (bone) => bone.getWorldPosition(new Vector3())
+      for (const [angle, action] of [
+        [-0.4, 'Run'],
+        [1.7, 'Crouch'],
+        [3, 'Walk'],
+      ]) {
+        root.rotation.y = angle
+        pose({ action, phase: 0.4, elapsed: 0.43 }, 1 / 60)
+        const start = at(hips)
+        const length = at(knee).distanceTo(at(thigh))
+        const fall = createRagdoll(root, ground, 0.48, 0.3)
+        for (let i = 0; i < 15; i++) assert.equal(fall(1 / 60), false)
+        assert.ok(at(hips).distanceTo(start) > 0.02)
+        let ticks = 15
+        while (!fall(1 / 60) && ticks < 240) ticks++
+        assert.ok(ticks < 240)
+        const rest = at(hips)
+        assert.ok(Math.abs(at(knee).distanceTo(at(thigh)) - length) < 0.001)
+        assert.ok(rest.y - ground(rest.x, rest.z) < 0.35)
+        assert.ok(fall(1 / 60))
+        assert.deepEqual(rest, at(hips))
+        const vertex = new Vector3()
+        let floor = Infinity,
+          top = -Infinity
+        for (const mesh of scene.getObjectsByProperty('isSkinnedMesh', true)) {
+          if (!mesh.visible) continue
+          mesh.updateWorldMatrix(true, false)
+          for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+            mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld)
+            const height = vertex.y - ground(vertex.x, vertex.z)
+            floor = Math.min(floor, height)
+            top = Math.max(top, height)
+          }
+        }
+        assert.ok(floor > -0.1 && floor < 0.06 && top < 0.8, action + ' ' + JSON.stringify({ floor, top }))
+        fall.reset()
+        assert.ok(at(hips).distanceTo(start) < 1e-6)
+      }
+    })
+  }
+})

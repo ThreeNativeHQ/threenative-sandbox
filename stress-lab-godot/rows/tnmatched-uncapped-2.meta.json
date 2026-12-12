@@ -1,0 +1,16 @@
+{
+ "adapter": "NVIDIA GeForce RTX 2080",
+ "built": {
+  "bodies": 300,
+  "crowd": 120,
+  "houses": 120,
+  "lights": 16,
+  "particles": 18000,
+  "props": 600,
+  "rocks": 6000,
+  "trees": 4000
+ },
+ "godot": "4.7.1-stable (official)",
+ "randomState": 808747916,
+ "viewport": "1280x720"
+}

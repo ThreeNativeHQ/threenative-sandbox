@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "assetId": "animation-library:ual1%2FJog_Fwd_Loop%2Fin_place",
+  "provider": "animation-library",
+  "nativeId": "ual1/Jog_Fwd_Loop/in_place",
+  "sourceUrl": "https://github.com/ThreeNativeHQ/threenative-asset-mcp/releases/download/animation-assets-v0.8.0/ual1__in_place__Jog_Fwd_Loop.glb",
+  "license": {
+    "name": "CC0 1.0",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "evidence": "The original motion library is CC0: https://quaternius.itch.io/universal-animation-library",
+    "commercialUse": "yes",
+    "attributionRequired": "no"
+  },
+  "author": "Quaternius",
+  "fetchedAt": "2026-12-12T05:41:15.674Z",
+  "toolVersion": "0.24.1",
+  "acknowledgedTermsDigest": "b14dd85b67743367c489f052daefc292ff44096026bcaeb46d855d45e8f23782",
+  "planIdentity": "eeee43dfd2363811f6d3254fd6e68874153d0cf429105bee7a35067799a5aa55",
+  "selectedVariant": "in_place",
+  "runtimeReadiness": "unverified",
+  "requiresExtraction": false,
+  "files": [
+    {
+      "path": "ual1__in_place__Jog_Fwd_Loop.glb",
+      "role": "animation",
+      "sizeBytes": 129188,
+      "sha256": "819cef959286859d73ace4a9af19734c1e7329f2c0685acb6d5ba8c05859003d",
+      "metadata": {
+        "sha256": "819cef959286859d73ace4a9af19734c1e7329f2c0685acb6d5ba8c05859003d"
+      }
+    }
+  ]
+}

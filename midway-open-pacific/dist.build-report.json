@@ -1,0 +1,16 @@
+{
+  "artifact": {
+    "kind": "directory",
+    "name": "dist",
+    "sha256": "fb1ddb0925903335b38f44ff779749c89678cddca16ce00bd8af6f4d2d59a253"
+  },
+  "measured": {
+    "artifactBytes": 169699187,
+    "packagedAssetBytes": 148148704
+  },
+  "manifestSha256": "6589783c13e78b5f9ccdc754db174b58e6cae6a31cd305f0c3a10653ba92ba51",
+  "performanceBudget": null,
+  "profile": null,
+  "schemaVersion": 1,
+  "target": "web"
+}
