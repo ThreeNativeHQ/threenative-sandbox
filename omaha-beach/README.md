@@ -82,3 +82,11 @@ For a second timing pass without CPU sampling, append `--timing-only` to the pro
 The local [ThreeNative game references](https://github.com/ThreeNativeHQ/threenative-reverse-engineer-mcp) (CC BY 4.0) supplied three design references through the engine MCP. The [ground movement card](https://github.com/etlegacy/etlegacy/blob/240d8ef68afd9e2129340dc827ba8af250a9bc42/src/game/bg_pmove.c#L87) informed the 100 ms velocity change. The [camera motion card](https://github.com/id-Software/Quake-2/blob/372afde46e7defc9dd2d719a1732b8ace1fa096e/game/p_view.c#L958) informed the shared rhythm for footsteps, camera lift and alternating roll. The [mission point targets](https://github.com/OpenDriver2/REDRIVER2/blob/b2d8857426f815007486def9bd23f9a6007a2c64/src_rebuild/Game/C/mission.c#L2091) informed the separation of arrival and held interactions. Breakwater measures accepted travel in metres and dampens motion during focus.
 
 Use `tools/capture-lock.sh node tools/profile.mjs --timing-only --control` to interleave each view with 2.2 seconds of hidden-scene animation frames. The control leaves simulation running. Its p95 is a diagnostic for the browser and simulation together.
+
+## Browser release
+
+The ThreeNative Store links to https://omaha-beach.threenative.com/. Use a desktop browser with WebGPU, a keyboard and a mouse. The public version uses the game's procedural cast and CC0 audio. The local figures, private recordings and source animation bundles stay out of this build.
+
+Run `pnpm build:web` before `wrangler deploy`. The Worker serves only `dist/web`. The Store mode copies reviewed files from `tools/web-assets.txt` and emits credits. Include new runtime assets in that list after checking redistribution rights. A separate route with no script for `omaha-beach.threenative.com/*` lets this custom domain take precedence over the zone's Studio catch-all. Keep it in place between releases.
+
+Run `tools/capture-lock.sh node tools/browser.mjs https://omaha-beach.threenative.com/ live` to check the briefing, village request timing, overview, pause and resume. The last argument names the captures under `~/Downloads/Omaha`. The inland assets start streaming after the runner advances eight metres or opens the overview. Hedges and trees use 64-metre world cells. On a slow connection the first overview can open while these assets are still loading.

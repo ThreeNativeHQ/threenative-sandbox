@@ -271,3 +271,13 @@ main:has(#atlas:not([hidden])) section {
   gap: 2vw;
 }
 main:has(#atlas:not([hidden])) h2 { font-size: clamp(17px,1.9vw,32px) }
+#support {
+  display: block;
+  font: 12px system-ui;
+  margin-top: 10px;
+  letter-spacing: .5px;
+}
+#support a {
+  color: inherit;
+  pointer-events: auto;
+}

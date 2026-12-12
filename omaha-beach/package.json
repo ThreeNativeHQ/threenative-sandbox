@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:web": "tsc && vite build --mode store && node tools/check-web.mjs",
     "test": "node --test tests/*.mjs"
   },
   "dependencies": {

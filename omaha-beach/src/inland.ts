@@ -20,8 +20,9 @@ import {
   vec2,
   vec3,
 } from 'three/tsl'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { InstancedModel } from '@threenative/core'
+import type { ICtx } from '@threenative/core'
+import { WorldCells } from '@threenative/core/world'
+import { loadInlandAssets } from './stream.js'
 import { missingSlate, rooms, ledgerRoom, ledger, houses, church, churchyard, graves, market, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
@@ -273,56 +274,45 @@ export function oakLeaves(source: T.MeshStandardMaterial) {
 
 export const roofFires: number[][] = []
 
-export async function inland(
-  scene: T.Scene,
+const damaged = houses.filter(([x,z]) => (x === -123 && z === -207) || (x === 22 && z === -244) || (x === 137 && z === -200))
+
+// Effects and audio need the same seeded roof heights before the village models arrive.
+export function planVillage(ground: (x: number, z: number) => number) {
+  let seed = 1782866001
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  roofFires.length = 0
+  const buildings = [...houses, church].map(house => {
+    const [x, z, width, depth] = house
+    const y = ground(x, z), nave = house === church
+    const h = nave ? 8 : rand() < 0.37 ? 3.6 : 6.25
+    const style = Math.floor(rand() * 4)
+    const grey = nave || rand() < 0.67
+    const span = nave ? width : Math.min(width, depth)
+    const rise = (nave ? 0.95 : 0.7 + 0.105 * Math.sin(x * z)) * span
+    const burning = damaged.includes(house)
+    if (burning) roofFires.push([x - 1.6, y + h + rise * (1 - 1.34 / span), z + 1.34])
+    return { house, y, nave, h, style, grey, span, rise, burning }
+  })
+  return { buildings, rand }
+}
+
+export function hedgeCells(
+  { camera, assets }: Pick<ICtx, 'camera' | 'assets'>,
+  bush: T.Group,
+  oak: T.Group,
   ground: (x: number, z: number) => number,
-  fireTime = uniform(0),
+  surface: T.Material,
 ) {
-  const group = new T.Group()
-  group.name = 'Inland'
-  const ferns = addFerns(group, ground)
-  scene.add(group)
-  const loader = new GLTFLoader(),
-    maps = new T.TextureLoader()
-  const surface = (id: string) => maps.loadAsync('/village/' + id + '.jpg')
-  const [render, stone, stoneN, slateMap, slateN, wood, woodN, page, concrete, bush, oak, props] =
-    await Promise.all([
-      surface('plastered_wall_03'),
-      surface('plaster_stone_wall_02'),
-      surface('plaster_stone_wall_02_nor_gl'),
-      surface('roof_slates_03'),
-      surface('roof_slates_03_nor_gl'),
-      surface('wood_planks_grey'),
-      surface('wood_planks_grey_nor_gl'),
-      surface('ledger'),
-      maps.loadAsync(
-        import.meta.env.HAS_SAND ? '/local/german-concrete-bunker.jpg' : '/cracked_concrete_wall.jpg',
-      ),
-      ...['vegetation/thornbush-1944-lod2', 'vegetation/oak-1944-lod2', 'props'].map((id) =>
-        loader.loadAsync('/' + id + '.glb'),
-      ),
-    ] as const)
-  for (const map of [render, stone, stoneN, slateMap, slateN, wood, woodN, concrete]) {
-    map.wrapS = map.wrapT = T.RepeatWrapping
-    map.anisotropy = 4
-    if (map !== stoneN && map !== slateN && map !== woodN) map.colorSpace = T.SRGBColorSpace
-  }
   let seed = 1944
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  for (const source of [bush.scene, oak.scene]) {
-    source.traverse((o) => {
-      if (o instanceof T.Mesh && o.material.name === 'foliage') {
-        if (source === oak.scene) o.material = oakLeaves(o.material)
-        else {
-          // The final thornbush mip averages 33/255 alpha. A higher cutoff erases every leaf.
-          o.material.alphaTest = 0.115
-          o.material.color.setHex(0xb7979f)
-        }
-      }
-    })
+  const cells = new Map<number, { x: number, z: number, oak: number[], bush: number[] }>()
+  function place(tree: boolean, x: number, y: number, z: number, yaw: number, scale: number) {
+    const col = Math.floor((x + 256) / 64), row = Math.floor((z + 384) / 64)
+    const key = row * 8 + col
+    const cell = cells.get(key) ?? { x: col, z: row, oak: [], bush: [] }
+    cells.set(key, cell)
+    cell[tree ? 'oak' : 'bush'].push(x, y, z, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2), scale)
   }
-  const shrubs = new InstancedModel({ source: bush.scene, cellSize: 84 })
-  const trees = new InstancedModel({ source: oak.scene, cellSize: 84 })
   // Same oblique axes as the fields, with gaps at gates and road crossings.
   function hedge(u: number, v: number, across = false) {
     const i = plot(Math.floor(u / 51), Math.floor(v / 37))
@@ -352,23 +342,71 @@ export async function inland(
     if (joined || (!tree && isLane(x, z, scale * 1.6))) return
     // Trim field thorns where their rows run through the village gardens.
     if (!tree && villages.some(([a,b]) => Math.hypot(x-a,z-b) < 34)) scale *= 0.53
-    ;(tree ? trees : shrubs).place({
-      position: [x, ground(x, z) - 0.2, z],
-      rotation: [0, yaw, 0],
-      scale,
-    })
+    place(tree, x, ground(x, z) - 0.2, z, yaw, scale)
   }
   for (let u = -306; u < 240; u += 51) for (let v = -325; v < -87; v += 2.2) hedge(u, v)
   for (let v = -296; v < -87; v += 37) for (let u = -305; u < 240; u += 2.2) hedge(u, v, true)
   for (const { x, z, tree, scale } of gardens) {
-    const field = tree ? trees : shrubs
-    field.place({ position: [x, ground(x, z) - 0.16, z], rotation: [0, x + z, 0], scale })
+    place(tree, x, ground(x, z) - 0.16, z, x + z, scale)
   }
-  for (const field of [shrubs, trees])
-    for (const mesh of field.build()) {
-      mesh.receiveShadow = true
-      group.add(mesh)
+  const records: number[] = []
+  const packed = Array.from(cells.values(), cell => {
+    const runs = []
+    for (const asset of ['oak', 'bush'] as const) {
+      if (!cell[asset].length) continue
+      runs.push({ asset, offset: records.length / 8, count: cell[asset].length / 8 })
+      records.push(...cell[asset])
     }
+    return { x: cell.x, z: cell.z, runs }
+  })
+  const placements = new Float32Array(records).buffer
+  function asset(glb: string, model: T.Group) {
+    const box = new T.Box3().setFromObject(model)
+    return { glb, bounds: { min: box.min.toArray(), max: box.max.toArray() } }
+  }
+  const center = new T.Vector3(0, 0, -224)
+  return WorldCells.load({
+    url: '/vegetation/world.json',
+    // Keep the full map resident from the aerial camera outside the playable bounds.
+    follow: { get position() { return camera.position.y > 100 ? center : camera.position } },
+    ring: 4, prefetchSeconds: 0, terrain: false, surface, assets,
+    shadows: { cast: false, receive: true },
+    // CPU fallback also reserves a 16-byte LOD range per 32-byte placement.
+    budgets: { residentCells: cells.size, instances: records.length / 8, bytes: placements.byteLength * 1.5 },
+    loadModel: async url => url.endsWith('oak.glb') ? oak : bush,
+    data: { placements, manifest: {
+      version: 1, cellSize: 64, cells: packed, placements: 'hedges.bin',
+      extent: { minX: -256, minZ: -384, sizeX: 512, sizeZ: 320 },
+      terrain: { heightmap: 'unused', columns: 9, rows: 6, spacing: 64, heightMin: 0, heightMax: 1 },
+      assets: { oak: asset('oak.glb', oak), bush: asset('bush.glb', bush) },
+    } },
+  })
+}
+
+export async function inland(
+  ctx: Pick<ICtx, 'scene' | 'camera' | 'assets' | 'add'>,
+  ground: (x: number, z: number) => number,
+  { buildings, rand }: ReturnType<typeof planVillage>,
+  fireTime = uniform(0),
+) {
+  const { scene } = ctx
+  const group = new T.Group()
+  group.name = 'Inland'
+  const [render, stone, stoneN, slateMap, slateN, wood, woodN, page, concrete, bush, oak, props, fern] =
+    await loadInlandAssets(ctx.assets)
+  addFerns(group, ground, fern.scene)
+  for (const source of [bush.scene, oak.scene]) {
+    source.traverse((o) => {
+      if (o instanceof T.Mesh && o.material.name === 'foliage') {
+        if (source === oak.scene) o.material = oakLeaves(o.material)
+        else {
+          // The final thornbush mip averages 33/255 alpha. A higher cutoff erases every leaf.
+          o.material.alphaTest = 0.115
+          o.material.color.setHex(0xb7979f)
+        }
+      }
+    })
+  }
 
   // Project by metres, since each material shares one draw across differently sized buildings.
   const p = positionWorld,
@@ -382,7 +420,6 @@ export async function inland(
   const damp = p.y.add(stain.mul(1.35)).smoothstep(22.38, 23.57).mul(0.47).add(0.53)
   const moss = mix(vec3(0.55,0.61,0.38), vec3(1), damp.mul(2.2).sub(1.2).clamp())
   // Smoke stains rise from the broken bays and widen towards the eaves.
-  const damaged = houses.filter(([x,z]) => (x === -123 && z === -207) || (x === 22 && z === -244) || (x === 137 && z === -200))
   const nearest = (points: number[][]) => points.map(([x,z]) => p.xz.sub(vec2(x,z)).length()).reduce((a,b) => a.min(b))
   const fromBay = nearest(damaged.map(([x,z,w,d]) => [x - 0.64 * w, z + d]))
   const sootEdge = fromBay.add(stain.mul(1.54)).add(lime.r.mul(0.86)).sub(p.y.sub(24).mul(0.13))
@@ -808,23 +845,16 @@ export async function inland(
       piece(x + 0.41, floor + 0.02, z + 0.29 + sign * 1.04, 2.64, 0.009, 0.055, sill)
     }
   }
-  // Keep the existing house styles independent of hedge gaps cut by new roads.
-  seed = 1782866001
-  roofFires.length = 0
-  for (const house of [...houses, church]) {
+  for (const { house, y, nave, h, style, grey, span, rise, burning } of buildings) {
     const [x, z, width, depth] = house
     const room = rooms.find((r) => r.home === house)
-    const y = ground(x, z),
-      nave = x === church[0] && z === church[1]
     // Face the long wall toward the lane, keeping the collision rectangle axis-aligned.
     const turn = !nave && depth > width
     const w = turn ? depth : width, d = turn ? width : depth
     if (turn) quarterTurn = new T.Matrix4().makeRotationY(Math.PI / 2).setPosition(x - z, 0, z + x)
-    const h = nave ? 8 : rand() < 0.37 ? 3.6 : 6.25
-    const style = Math.floor(rand() * 4)
     const paint = [0xcac4b7, 0xe5decd, 0xc2baab, 0xc6c3bc][style]
     const shutter = shutters[style]
-    const tile = nave || rand() < 0.67 ? slate : 0xdf8665
+    const tile = grey ? slate : 0xdf8665
     const wallGeo = nave || style % 2 ? block : plaster
     if (room) furnish(room, y, h, paint, wallGeo)
     else {
@@ -832,10 +862,7 @@ export async function inland(
       piece(x, y - 0.25, z, w * 2 + 0.16, 1.6, d * 2 + 0.16, 0x928879, 0, block)
     }
     // The church ridge runs from the bell tower to the chancel.
-    const span = nave ? w : d, length = nave ? d : w, yaw = nave ? Math.PI / 2 : 0
-    const rise = (nave ? 0.95 : 0.7 + 0.105 * Math.sin(x * z)) * span
-    const burning = damaged.includes(house)
-    if (burning) roofFires.push([x - 1.6, y + h + rise * (1 - 1.34 / span), z + 1.34])
+    const length = nave ? d : w, yaw = nave ? Math.PI / 2 : 0
     if (burning) {
       // Leave the loft hollow so the broken courses reveal a recessed floor.
       for (const side of [-1, 1])
@@ -1294,6 +1321,6 @@ export async function inland(
     group.add(mesh)
   }
   dressVillage(group, ground, props.scene, boards, masonry)
-  await ferns
+  group.add(ctx.add(await hedgeCells(ctx, bush.scene, oak.scene, ground, masonry)))
   return group
 }

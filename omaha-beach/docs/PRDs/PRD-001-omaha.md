@@ -451,3 +451,11 @@ The map camera used to move the Web Audio listener to (197, 152, 201). The liste
 Ten CC0 clips add paired footfalls on water, sand, grass and boards, a paper cue and a crossfaded fire bed. Gravel stays on roads and shingle. The cottage rug shares its footprint with the sound mix. A staged Chrome recording with private audio disabled loaded all 15 public sounds and measured −26.9 dB mean and −0.8 dB peak across 15.5 seconds.
 
 The village review flagged straight cuts in the burning roofs. The three holes now have different outlines with lifted slate edges and snapped rafters. The new tests first failed on missing fire placement and missing roof geometry. The keyboard mission passed delivery, timeout, restart and pause after the audio change.
+
+## Browser and Store release
+
+[Play Breakwater](https://omaha-beach.threenative.com/) or open the [ThreeNative Store page](https://threenative.com/games/breakwater-omaha-beach/). Store status is live. Both page links target the game. The cover and three public screenshots returned 200. The custom domain follows the Midway setup with an exact no-script route above the zone-wide Studio route. Worker version 97777ee9-c8f4-48a0-9b19-a0bb283dfece.
+
+The original build failed the public asset check on private models, recordings and animation bundles. The new 69 MiB build passed. Three private URLs returned 404. The public edition uses procedural cast members, so it has less character detail than local captures. A real browser check caught the village being requested during the briefing. Streaming now starts from the updated camera after eight metres of movement or when opening the map. A transient failure retries once on approach. The 64 m hedgerow cells cover both far edges in overview.
+
+All 91 tests passed. The local mission passed delivery, timeout, restart and pause after a rerun cleared a stale Vite dependency error. Two live Chrome runs exercised movement, overview, pause and resume. Ready times were 5.32 and 3.19 seconds. The ledger loaded at 11.04 and 8.69 seconds. Chrome logged repeat requests for oak, thornbush and props. Total resource transfer was about 67.3 MB through overview. The five-second 1440×810 NVIDIA sample under the virtual display measured 24.0 animation frames/s and 50.1 ms p95, below target. Other browsers and mobile controls are unverified.

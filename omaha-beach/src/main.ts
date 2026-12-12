@@ -312,4 +312,10 @@ const game = defineGame<State>({
     aim: { pointerRelative: true, captureOnClick: false },
   },
 })
-void game.start()
+void game.start().catch(error => {
+  console.error(error)
+  get('#brief p').textContent = 'The landing could not load. Check your connection and use a desktop browser with hardware acceleration enabled.'
+  button.textContent = 'Retry'
+  button.disabled = false
+  button.onclick = () => location.reload()
+})

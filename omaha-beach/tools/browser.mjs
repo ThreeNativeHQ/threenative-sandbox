@@ -1,0 +1,76 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({
+  headless: false,
+  args: [
+    '--enable-unsafe-webgpu',
+    '--enable-features=Vulkan',
+    '--disable-gpu-sandbox',
+    '--ignore-gpu-blocklist',
+    '--ozone-platform=x11',
+  ],
+})
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 810 } })
+  const errors = []
+  const requests = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text().slice(0,250)) })
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(response.url())
+    requests.push(new URL(response.url()).pathname)
+  })
+  const shot = name => page.screenshot({path:process.env.HOME+'/Downloads/Omaha/'+process.argv[3]+'-'+name+'.png'})
+  const start = Date.now()
+  await page.goto(process.argv[2], {waitUntil:'domcontentloaded'})
+  const button = page.locator('button:enabled')
+  await button.waitFor({timeout:90000})
+  console.log('Ready in ms', Date.now()-start, await button.textContent(), errors.slice(0,3))
+  assert.match(await button.textContent(),/Begin landing/)
+  await page.waitForTimeout(2400)
+  await shot('brief')
+  assert.ok(!requests.includes('/village/ledger.jpg'), 'inland loaded before landing')
+  await button.click()
+  async function hold(key, delay) {
+    await page.keyboard.down(key)
+    await page.waitForTimeout(delay)
+    await page.keyboard.up(key)
+    await page.waitForTimeout(400)
+  }
+  await hold('w',1450)
+  await shot('surf')
+  await hold('m',150)
+  await page.waitForTimeout(2200)
+  await shot('atlas')
+  await hold('m',150)
+  await hold('p',150)
+  assert.equal(await button.textContent(),'Resume')
+  await button.click()
+  await hold('w',2500)
+  await shot('beach')
+  if (process.argv.includes('--profile')) {
+    const devtools = await page.context().newCDPSession(page)
+    await devtools.send('Profiler.enable')
+    await devtools.send('Profiler.start')
+    const frames = await page.evaluate(async () => {
+      const adapter = await navigator.gpu?.requestAdapter()
+      const times = []
+      let previous = await new Promise(requestAnimationFrame)
+      const start = previous
+      while (previous - start < 5000) {
+        const time = await new Promise(requestAnimationFrame)
+        times.push(time - previous)
+        previous = time
+      }
+      times.sort((a,b)=>a-b)
+      return {gpu:adapter?.info.vendor, fps:1000*times.length/(previous-start), p95:times[Math.floor(.95*times.length)]}
+    })
+    const {profile} = await devtools.send('Profiler.stop')
+    console.log('Stationary beach',frames,'CPU samples',profile.samples.length)
+  }
+  const stats = await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname,Math.round(r.startTime),r.transferSize]))
+  console.log('Resources',requests.length,'bytes',stats.reduce((n,r)=>n+r[2],0),'ledger',stats.find(r=>r[0]==='/village/ledger.jpg'),'duplicates',requests.filter((s,i)=>requests.indexOf(s)<i))
+  assert.ok(requests.includes('/village/ledger.jpg'))
+  assert.ok(!requests.some(s=>/^\/(local\/|ranger.glb)/.test(s)))
+  assert.deepEqual(errors,[])
+} finally {await browser.close()}

@@ -1,7 +1,8 @@
 import { reinforcements } from './reinforcements.js'
 import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
-import { inland, farmMap, gravelBanks, mudRidges } from './inland.js'
+import { streamInland } from './stream.js'
+import { planVillage, inland, farmMap, gravelBanks, mudRidges } from './inland.js'
 import { bunkers, inlandHeight } from './inland-layout.js'
 import { InstancedModel, lodChainOf, type ICtx } from '@threenative/core'
 import { beachHeight, coastVisibility } from './beach.js'
@@ -74,7 +75,7 @@ function elevation(x: number, z: number) {
   const terrace = clamp((15 - Math.abs(x)) / 8) * clamp((-z - 77) / 14) * clamp((z + 119) / 12)
   return inlandHeight(x,z,height + (17 - height) * terrace * terrace * (3 - 2 * terrace))
 }
-export async function coast(ctx: Pick<ICtx, 'assets' | 'scene' | 'camera' | 'interpolate' | 'beforeRender'>) {
+export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera' | 'interpolate' | 'beforeRender'>) {
   const { scene, camera } = ctx
   const gltf = new GLTFLoader(),
     loader = new T.TextureLoader()
@@ -85,6 +86,7 @@ export async function coast(ctx: Pick<ICtx, 'assets' | 'scene' | 'camera' | 'int
       (n) => n === 'transport' ? ctx.assets.model<GLTF>('/transport.glb') : gltf.loadAsync('/' + n + '.glb'),
     ),
   )
+  const wallMap = import.meta.env.HAS_SAND ? 'local/german-concrete-bunker' : 'cracked_concrete_wall'
   const [sky, ripples, sand, grass, rust, wall, stone, shingle, cliffStone] = await Promise.all([
     ...[
       'sky',
@@ -92,11 +94,13 @@ export async function coast(ctx: Pick<ICtx, 'assets' | 'scene' | 'camera' | 'int
       import.meta.env.HAS_SAND ? 'local/sand' : 'coast_sand_01',
       'aerial_grass_rock',
       'rusty_metal_02',
-      import.meta.env.HAS_SAND ? 'local/german-concrete-bunker' : 'cracked_concrete_wall',
+      wallMap,
       'coast_sand_rocks_02',
       'dry_river_pebbles',
       'rock_face_03',
-    ].map((n) => loader.loadAsync('/' + n + '.jpg')),
+    ].map((n) => n === wallMap
+      ? ctx.assets.texture('/' + n + '.jpg', { wrap: T.RepeatWrapping, anisotropy: 4, data: false })
+      : loader.loadAsync('/' + n + '.jpg')),
   ])
   let seed = 556
   function rand() {
@@ -204,7 +208,10 @@ export async function coast(ctx: Pick<ICtx, 'assets' | 'scene' | 'camera' | 'int
   }
   const scans = scatterCoast(scene, ground, rand, cliffStone)
   const fireTime = uniform(0)
-  const country = inland(scene, ground, fireTime)
+  const village = planVillage(ground)
+  const country = streamInland(ctx.assets, () => inland(ctx, ground, village, fireTime))
+  const hinterland = country.group
+  scene.add(hinterland)
   const waterline: [number, number][] = []
   // Combine static details by material so a whole row of landing craft shares draw calls.
   const batches = new T.Group()
@@ -496,11 +503,16 @@ export async function coast(ctx: Pick<ICtx, 'assets' | 'scene' | 'camera' | 'int
       receiveShadow: true,
     }))
   }
-  const [rocks, hinterland] = await Promise.all([scans,country])
+  const rocks = await scans
   hinterland.add(...roadDetails)
-  const buildings = hinterland.children.filter((o): o is T.Mesh => o instanceof T.Mesh)
-  const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...buildings, ...staticMeshes], sun, terrainGrids[2])
+  const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...roadDetails, ...staticMeshes], sun, terrainGrids[2])
+  let cullVillage: ReturnType<typeof coastVisibility> | undefined
   ctx.beforeRender(() => {
+    if (hinterland.visible && country.inland) {
+      const buildings = country.inland.children
+      cullVillage ??= coastVisibility([], buildings.filter(o => o instanceof T.Mesh), sun, terrainGrids[2])
+      cullVillage(camera)
+    }
     sea.setDistance(Math.max(camera.position.y, -camera.position.z))
     cull(camera)
   })
@@ -724,6 +736,7 @@ export async function coast(ctx: Pick<ICtx, 'assets' | 'scene' | 'camera' | 'int
     impact: (x: number, z: number) => void,
   ) => {
     // The bluff occludes villages and their gravel roads at beach level.
+    country.update(camera.position)
     hinterland.visible = camera.position.z < -60 || camera.position.y > 7
     const frame = Math.floor(t * 30 + 1e-6)
     if (frame !== shadowFrame) {

@@ -1,11 +1,9 @@
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { InstancedBatch } from '@threenative/core'
 import { churchyard, solids } from './inland-layout.js'
 import { walls } from './village-sites.js'
 
-export async function addFerns(group: T.Group, ground: (x: number, z: number) => number) {
-  const { scene } = await new GLTFLoader().loadAsync('/vegetation/fern.glb')
+export function addFerns(group: T.Group, ground: (x: number, z: number) => number, scene: T.Group) {
   const { geometry, material } = scene.children[0] as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
   material.alphaTest = 0.32
   material.color.setHex(0xa59898)
