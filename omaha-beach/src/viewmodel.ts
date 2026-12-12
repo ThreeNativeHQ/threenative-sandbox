@@ -7,6 +7,7 @@ import {
   RepeatWrapping,
   MathUtils,
   Mesh,
+  Quaternion,
   Vector3,
   type BufferGeometry,
   type MeshStandardMaterial,
@@ -70,7 +71,7 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     part.material.map!.anisotropy = 8
     part.material.metalness = 0
     if (name === 'Palm') {
-      part.material.color.setRGB(0.43, 0.36, 0.34)
+      part.material.color.setRGB(0.34, 0.335, 0.4) // cool, grimy skin like the reference hand
       part.material.roughnessMap = null
       part.material.roughness = 0.78
       part.material.normalScale.setScalar(1.6)
@@ -81,12 +82,17 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     }
   }
   mesh.frustumCulled = false
+  // Shorten the rifle to 70% along the barrel; the hands ride on its surface but keep their size.
+  mesh.scale.z *= 0.7
+  for (const name of ['Palm', 'Cuff']) mesh.getObjectByName(name)!.scale.z /= 0.7
   const material = mesh.material
   material.map!.anisotropy = material.normalMap!.anisotropy = 8
-  material.color.setRGB(1.42, 1.49, 1.55)
-  material.metalness = 0.72
+  // Dark field rifle, value-matched to the reference: blued steel with sky sheen, dark worn wood.
+  material.color.setScalar(0.95)
+  material.metalness = 0.7
+  material.roughness = 0.72
   material.envMap = scene.environment
-  material.envMapIntensity = 1.45
+  material.envMapIntensity = 2.2
   const view = new Group()
   view.name = 'FirstPerson'
   // The engine interpolates the camera after simulation. Inherit that exact draw pose.
@@ -95,8 +101,15 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
   // Put the prop's authored origin in camera space while retaining the animated socket.
   const carry = new Group()
   view.add(carry)
-  carry.add(gait)
+  // The walk clip swings the rifle 20 cm across the chest. Cancel that mean pose and keep its bob.
+  const settle = new Group()
+  carry.add(settle)
+  settle.add(gait)
+  const settleTurn = new Quaternion(0.158, -0.2145, 0.0777, 0.9606).normalize()
+  const settleShift = new Vector3(-0.1991, -0.0235, 0.1295).applyQuaternion(settleTurn).negate()
+  const still = new Quaternion()
   ctx.interpolate(gait)
+  ctx.interpolate(settle)
   ctx.interpolate(carry)
   ctx.interpolate(socket)
   rig.updateMatrixWorld(true)
@@ -132,27 +145,31 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     surf = MathUtils.damp(surf, wading ? 1 : 0, 5, dt)
     const stride = walk * (1 - focus)
     animation.setWeights([1 - stride, stride])
+    settle.quaternion.slerpQuaternions(still, settleTurn, stride)
+    settle.position.copy(settleShift).multiplyScalar(stride)
     animation.speed = 1 + walk * (0.26 - 0.26 * surf + 0.48 * run)
     animation.update(dt)
     phase += dt * (7 + run * 2.4 - surf * 1.6)
     const blend = (a: number, b: number) => MathUtils.lerp(a, b, focus)
     const kick = shotAge < 0.3 ? Math.exp(-16 * shotAge) * Math.cos(23 * shotAge) : 0
+    // Hip fitted to the reference frame at the game's 68° lens, then hand-tuned; aim is solved so the rear ring and front post tip sit on the bullet ray.
     carry.rotation.set(
-      blend(-0.014 - surf * 0.005 - run * 0.03, 0) + kick * blend(0.064, 0.034),
-      blend(0.157 + run * 0.095, 0),
-      blend(-0.04 - run * 0.075, 0),
+      blend(0.0735 - surf * 0.005 - run * 0.03, -0.0137) + kick * blend(0.064, 0.034),
+      blend(-0.0552 + run * 0.095, -0.0109),
+      blend(0.0663 - run * 0.075, 0),
       'YXZ',
     )
     carry.position.set(
-      blend(0.133, 0.007),
-      blend(-0.119 + surf * 0.001, -0.05) - 0.53 * lean,
-      blend(-0.418 + run * 0.012, -0.415) + kick * blend(0.045, 0.026),
+      blend(0.1345, 0.0037),
+      blend(-0.0648 + surf * 0.001, -0.038) - 0.53 * lean,
+      blend(-0.263 + run * 0.012, -0.29) + kick * blend(0.045, 0.026),
     )
     const heat = Math.max(0, 1 - shotAge / 0.065) ** 2
     material.emissiveIntensity = heat * 0.022
     if (!first || shotAge >= 0.48) return
     // Release the particles in world space so the smoke stays behind during recoil and turns.
     if (shotAge === 0) {
+      mesh.updateWorldMatrix(true, false) // this frame's pose, not the last render's
       mesh.localToWorld(origin.set(0, 0.029, -1.04))
       drift.set(0, 0, -1).transformDirection(mesh.matrixWorld)
       facing.copy(camera.quaternion)
