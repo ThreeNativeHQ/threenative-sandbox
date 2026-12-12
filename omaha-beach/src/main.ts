@@ -16,12 +16,13 @@ class Landing extends Scene<State,undefined>{
  pitch=-.04
  playing=false
  map=false
+ boom!:AudioBuffer
  bus!:AudioBus
  enter(ctx:ICtx<State,undefined>){void this.load(ctx).catch(e=>{console.error(e);button.textContent="Landing failed — refresh"})}
  async load(ctx:ICtx<State,undefined>){
  const bus=this.bus=new AudioBus({camera:ctx.camera})
- const [tick,sound]=await Promise.all([coast(ctx.scene,ctx.camera),new T.AudioLoader().loadAsync('/surf.ogg')])
- this.tick=tick
+ const [tick,sound,boom]=await Promise.all([coast(ctx.scene,ctx.camera),new T.AudioLoader().loadAsync('/surf.ogg'),new T.AudioLoader().loadAsync('/boom.ogg')])
+ this.boom=boom;this.tick=tick
  let started=false
  button.disabled=false;button.textContent='Begin landing  ›'
  button.onclick=()=>{
@@ -61,12 +62,12 @@ class Landing extends Scene<State,undefined>{
  const [x,z,label]=route[Math.min(3,r.step)]
  const height=ground(r.x,r.z)
  if(r.status==='Delivered'){
- camera.position.set(0,ground(0,-98)+1.48,-94.6);camera.lookAt(-42,1,8)
+ camera.position.set(0,ground(0,-98)+1.48,-97.5);camera.lookAt(-42,1,8)
  }else if(this.map){
- camera.position.set(44,100,52);camera.lookAt(0,0,-36)
+ camera.position.set(58,83,55);camera.lookAt(0,0,-36)
  }else{
  camera.position.set(r.x,height+1.7+(moving?.049*Math.sin(this.clock*14):0),r.z)
- camera.rotation.set(this.pitch,-this.yaw,0,'YXZ')
+ camera.rotation.set(this.pitch,-this.yaw,.017*r.shock*Math.sin(this.clock*46),'YXZ')
  }
  camera.updateMatrixWorld()
  const point=new T.Vector3(+x,ground(+x,+z)+2.65,+z).project(camera)
@@ -77,8 +78,9 @@ class Landing extends Scene<State,undefined>{
  get('h2').textContent=String(label)
  get('section small').textContent='0'+(r.step+1)+'  /  FIELD RUNNER'
  get('#timer').textContent=active?Math.ceil(r.time)+' s':''
- document.querySelector('meter')!.value=r.energy
- this.tick(this.clock,active?dt:0,!this.map&&r.status!=='Delivered',moving,r.step)
+ document.querySelector('meter')!.value=r.energy;
+ (ctx.scene.fog as T.FogExp2).density=this.map?.0028:.008;
+ this.tick(this.clock,active?dt:0,!this.map&&r.status!=='Delivered',moving,r.step,(x,z)=>{const d=Math.hypot(r.x-x,r.z-z);this.bus.play(this.boom,{volume:Math.min(.8,12/d)});r.shock=Math.max(0,1-d/28)})
  }
 }
 const game=defineGame<State>({

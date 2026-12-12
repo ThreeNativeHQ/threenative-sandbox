@@ -1,3 +1,4 @@
+import {effects} from './effects.js'
 import * as T from 'three'
 import {MeshBasicNodeMaterial} from 'three/webgpu'
 import {positionGeometry,positionWorld,texture,vec3,mix,color,cameraPosition} from 'three/tsl'
@@ -14,8 +15,8 @@ export function ground(x:number,z:number){
 }
 export async function coast(scene:T.Scene,camera:T.Camera){
  const gltf=new GLTFLoader(),loader=new T.TextureLoader()
- const [hedge,arms,prop,sky,ripples,sand,grass,rust,wall,stone]=await Promise.all([
- ...(['hedge','arms','prop'] as const).map(n=>gltf.loadAsync('/'+n+'.glb')) as [Promise<import('three/addons/loaders/GLTFLoader.js').GLTF>,Promise<import('three/addons/loaders/GLTFLoader.js').GLTF>,Promise<import('three/addons/loaders/GLTFLoader.js').GLTF>],
+ const [hedge,arms,prop]=await Promise.all(['hedge','arms','prop'].map(n=>gltf.loadAsync('/'+n+'.glb')))
+ const [sky,ripples,sand,grass,rust,wall,stone]=await Promise.all([
  ...['sky','ripples','coast_sand_01','aerial_grass_rock','rusty_metal_02','cracked_concrete_wall','coast_sand_rocks_02'].map(n=>loader.loadAsync('/'+n+'.jpg'))
  ])
  let seed=556
@@ -25,9 +26,9 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  if(t!==ripples)t.colorSpace=T.SRGBColorSpace
  }
  sky.mapping=T.EquirectangularReflectionMapping
- scene.background=sky;scene.backgroundIntensity=.76
- scene.fog=new T.FogExp2(0xa7b2ba,.0067)
- scene.add(new T.HemisphereLight(0xd6e5fa,0xada193,1.64))
+ scene.background=sky;scene.backgroundIntensity=.94
+ scene.fog=new T.FogExp2(0x939da9,.008)
+ scene.add(new T.HemisphereLight(0xd6e5fa,0xada193,1.95))
  const sun=new T.DirectionalLight(0xffedd5,1.75)
  sun.position.set(35,37,-47);scene.add(sun)
  const surface=(map:T.Texture|null,c:number)=>new T.MeshStandardMaterial({map,color:c,roughness:.87})
@@ -36,7 +37,7 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  function piece(parent:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,geo:T.BufferGeometry=cube){
  const obj=new T.Mesh(geo,m);obj.position.set(x,y,z);obj.scale.set(w,h,d);parent.add(obj);return obj
  }
- for(const [lo,hi,map,tint,size] of [[-62,45,sand,0xaca399,6],[-66,-62,stone,0xa99f92,4],[-160,-66,grass,0x958c76,13]] as const){
+ for(const [lo,hi,map,tint,size] of [[-62,45,sand,0xaca399,6],[-66,-62,stone,0xa99f92,4],[-365,-66,grass,0x706d54,13]] as const){
  const g=new T.PlaneGeometry(600,hi-lo,500,hi-lo).rotateX(-Math.PI/2).translate(0,0,(hi+lo)/2)
  const p=g.attributes.position,colors=[]
  for(let i=0;i<p.count;i++){
@@ -83,10 +84,15 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  const x=rand()*360-180,z=-rand()*95,r=.06+rand()**5*(z<-60?1.6:.32)
  piece(batches,rock,x,ground(x,z),z,r,r*.65,r*.77,ball).rotation.y=x
  }
+ for(let i=0;i<540;i++){
+ const x=rand()*330-165,z=-66-rand()*39,r=.35+rand()*1.28
+ if(Math.abs(x)>3)piece(batches,khaki,x,ground(x,z),z,r,.66*r,r,ball)
+ }
  for(let i=-4;i<=4;i++){
  const x=i*42,z=-98,y=ground(x,z)
  piece(batches,concrete,x,y-.4,z,12,2.4,7)
- piece(batches,dark,x,y+1.45,z,10,1.5,5)
+ piece(batches,dark,x,y+1.45,z-2.5,10,1.5,.3)
+ for(let k=-4;k<=4;k++)piece(batches,steel,x+k,y+1.96,z,.18,.22,7.3)
  piece(batches,concrete,x,y+2.6,z,12.5,1.2,7.5)
  for(const side of [-5,5])piece(batches,concrete,x+side,y+1,z,1.6,3,7)
  for(let j=0;j<22;j++){
@@ -106,11 +112,11 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  }
  piece(b,dark,0,0,0,3.9,.68,11)
  for(const s of [-1,1]){
- piece(b,grey,1.86*s,1,0,.22,1.95,11)
+ piece(b,concrete,1.86*s,1,0,.22,1.95,11)
  for(let j=-5;j<6;j++)piece(b,dark,1.99*s,1,j,.11,1.8,.095)
  piece(b,dark,s*1.85,2,0,.28,.09,11)
  }
- piece(b,grey,0,1,4,3.8,2,3)
+ piece(b,concrete,0,1,4,3.8,2,3)
  piece(b,grey,1,2,4,1.4,1.6,2)
  piece(b,dark,1.3,3,4,.07,3,.07)
  piece(b,steel,0,.13,-6.8,3.7,.16,2.8).rotation.x=-.12
@@ -131,21 +137,36 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  const inst=new T.InstancedMesh(list[0].geometry,list[0].material,list.length)
  list.forEach((m,i)=>inst.setMatrixAt(i,m.matrixWorld));scene.add(inst)
  }
+ const animateEffects=effects(scene,rand)
+ const fabric=surface(wall,0x747158),canvas=surface(stone,0x797254),leather=surface(rust,0x3a3329)
  const squad=Array.from({length:46},(_,i)=>{
  const b=new T.Group();scene.add(b)
- piece(b,khaki,0,1.14,0,.47,.65,.31).rotation.x=-.17
- piece(b,dark,0,1.26,.2,.4,.43,.21)
- piece(b,khaki,0,1.26,.28,.36,.3,.11)
- piece(b,steel,0,1.54,-.09,.13,.17,.13,ball)
- piece(b,khaki,0,1.68,-.09,.19,.136,.21,ball)
- piece(b,dark,0,1.62,-.09,.199,.034,.22,ball)
+ const torso=new T.Group();torso.position.y=.85;b.add(torso)
+ const cloth=i%2?fabric:khaki
+ piece(torso,cloth,0,.32,0,.275,.435,.18,ball)
+ piece(torso,leather,0,.08,0,.26,.073,.19,ball)
+ piece(torso,steel,0,.71,-.056,.132,.173,.134,ball)
+ piece(torso,khaki,0,.826,-.05,.18,.143,.195,ball)
+ piece(torso,leather,0,.771,-.05,.191,.034,.202,ball)
+ piece(torso,canvas,0,.42,.2,.38,.43,.21)
+ piece(torso,fabric,0,.55,.293,.37,.15,.063)
+ piece(torso,canvas,0,.17,.24,.265,.086,.11,ball)
+ for(const s of [-1,1]){
+ piece(torso,leather,s*.122,.425,.322,.032,.448,.028)
+ piece(torso,cloth,s*.258,.453,-.01,.105,.207,.119,ball).rotation.x=-.5
+ piece(torso,cloth,s*.255,.315,-.16,.09,.21,.088,ball).rotation.x=1.1
+ piece(torso,canvas,s*.234,.044,.129,.087,.12,.09,ball)
+ }
  const legs=[-1,1].map(s=>{
- piece(b,khaki,.27*s,1.21,-.13,.15,.47,.16).rotation.x=.51
- const leg=new T.Group();leg.position.set(.125*s,.9,0);b.add(leg)
- piece(leg,khaki,0,-.34,0,.19,.73,.2)
- piece(leg,dark,0,-.78,-.04,.18,.21,.31)
- return leg})
- return {b,legs,x:i<4?[-3,3.8,-6,6][i]:rand()*190-95,z:i<4?18-i*2:rand()*76-55}
+ const leg=new T.Group();leg.position.set(.121*s,.89,0);b.add(leg)
+ piece(leg,cloth,0,-.217,0,.12,.284,.137,ball)
+ const knee=new T.Group();leg.add(knee);knee.position.y=-.416
+ piece(knee,cloth,0,-.166,0,.095,.235,.106,ball)
+ piece(knee,leather,0,-.33,0,.091,.14,.093,ball)
+ piece(knee,dark,0,-.426,-.049,.087,.074,.152,ball)
+ return {leg,knee}})
+ const shade=piece(scene,shadowMat,0,0,0,.58,1,.38,disc)
+ return {b,legs,torso,shade,x:i<4?[-2.4,3.6,-6,6][i]:rand()*190-95,z:i<4?19-i*2:rand()*76-55}
  })
  const markers=route.map(([x,z])=>{
  const bag=piece(scene,khaki,+x,ground(+x,+z)+.27,+z,.86,.54,.58)
@@ -158,17 +179,24 @@ export async function coast(scene:T.Scene,camera:T.Camera){
  walk.weight=0;mixer.update(.01);arms.scene.updateMatrixWorld(true)
  arms.scene.getObjectByName('Body_057')!.attach(prop.scene)
  const view=new T.Group();view.add(arms.scene);scene.add(view)
- arms.scene.rotation.y=Math.PI+.14;arms.scene.position.set(.12,-.29,-.25)
+ prop.scene.position.y-=.024
+ arms.scene.rotation.y=Math.PI+.18;arms.scene.position.set(.15,-.32,-.24)
  arms.scene.traverse(o=>{o.frustumCulled=false})
- return (t:number,dt:number,first:boolean,moving:boolean,step:number)=>{
+ return (t:number,dt:number,first:boolean,moving:boolean,step:number,impact:(x:number,z:number)=>void)=>{
+ animateEffects(t,impact)
  sea.setTime(t)
  markers.forEach((o,i)=>o.visible=i>=step)
  view.visible=first;view.position.copy(camera.position);view.quaternion.copy(camera.quaternion)
  walk.weight=T.MathUtils.damp(walk.weight,moving?1:0,10,dt);idle.weight=1-walk.weight;mixer.update(dt)
- for(const {b,legs,x,z} of squad){
+ for(const {b,legs,torso,shade,x,z} of squad){
  const a=sin(t*9+x),p=25-((25-z+t*2.6)%84)
  b.position.set(x+sin(t+x)*.55,ground(x,p)+.05*Math.abs(a),p)
- legs[0].rotation.x=.55*a;legs[1].rotation.x=-.55*a
+ torso.rotation.set(-.32+.06*a,.15*a,0)
+ shade.position.copy(b.position);shade.position.y+=.06
+ legs.forEach(({leg,knee},i)=>{
+ leg.rotation.x=.21+(i?1:-1)*.65*a
+ knee.rotation.x=-.31-.71*Math.max(0,(i?1:-1)*Math.cos(t*9+x))
+ })
  }
  }
 }
