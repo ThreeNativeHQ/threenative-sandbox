@@ -3,6 +3,7 @@ import { avoidRocks, rocks } from './rocks.js'
 import { drag, avoidTrunks } from './cover.js'
 import { exitDistance, aidPost, supplyTurn, bunkers, ledgerRoom, ledger, familyNotes, solids as buildings, seawall, graves, churchyard, rooms, market } from './inland-layout.js'
 import { carts, wells, benches, walls as yardWalls } from './village-sites.js'
+import { height, sightLines } from './infantry.js'
 import { Battle, crossingEnd } from './battle.js'
 const { home: [houseX, houseZ, halfWidth, halfDepth] } = ledgerRoom
 const doorZ = houseZ + halfDepth
@@ -138,6 +139,7 @@ const heights = new Map([
   ...rooms.flatMap((r) => [[r.table, 0.84], [r.hearth, 1.1], [r.cupboard, 1.9]]), [market, 1.1],
   ...buildings.filter(([x, z]) => (x === 0 && z === -92) || (x === 5 && z === -232.1)).map((s) => [s, 0.84]),
 ])
+const world = sightLines({ blocks, seawall, buildings, heights, bunkers, craft, rocks })
 /** Push a point (a falling body's joint) out of hulls, walls, posts and boulders. */
 export function clearOfCover(unit, tanks) {
   avoid(unit, tanks)
@@ -162,7 +164,7 @@ export const sectors = [
 export const center = sectors.findIndex(s => s.x === 0)
 
 export class Run {
-  battle = new Battle(wrecks)
+  battle = new Battle(wrecks, world)
   x = 0
   z = 24
   loaded = 8
@@ -222,7 +224,7 @@ export class Run {
       }
     }
     for (const t of this.battle.troops)
-      if (!t.down) check(t.x, t.z, .36, -.36, .36, ground(t.x, t.z), t.action === 'Crouch' ? 1.15 : 1.78, 'flesh', 0, t)
+      if (!t.down) check(t.x, t.z, .36, -.36-.66*t.prone, .36+.58*t.prone, ground(t.x, t.z), height(t), 'flesh', t.prone ? t.yaw : 0, t)
     // Hulls 6.6 by 2.7 m, turned with the vehicle as avoid() turns them.
     for (const t of this.battle.tanks) check(t.x, t.z, 1.35, -3.3, 3.3, ground(t.x, t.z), 2.45, 'metal', t.yaw)
     // Landing craft float at the sea surface; the hull spans -5.94 to 6.83 m along the keel.
@@ -248,6 +250,8 @@ export class Run {
     if (distance === 400) return
     if (hit?.enemy) this.battle.fell(hit, [ray.direction.x * 2.4, 0.5, ray.direction.z * 2.4])
     ray.at(distance, p)
+    for (const t of this.battle.troops)
+      if (t.enemy && Math.hypot(t.x-p.x,t.z-p.z) < 2) this.battle.suppress(t)
     const event = { kind: 'dust', surface, x: p.x, y: p.y, z: p.z, time: this.battle.time }
     this.battle.events.push(event)
     return event

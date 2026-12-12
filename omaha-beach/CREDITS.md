@@ -20,3 +20,5 @@
 - excavated_soil_wall.jpg by Amal Kumar via [Poly Haven](https://polyhaven.com/a/excavated_soil_wall) (CC0). The bluff's eroded clay banks.
 - weathered_planks.jpg by Dario Barresi and Dimitrios Savva via [Poly Haven](https://polyhaven.com/a/weathered_planks) (CC0). Broken boards and posts on the shingle.
 - weathered_planks_diff_1k.jpg: Weathered Planks by Dario Barresi, Dimitrios Savva. Powered by Poly Haven (cc0, https://polyhaven.com/a/weathered_planks)
+- Universal Animation Library_Standard_.zip: Quaternius Universal Animation Library 1 by quaternius (cc0, https://quaternius.itch.io/universal-animation-library)
+- Universal Animation Library 2_Standard_.zip: Quaternius Universal Animation Library 2 by quaternius (cc0, https://quaternius.itch.io/universal-animation-library-2)
