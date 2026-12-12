@@ -902,7 +902,7 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     lastEye.copy(camera.position)
     const drawView = view(dt, first, moving, sprinting, wading, focus, lean, shotAge)
     // Eject from this frame's rifle pose, after the viewmodel has moved it.
-    if (first && (shotAge === 0 || clipOut)) {
+    if (dt > 0 && first && (shotAge === 0 || clipOut)) {
       rifle.updateWorldMatrix(true, false)
       // A reload with rounds left throws the clip alone.
       spent.eject(rifle.localToWorld(port.set(0.012, 0.062, 0.13)), camera, carried, emptied || clipOut, shotAge === 0)

@@ -168,6 +168,14 @@ export class Run {
   loaded = 8
   reserve = 80
   refillTime = 0
+  // Keep the carry in frame. Accent the existing reload sound at .55 and 1.05 s.
+  get reloadDip() {
+    if (!this.refillTime) return 0
+    const age = 1.25 - this.refillTime
+    const ramp = Math.min(1, age / .22, this.refillTime / .2)
+    const beat = Math.max(0, 1 - Math.min(Math.abs(age - .55), Math.abs(age - 1.05)) / .11)
+    return .13 * ramp * ramp * (3 - 2 * ramp) + .045 * beat * beat
+  }
   /** Set when a partial en-bloc clip is thrown out by a reload, until the renderer takes it. */
   clipOut = false
   /** Seconds before a sprint resumes after a shot. */

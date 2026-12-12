@@ -49,3 +49,25 @@ test('a partial reload throws the clip and keeps the loose rounds', () => {
   assert.equal(r.loaded, 8)
   assert.equal(r.reserve, 77)
 })
+
+test('manual and automatic refills move through both sound accents and return to ready', () => {
+  for (const count of [1, 8]) {
+    const r = new Run()
+    for (let i = 0; i < count; i++) assert.ok(r.spendRound())
+    if (count === 1) r.refill()
+    assert.equal(r.clipOut, count === 1)
+    const poses = []
+    for (let tick = 0; tick < 75; tick++) {
+      poses.push(r.reloadDip)
+      assert.equal(r.spendRound(), false)
+      r.advance(1 / 60, 0, 0)
+    }
+    assert.equal(poses[0], 0)
+    assert.ok(poses.every(v => v >= 0 && v <= .2))
+    for (const beat of [33, 63]) {
+      assert.ok(poses[beat] > poses[beat - 5] && poses[beat] > poses[beat + 5])
+    }
+    assert.ok(r.reloadDip < .001)
+    assert.equal(r.loaded, 8)
+  }
+})

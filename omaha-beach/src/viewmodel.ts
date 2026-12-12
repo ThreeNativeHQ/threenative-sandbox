@@ -168,7 +168,7 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     material.emissiveIntensity = heat * 0.022
     if (!first || shotAge >= 0.48) return
     // Release the particles in world space so the smoke stays behind during recoil and turns.
-    if (shotAge === 0) {
+    if (dt > 0 && shotAge === 0) {
       mesh.updateWorldMatrix(true, false) // this frame's pose, not the last render's
       mesh.localToWorld(origin.set(0, 0.029, -1.04))
       drift.set(0, 0, -1).transformDirection(mesh.matrixWorld)

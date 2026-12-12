@@ -410,7 +410,7 @@ class Landing extends Scene<State, undefined> {
       r.stance === 'stand' && input.pressed('sprint') && r.energy > 0 && !r.recover,
       r.depth > 0.25,
       this.focus,
-      Math.max(this.lean, this.reading, this.aiding, Math.min(1,r.refillTime*5,(1.25-r.refillTime)*5)*.48),
+      Math.max(this.lean, this.reading, this.aiding, r.reloadDip),
       this.shotAge,
       r.battle,
       r.step,
