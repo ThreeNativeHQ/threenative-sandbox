@@ -126,6 +126,7 @@ test('both sides vary their movement and plant their feet for each gesture', () 
   const b = new Run().battle
   // Exercise the complete animation cycles without losing the actors mid-test.
   b.strike = () => {}
+  b.rand = () => 0.999
   const states = b.troops.map(() => new Set())
   for (let tick = 0; tick < 80 * 30; tick++) {
     const before = b.troops.map(({ x, z }) => [x, z])
@@ -299,4 +300,90 @@ test('nearby allies react to one impact on staggered ticks', () => {
   }
   assert.equal(start.size, 4)
   assert.ok(new Set(start.values()).size >= 3)
+})
+
+test('soldiers shoot the nearest opponent after a reaction delay, hit or kick up dirt, and lob grenades', async () => {
+  const { reaction } = await import('../src/battle.js')
+  const quiet = () => {
+    const b = new Run().battle
+    b.barrage = false
+    b.next = Infinity
+    for (const tank of b.tanks) tank.next = Infinity
+    for (const t of b.troops) t.down = true
+    return b
+  }
+  const runner = { x: 0, z: 40, stance: 'stand', shoves: [], blast(x, z, f) { this.shoves.push([x, z, f]) } }
+  // A German on the bluff and an American 10 m below him.
+  let b = quiet()
+  const [us, them] = [b.troops[4], b.troops[28]]
+  Object.assign(us, { down: false, x: 30, z: -54, mode: 'regroup', action: 'Idle' })
+  Object.assign(them, { down: false, x: 30, z: -64, mode: 'patrol', action: 'Idle' })
+  b.player = runner
+  assert.equal(b.acquire(them), undefined, 'fired before reacting')
+  b.time += reaction(10) + 1e-6
+  assert.equal(b.acquire(them), us)
+  b.rand = () => 0.999
+  b.shoot(them, us, false)
+  const report = b.fresh.at(-1)
+  assert.equal(report.kind, 'rifle')
+  assert.ok(Math.abs(report.yaw - 0) < 1e-9, 'flash does not face the mark')
+  assert.equal(b.events.at(-1).kind, 'dust')
+  assert.ok(!us.down)
+  b.shoot(them, us, false)
+  assert.equal(b.fresh.filter((e) => e.kind === 'rifle').length, 1, 'rifle cadence ignored')
+  b.time += 1.2
+  b.rand = () => 0
+  b.shoot(them, us, false)
+  assert.ok(us.down && us.hit[2] > 0, 'the hit does not drop the soldier along the shot')
+  // The runner is a target for Germans only, and a hit shoves him.
+  b = quiet()
+  const german = b.troops[28]
+  Object.assign(german, { down: false, x: 0, z: -40 })
+  b.player = { ...runner, z: -30, shoves: [] }
+  b.acquire(german)
+  b.time += 1
+  b.rand = () => 0
+  b.shoot(german, b.acquire(german), true)
+  assert.deepEqual(b.player.shoves, [[0, -40, 0.12]])
+  // A hull between them blocks the line.
+  b = quiet()
+  const [left, right] = [b.troops[4], b.troops[28]]
+  const hull = b.tanks[1]
+  Object.assign(left, { down: false, x: hull.x - 6, z: hull.z })
+  Object.assign(right, { down: false, x: hull.x + 6, z: hull.z })
+  b.player = undefined
+  assert.equal((b.acquire(right), b.time += 1, b.acquire(right)), undefined)
+  // A grenade flies, lies, then bursts on the fuse at the mark.
+  b = quiet()
+  const [thrower, mark] = [b.troops[28], b.troops[4]]
+  Object.assign(thrower, { down: false, x: 0, z: -64, target: mark })
+  Object.assign(mark, { down: false, x: 0, z: -49, mode: 'regroup' })
+  b.lob(thrower)
+  assert.equal(b.shells.at(-1)?.kind, 'grenade')
+  const land = b.shells.at(-1).land
+  while (b.time + 1 / 60 < land - 1e-6) b.advance(1 / 60, { x: 200, z: 0 })
+  assert.ok(!b.events.some((e) => e.kind === 'grenade'))
+  b.advance(1 / 30, { x: 200, z: 0 })
+  const burst = b.events.find((e) => e.kind === 'grenade')
+  assert.ok(burst && Math.hypot(burst.x, burst.z + 49) < 1.6)
+  // Village pairs trade fire without killing each other.
+  b = quiet()
+  const pair = b.troops.filter((t) => t.inland).slice(0, 2)
+  for (const t of pair) t.down = false
+  b.rand = () => 0
+  b.time += 1
+  b.acquire(pair[0])
+  b.time += 1
+  b.shoot(pair[0], b.acquire(pair[0]), false)
+  assert.ok(!pair[1].down && b.fresh.some((e) => e.kind === 'rifle'))
+})
+
+test('the battle line trades fire: rifle reports from both sides within one action cycle', () => {
+  const b = new Run().battle
+  b.barrage = false
+  b.next = Infinity
+  b.rand = () => 0.999
+  for (let i = 0; i < 14 * 30; i++) b.advance(1 / 30, { x: 0, z: 30 })
+  const shooters = new Set(b.events.filter((e) => e.kind === 'rifle').map((e) => e.z < -60))
+  assert.deepEqual(shooters, new Set([true, false]))
 })

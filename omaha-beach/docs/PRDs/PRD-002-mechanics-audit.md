@@ -23,8 +23,8 @@ Source: `docs/mechanics-audit-2026-12-12.md`. Each fix has a red-green test in `
 ## Tier 3 — movement, AI, HUD, audio
 - [x] 3.1 Cover drag in `src/cover.js`: sea wall 0.35, wire belts and beach wire 0.3 (same gaps as the renderer), hedges 0.45, rubble 0.6. Oak trunks block. Sandbags stay walk-over: they are knee-high.
 - [x] 3.2 Duck keeps prone, no prone past 0.3 m of water, `Run.depth` from the terrain feeds wading speed, wading cue and footsteps, low-stamina class, uphill speed loss, shuffle while using, two-pass avoid, corpses do not block, shared runner-soldier shove, stride from accepted travel. Smooth aid decay rejected: `tests/run.mjs` locks 72 uninterrupted ticks by design.
-- [ ] 3.3 AI gunfire with flashes, sound and hits, thrown grenades, turret aim and cannon sound.
-- [ ] 3.4 Outer sectors get their own squad and shelling.
+- [x] 3.3 Soldiers shoot the nearest opponent (Germans count the runner) after the RTCW reaction delay, with flash, tracer, crack and dirt strikes. Hits drop soldiers or shove the runner. Grenades fly, lie and burst on a 4 s fuse. Village pairs trade suppressing fire only. Turret aim and cannon sound came with the tank fix. Reinforcement imposters keep the hard gate: they show only from the bluff top, 60 m and more away, and a fade costs a transparent instanced pass.
+- [x] 3.4 Outer sectors get the whole beach fight (allies and the German line), folded inside the frontage. Barrage and casemates follow the runner. The tanks stay: they are scenery placed with the wrecks.
 - [ ] 3.5 HUD and audio: copied toast, note without Q, table distance, aid pose, radio fallback, kit cue, resume volume, shock bearing, map arrow lock, beach restart.
 
 ## Tanks (owner report, 2026-12-12)

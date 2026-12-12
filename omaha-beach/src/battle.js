@@ -34,6 +34,10 @@ function soldier(_, i) {
     until: 0,
     duck: 0,
     downAt: 0,
+    /** @type {object | undefined} What the soldier is shooting at: a soldier or the runner. */
+    target: undefined,
+    sighted: 0,
+    shotAt: -100,
     sx: 0,
     sz: 0,
     stride: 0,
@@ -52,6 +56,15 @@ const THROW = 7.5, LIFT = 5
 const casemates = bunkers.filter((b) => b.i !== 0)
 // Turret traverse in rad/s, and the muzzle's reach ahead of the hull centre in metres.
 const TRAVERSE = 0.42, MUZZLE = 3.3
+// Small arms: aimed rifle cadence and machine-gun cyclic in seconds, rifle range in metres.
+const RIFLE = 1.1, BURST = 0.11, RANGE = 80
+/** Reaction before a new target can be shot: 0.5 s, down to half at point blank (Return to Castle Wolfenstein's 384 units). */
+export const reaction = (d) => 0.5 * (d < 9.75 ? 0.5 + (0.5 * d) / 9.75 : 1)
+/**
+ * Chance that one aimed round hits a soldier at d metres. A machine-gun round is a quarter of it.
+ * Ducking halves it, a fire trench leaves a fifth. ponytail: one exponential, tune per weapon if it reads wrong.
+ */
+export const hitChance = (d, burst, ducked, trench) => 0.25 * Math.exp(-d / 15) * (burst ? 0.25 : 1) * (ducked ? 0.5 : 1) * (trench ? 0.2 : 1)
 
 export class Battle {
   time = 0
@@ -68,6 +81,10 @@ export class Battle {
   center = 0
   barrage = true
   player = undefined
+  seed = 1944
+  rand() {
+    return (this.seed = (this.seed * 16807) % 2147483647) / 2147483647
+  }
   constructor(wrecks) {
     this.tanks = wrecks.map(([x, z], i) => ({
       x,
@@ -161,6 +178,59 @@ export class Battle {
     }
   }
 
+  /** Nearest live opponent in range and in the clear; Germans count the runner. Resets the reaction clock on a new one. */
+  acquire(t) {
+    let best, range = RANGE
+    const consider = (o) => {
+      const d = Math.hypot(o.x - t.x, o.z - t.z)
+      if (d < range && !this.shielded(t.x, t.z, o.x, o.z)) (best = o), (range = d)
+    }
+    for (const o of this.troops) if (!o.down && o.enemy !== t.enemy && o.inland === t.inland) consider(o)
+    if (t.enemy && this.player) consider(this.player)
+    if (best !== t.target) {
+      t.target = best
+      t.sighted = this.time
+    }
+    return best && this.time - t.sighted >= reaction(range) ? best : undefined
+  }
+
+  /** One round from t at the mark: a report and flash for the renderer, then a hit or a strike in the dirt beside it. */
+  shoot(t, mark, burst) {
+    const time = this.time
+    if (time - t.shotAt < (burst ? BURST : RIFLE)) return
+    t.shotAt = time
+    const d = Math.hypot(mark.x - t.x, mark.z - t.z)
+    const yaw = Math.atan2(mark.x - t.x, mark.z - t.z)
+    const report = { kind: 'rifle', x: t.x + 0.6 * Math.sin(yaw), z: t.z + 0.6 * Math.cos(yaw), yaw, tracer: burst && this.volleys % 3 === 0, tx: mark.x, tz: mark.z, time }
+    this.events.push(report)
+    this.fresh.push(report)
+    const runner = mark === this.player
+    const ducked = runner ? mark.stance !== 'stand' : mark.mode === 'dive' || mark.action === 'Crouch'
+    const trench = !runner && mark.enemy && !mark.inland && mark.z < -62
+    // ponytail: village pairs trade suppressing fire only, so the villages are still manned when the runner arrives.
+    const chance = t.inland ? 0 : hitChance(d, burst, ducked, trench) * (runner && mark.stance === 'prone' ? 0.7 : 1)
+    if (this.rand() < chance) {
+      if (runner) mark.blast?.(t.x, t.z, 0.12)
+      else this.fell(mark, [Math.sin(yaw) * 1.2, 0.3, Math.cos(yaw) * 1.2])
+      return
+    }
+    // A miss kicks up the ground past or beside the mark.
+    const a = yaw + (this.rand() - 0.5) * 0.5, past = 0.6 + 2.5 * this.rand()
+    this.events.push({ kind: 'dust', surface: undefined, x: mark.x + Math.sin(a) * past, z: mark.z + Math.cos(a) * past, time })
+  }
+
+  /** A stick grenade or a Mk 2 thrown at the soldier's mark: about 12 m/s, a 4 s fuse from the pin (Enemy Territory). */
+  lob(t) {
+    const mark = t.target
+    if (!mark || mark === this.player && !t.enemy) return
+    const d = Math.hypot(mark.x - t.x, mark.z - t.z)
+    if (d < 8 || d > 28 || t.inland) return
+    const a = this.rand() * 6.28, miss = 1.5 * this.rand()
+    // Released 0.6 s into the throw clip; it lands, rolls and bursts when the fuse ends.
+    this.shells.push({ fromX: t.x, fromZ: t.z, x: mark.x + Math.sin(a) * miss, z: mark.z + Math.cos(a) * miss, kind: 'grenade',
+      fired: this.time + 0.6, flight: d / 12, land: this.time + 0.6 + 3.4 })
+  }
+
   /** Queue a shell. It strikes when its flight ends. */
   fire(fromX, fromZ, x, z, flight, aim, target) {
     this.shells.push({ fromX, fromZ, x, z, aim, target, fired: this.time, land: this.time + flight })
@@ -174,7 +244,7 @@ export class Battle {
       const s = this.shells[i]
       if (s.land > time + 1e-9) continue
       this.shells.splice(i--, 1)
-      this.strike(s.x, s.z, s.target)
+      this.strike(s.x, s.z, s.target, s.kind)
     }
     const allies = this.troops.filter((t, i) => i < 27 && !t.down)
     if (time >= this.next) {
@@ -270,10 +340,14 @@ export class Battle {
           else if (cycle < 12.34 && Math.floor((time + t.offset) / 13) % 3 === 0) action = 'Throw'
         }
       }
+      if (action !== t.action && action === 'Throw') this.lob(t)
       t.elapsed = action === t.action ? t.elapsed + dt : 0
       t.action = action
       const moving = action === 'Walk' || action === 'Run'
-      const heading = moving ? Math.atan2(-dx, -dz) : (t.enemy ? Math.PI : 0) + 0.22 * Math.sin(t.offset)
+      const aiming = action === 'Aim' || action === 'Rifle' || action === 'Burst'
+      const mark = aiming ? this.acquire(t) : undefined
+      if (mark && action !== 'Aim') this.shoot(t, mark, action === 'Burst')
+      const heading = moving ? Math.atan2(-dx, -dz) : mark ? Math.atan2(t.x - mark.x, t.z - mark.z) : (t.enemy ? Math.PI : 0) + 0.22 * Math.sin(t.offset)
       const delta = heading - t.yaw
       const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
       t.yaw += Math.max(-7 * dt, Math.min(7 * dt, turn))

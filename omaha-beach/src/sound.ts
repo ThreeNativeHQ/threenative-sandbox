@@ -39,7 +39,7 @@ export async function soundscape(bus:AudioBus) {
   }
   // The en-bloc clip's ring, and brass on the ground.
   // Built on first use: AudioBuffer exists only in the browser.
-  let clipPing:AudioBuffer|undefined, brassTink:AudioBuffer|undefined, ricochet:AudioBuffer|undefined, loading:AudioBuffer|undefined, dryClick:AudioBuffer|undefined, lastTink=0
+  let clipPing:AudioBuffer|undefined, brassTink:AudioBuffer|undefined, ricochet:AudioBuffer|undefined, loading:AudioBuffer|undefined, dryClick:AudioBuffer|undefined, lastTink=0, lastCrack=0
   return {
     start(){
       for(const x of [-144,-72,0,72,144]) bed(waves,new Vector3(x,0,10),.28,24,x*.42)
@@ -103,6 +103,14 @@ export async function soundscape(bus:AudioBus) {
     },
     // Gun reports crack sharper than the shell bursts they send downrange.
     boom(x:number,y:number,z:number,kind='impact'){
+      // Small-arms fire along the line: a short crack, at most one every 40 ms.
+      if(kind==='rifle'){
+        const now=performance.now()
+        if(now-lastCrack<40) return
+        lastCrack=now
+        bus.playAt(impact,new Vector3(x,y+.4,z),{volume:.24*outdoor,refDistance:5,detune:1500+Math.sin(++sequence*31)*160})
+        return
+      }
       const gun=kind==='tank'||kind==='bunker'
       bus.playAt(impact,new Vector3(x,y,z),{volume:(gun?.5:.64)*outdoor,refDistance:gun?18:14,detune:(gun?380:-85)+Math.sin(++sequence*43)*144})
     }

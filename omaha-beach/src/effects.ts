@@ -438,6 +438,16 @@ export async function effects(
     for (const e of battle.fresh.splice(0)) impact(e.x, e.z, e.kind)
     // Shells in flight: a hot point on a ballistic arc with a short fading trail.
     for (const s of battle.shells) {
+      if (s.kind === 'grenade') {
+        // A dark tumbling stick on a high lob, then lying where it rolled until the fuse ends.
+        const f = Math.min(1, (battle.time - s.fired) / s.flight!)
+        if (f < 0) continue
+        const d = Math.hypot(s.x - s.fromX, s.z - s.fromZ)
+        const y0 = ground(s.fromX, s.fromZ) + 1.7, y1 = Math.max(0, ground(s.x, s.z)) + 0.08
+        smoke.add(s.fromX + (s.x - s.fromX) * f, y0 + (y1 - y0) * f + d * f * (1 - f), s.fromZ + (s.z - s.fromZ) * f,
+          0.16, 0.16, 4, 0.04, 1)
+        continue
+      }
       const span = s.land - s.fired
       for (let k = 0; k < 3; k++) {
         const f = (battle.time - s.fired - k * 0.03) / span
@@ -456,8 +466,23 @@ export async function effects(
     }
     for (const e of battle.events) {
       const age = battle.time - e.time
-      if (e.kind === 'dust') {
-        const y = e.y ?? 0, surface = (e as { surface?: string }).surface
+      if (e.kind === 'rifle') {
+        // A rifle's flash at the muzzle, and a machine gun's tracer racing to the mark at 750 m/s.
+        const r = e as typeof e & { yaw: number, tracer: boolean, tx: number, tz: number }
+        const y = ground(e.x, e.z) + 1.4
+        if (age < 0.06) blast.add(e.x, y, e.z, 0.5, 0.4, 5, 1.35, 1 - age / 0.06)
+        const d = Math.hypot(r.tx - e.x, r.tz - e.z), f = (age * 750) / Math.max(1, d)
+        if (r.tracer && f < 1) {
+          const ty = ground(r.tx, r.tz) + 1.1
+          for (let k = 0; k < 3; k++) {
+            const g = Math.max(0, f - k * 0.02)
+            blast.add(e.x + (r.tx - e.x) * g, y + (ty - y) * g, e.z + (r.tz - e.z) * g, 0.22 - k * 0.05, 0.22 - k * 0.05, 1, 2.4, 1 - k * 0.3)
+          }
+        }
+      } else if (e.kind === 'dust') {
+        // Shots that the battle reports carry no height or surface: read them from the terrain.
+        const y = e.y ?? ground(e.x, e.z) + 0.05
+        const surface = (e as { surface?: string }).surface ?? (ground(e.x, e.z) < 0 ? 'water' : 'earth')
         if (surface === 'water') {
           // A thin white column of spray that falls back.
           if (age < .7) for (let j = 0; j < 3; j++)

@@ -98,3 +98,15 @@ test('a soldier blocked by a vehicle does not run in place', () => {
   const stride = t.phase - phase
   assert.ok(stride <= travel * 2 * Math.PI / 1.9 + 0.05, 'stride ' + stride + ' for ' + travel + ' m of travel')
 })
+
+test('an outer sector gets the whole beach fight, inside the frontage', async () => {
+  const { sectors, center } = await import('../src/run.js')
+  for (const flank of [-4, 3]) {
+    const r = new Run(flank)
+    const beach = r.battle.troops.filter((t) => !t.inland)
+    const near = beach.filter((t) => Math.abs(t.x - sectors[center + flank].x) < 90)
+    assert.ok(near.length >= beach.length * 0.6, near.length + ' of ' + beach.length + ' near the sector')
+    assert.ok(beach.filter((t) => t.enemy).every((t) => Math.abs(t.x - r.x) < 60), 'German line left at the centre')
+    assert.ok(beach.every((t) => Math.abs(t.x) <= 180))
+  }
+})

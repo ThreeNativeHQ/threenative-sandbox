@@ -257,9 +257,12 @@ export class Run {
       [signal, -25, 'Collect the signal book'],
       ...route.slice(2),
     ]
-    for (const ally of this.battle.troops.slice(0, 4)) {
-      ally.x += this.x
-      ally.home = ally.x
+    // The whole beach fight moves to the sector, folded back inside the 185 m frontage.
+    for (const t of this.battle.troops) {
+      if (t.inland) continue
+      const x = t.x + this.x
+      t.x = Math.abs(x) > 180 ? Math.sign(x) * (360 - Math.abs(x)) : x
+      t.home = t.x
     }
   }
   switchRelay() {
