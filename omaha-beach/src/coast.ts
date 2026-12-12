@@ -18,7 +18,7 @@ import { effects } from './effects.js'
 import * as T from 'three'
 import { channel } from './sea.js'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
-import { blocks, route, craft, seatHeight } from './run.js'
+import { obstacleSites, route, craft, seatHeight } from './run.js'
 
 const { sin, cos, max, min } = Math
 const clamp = (x: number) => max(0, min(1, x))
@@ -244,9 +244,13 @@ export async function coast(ctx: Pick<ICtx, 'assets' | 'scene' | 'camera' | 'int
       if (tips.every((t) => t.distanceTo(v) > 0.38)) tips.push(v)
       if (tips.length === 3) break
     }
-    for (const [x, z] of blocks) {
+    for (const site of obstacleSites) {
+      // Keep the random sequence stable for the other obstacles, stones and fleet.
+      const tilt = rand(), turn = rand(), roll = rand()
+      if (!site) continue
+      const [x, z] = site
       const a = piece(batches, steel, x, 0, z, 2, 2, 2, g)
-      a.rotation.set(0.045 + (rand() - 0.5) * 0.14, rand() * 6, (rand() - 0.5) * 0.14)
+      a.rotation.set(0.045 + (tilt - 0.5) * 0.14, turn * 6, (roll - 0.5) * 0.14)
       a.updateMatrix()
       const feet = tips.map((v) => v.clone().applyMatrix4(a.matrix).toArray())
       a.position.y = seatHeight(feet, ground) - (z > 0 ? 0.12 : 0)

@@ -435,3 +435,11 @@ The final Easy Green keyboard replay passed delivery, timeout, restart and pause
 The original asset failed the four-material batch test. The revised shore craft has four primitives, an open ramp and baked ThreeNative detail levels. Close inspection in Chrome measured 17,792 hull triangles near the boat, 8,720 after retreating and the same intact markings. The overview budget now rejects the original 4,052,933 triangles. The frozen scene used 3,695,309 triangles and 592 draws, down from 613 draws. The opening surf and hill frames matched pixel for pixel. The independent review passed the joined hull in the still frames.
 
 Two interleaved Chrome DevTools runs per version on the RTX 2080 at 1440×810 measured 22.24 and 22.89 FPS before, 23.22 and 22.64 after in the moving overview. GPU p95 was 12.63 and 11.42 ms before, 10.52 and 11.20 ms after. Presented p95 remained 47.8–50.2 ms after. Surf averaged 24.1 FPS after versus 24.3 before. This is a geometry saving without a reliable frame-rate gain. 86 tests, build and Easy Green replay passed including timeout, restart and pause. The gallery loaded 210 stills, six clips and both effect sequences.
+
+## Clear water at the ramps
+
+The original shore layout failed a hull clearance check at the boat near x = −7.75 m. The corrected placement tests each candidate against the rotated hull and open ramp, skips 18 sites and keeps the remaining 203. Skipped placements still advance the rotation seed so the surrounding stones and fleet keep their positions. The same sites control rendering, foam stamps and collisions.
+
+The final frozen overview drew 3,682,061 triangles in 592 draws, down from 4,052,933 and 613 at the start of the fleet pass. The new four-second camera move switches from 8,720 to 17,792 hull triangles at frame 55 of 60. The replay uses fixed steps at 15 frames per second and does not measure gameplay speed. All 87 tests and the production build passed.
+
+After the layout change, all eight starts reached the bluff checkpoint in headed Chrome with the courier rescued. The full delivery replay ran before the clearance edit. The updated gallery passed with 210 stills, six videos and both effect sequences.

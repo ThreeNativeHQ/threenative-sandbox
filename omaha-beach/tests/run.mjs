@@ -359,3 +359,13 @@ test('early aid counts when the courier objective begins', () => {
   assert.equal(r.rescued, 1)
   assert.equal(r.waypoint, r.route[2])
 })
+
+test('shore obstacles clear the hulls and lowered ramps of all landing craft', () => {
+  assert.ok(blocks.length > 190)
+  for (const [x,z,yaw] of craft) for (const [a,b] of blocks) {
+    const side = (a-x)*Math.cos(yaw) - (b-z)*Math.sin(yaw)
+    const along = (a-x)*Math.sin(yaw) + (b-z)*Math.cos(yaw)
+    const clearance = Math.hypot(Math.max(0,Math.abs(side)-1.67), Math.max(0,-6-along,along-6.9))
+    assert.ok(clearance > 2, 'obstacle intersects hull at ' + [x,z])
+  }
+})

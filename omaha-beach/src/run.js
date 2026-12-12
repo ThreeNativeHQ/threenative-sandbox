@@ -21,13 +21,6 @@ export const westRoute = route.slice()
 westRoute[5] = [-97, -131, 'Take the Vierville road']
 westRoute[6] = [-112, -193, 'Reach Vierville relay']
 const actions = { 4: 'SURVEY COAST', 8: 'READ LEDGER', 9: 'TRANSMIT TO LARK' }
-export const blocks = []
-for (let i = -18; i <= 18; i++)
-  for (let j = 0; j < 6; j++) {
-    const x = i * 10 + 4 * Math.sin(i * 37 + j * 54) + 3,
-      z = 15 - 13 * j + 3 * Math.cos(i * 43 + j * 73)
-    if (route.every(([a, b]) => Math.hypot(a - x, b - z) > 4)) blocks.push([x, z])
-  }
 export const wrecks = [
   [-1.4, 1.05],
   [25, -41],
@@ -46,6 +39,21 @@ for (let i = -9; i <= 9; i++) {
   if (i !== -1 && i !== 0 && i % 5 !== 2)
     craft.push([i * 21 + 10 + Math.sin(i * 4) * 3, 12 + Math.sin(i * 11) * 5, Math.cos(i * 32) * 0.46])
 }
+export const obstacleSites = []
+for (let i = -18; i <= 18; i++)
+  for (let j = 0; j < 6; j++) {
+    const x = i * 10 + 4 * Math.sin(i * 37 + j * 54) + 3,
+      z = 15 - 13 * j + 3 * Math.cos(i * 43 + j * 73)
+    if (route.some(([a, b]) => Math.hypot(a - x, b - z) <= 4)) continue
+    // Open hull spans -5.94 to 6.83 m. Include the steel legs and clearance for wave motion.
+    const occupied = craft.some(([a,b,yaw]) => {
+      const side = (x-a)*Math.cos(yaw) - (z-b)*Math.sin(yaw)
+      const along = (x-a)*Math.sin(yaw) + (z-b)*Math.cos(yaw)
+      return Math.abs(side) < 3.7 && along > -8.1 && along < 9
+    })
+    obstacleSites.push(occupied ? null : [x,z])
+  }
+export const blocks = obstacleSites.filter(site => site !== null)
 const solids = blocks.map(([x, z]) => [x, z, 1.17])
 for (const [x, z, angle] of craft)
   for (let offset = -4; offset <= 4; offset += 2) {
