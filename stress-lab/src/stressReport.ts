@@ -24,6 +24,9 @@ export interface IStressReport {
     gpuShadowMs: number | null;
     gpuOtherMs: number | null;
     renderP50Ms: number;
+    /** Fixed simulation ticks per loop frame, pooled across windows like the update and bridge counters. */
+    substepsP50: number;
+    substepsMean: number;
     updateP50Ms: number;
     frameP50Ms: number;
     frameP95Ms: number;
@@ -171,6 +174,8 @@ export class StressReport {
         gpuShadowMs: segment((g) => (g[1] ?? 0) + (g[6] ?? 0)),
         gpuOtherMs: segment((g) => (g[3] ?? 0) + (g[4] ?? 0) + (g[5] ?? 0)),
         renderP50Ms: required("phases.render.p50", (w) => w.phases.render.p50),
+        substepsP50: required("substeps.p50", (w) => w.substeps?.p50),
+        substepsMean: required("substeps.mean", (w) => w.substeps?.mean),
         updateP50Ms: required("phases.update.p50", (w) => w.phases.update.p50),
         frameP50Ms: required("frame.p50", (w) => w.frame.p50),
         frameP95Ms: required("frame.p95", (w) => w.frame.p95),
