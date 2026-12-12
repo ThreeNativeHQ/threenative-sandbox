@@ -6,7 +6,9 @@ Run `pnpm test` for simulation tests and `pnpm build` for the typed web build.
 
 ## Art credits
 
-- [FPS animations sniper rifle](https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31) by Cransh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Arms and two movement clips retained, original prop removed.
+- [Rifle Animated](https://sketchfab.com/3d-models/rifle-animated-55e18a2851ba4a23a207015decdbe260) by DJMaesen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Left arm isolated, posed, rescaled and tinted.
+
+- [FPS animations sniper rifle](https://sketchfab.com/3d-models/fps-animations-sniper-rifle-c15ae8393d824f5b929e3f69691cdd31) by Cransh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Animation rig and two movement clips retained, original prop removed.
 - [M1 Garand](https://sketchfab.com/3d-models/m1-garand-us-rifle-caliber-30-m1-1be4bb0f8c05423abdccb50b779de6e6) by Sky_Hunter, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Main mesh isolated, scaled, repositioned and textures resized in Blender.
 - [Hedgehog Tank Trap and Barbed Wire Obstacles](https://sketchfab.com/3d-models/hedgehog-tank-trap-and-barbed-wire-obstacles-ab5417c63f29402b865016afd2ed2891) by flw_ftw. The isolated, centered obstacle and its retextured form remain under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [Poly Haven](https://polyhaven.com/) CC0 coast_sand_01, coast_sand_rocks_02, aerial_grass_rock, cracked_concrete_wall, rusty_metal_02, overcast_soil_puresky.
@@ -36,3 +38,7 @@ With the server on port 5319, run `tools/capture-lock.sh node tools/mission.mjs 
 ## Profiling
 
 Run `tools/capture-lock.sh node tools/profile.mjs` with Vite on 127.0.0.1 port 5319. This collects Chrome DevTools CPU profiles, heap usage, rendered geometry and frame intervals in an uncapped 1440×810 Vulkan window on a private virtual display. The ordinary mission test leaves display synchronization enabled.
+
+The checked-in first-person arm is prebuilt. To recreate it from the supplied source files, run `blender -b --python-exit-code 1 -P tools/hand.py` and then `node tools/hand.mjs` with glTF Transform core and functions v4 available. The posed palm and cuff share the animation socket through idle, walk and zoom. Individual fingers keep their pose.
+
+For a second timing pass without CPU sampling, append `--timing-only` to the profile command. The profiler counts main-camera render callbacks and browser frames with at least one new render. It reports the share of those intervals within 16.67 ms. Neither counter measures physical display presentation.

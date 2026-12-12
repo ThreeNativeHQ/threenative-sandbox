@@ -36,7 +36,8 @@ try {
   await p.waitForSelector('button:enabled', { timeout: 60000 })
   await p.click('button')
   const cdp = await p.context().newCDPSession(p)
-  await cdp.send('Profiler.enable')
+  const sampleCPU = !process.argv.includes('--timing-only')
+  if (sampleCPU) await cdp.send('Profiler.enable')
   await cdp.send('Performance.enable')
   for (const phase of ['surf', 'sprint', 'overview', 'hill', 'post']) {
     if (phase === 'overview' || phase === 'hill') {
@@ -59,42 +60,60 @@ try {
       await p.keyboard.down('Shift')
       await p.keyboard.down('w')
     }
-    await cdp.send('Profiler.start')
+    if (sampleCPU) await cdp.send('Profiler.start')
     const result = await p.evaluate(async () => {
       const start = performance.now(),
         frames = []
       const startZ = window.landing.run.z
-      let calls = window.ctx.renderer.raw.info.render.calls
+      const { scene, camera } = window.ctx
+      const original = scene.onAfterRender
+      const intervals = []
       let prev = start,
+        lastRender = start,
         drawCalls = 0,
-        triangles = 0
-      while (prev - start < 4100) {
-        await new Promise(requestAnimationFrame)
-        const t = performance.now()
-        if (t - start > 9000) throw Error('Renderer stopped')
-        if (window.ctx.renderer.raw.info.render.calls === calls) continue
-        calls = window.ctx.renderer.raw.info.render.calls
-        frames.push(t - prev)
-        prev = t
-        const info = window.ctx.renderer.raw.info.render
-        if (info.drawCalls) {
-          drawCalls = info.drawCalls
-          triangles = info.triangles
-        }
+        triangles = 0,
+        delivered = 0
+      // Exclude shadow and environment passes. Track browser opportunities separately
+      // because multiple submissions can land between animation callbacks.
+      scene.onAfterRender = function (renderer, world, view, target) {
+        original.apply(this, arguments)
+        if (view !== camera) return
+        const now = performance.now()
+        intervals.push(now - lastRender)
+        lastRender = now
+        drawCalls += renderer.info.render.drawCalls
+        triangles += renderer.info.render.triangles
       }
+      try {
+        while (performance.now() - start < 4100) {
+          await new Promise(requestAnimationFrame)
+          if (delivered === intervals.length) continue
+          const t = performance.now()
+          frames.push(t - prev)
+          prev = t
+          delivered = intervals.length
+        }
+      } finally {
+        scene.onAfterRender = original
+      }
+      if (!intervals.length || !triangles) throw Error('No main camera renders')
+      intervals.sort((a, b) => a - b)
       frames.sort((a, b) => a - b)
 
       if (window.landing.run.status !== 'Running') throw Error('Mission ended while sampling')
       return {
         distance: Math.abs(window.landing.run.z - startZ),
-        fps: (frames.length * 1000) / (prev - start),
+        fps: (frames.length * 1000) / (performance.now() - start),
         median: frames[Math.floor(frames.length / 2)],
         p95: frames[Math.floor(frames.length * 0.95)],
-        drawCalls,
-        triangles,
+        renderFps: (intervals.length * 1000) / (lastRender - start),
+        renderP95: intervals[Math.floor(intervals.length * 0.95)],
+        meanDrawCalls: Math.round(drawCalls / intervals.length),
+        meanTriangles: Math.round(triangles / intervals.length),
+        withinBudget: frames.filter((ms) => ms <= 1000 / 60).length / frames.length,
       }
     })
-    const { profile } = await cdp.send('Profiler.stop')
+    const { profile } = sampleCPU ? await cdp.send('Profiler.stop') : { profile: { nodes: [] } }
     if (phase === 'sprint') {
       await p.keyboard.up('w')
       await p.keyboard.up('Shift')

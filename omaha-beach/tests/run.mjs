@@ -87,3 +87,25 @@ test('the highest of three obstacle feet still meets the sloping beach', async (
   const gaps = feet.map(([x, h, z]) => y + h - slope(x, z))
   assert.ok(Math.max(...gaps) <= 0 && Math.max(...gaps) > -0.1)
 })
+
+test('shingle sits on the actual triangles of the stretched beach grid', async () => {
+  const { beachHeight } = await import('../src/beach.js')
+  const { PlaneGeometry, Mesh, Raycaster, Vector3 } = await import('three')
+  const g = new PlaneGeometry(2, 2, 3, 2).rotateX(-Math.PI / 2)
+  const p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i)
+    p.setXYZ(i, x + x ** 3, x * z, z)
+  }
+  const mesh = new Mesh(g)
+  for (const [x, z] of [
+    [-1.9, -0.7],
+    [0.14, 0.61],
+    [0.82, -0.36],
+    [2, 1],
+  ]) {
+    const hit = new Raycaster(new Vector3(x, 10, z), new Vector3(0, -1, 0)).intersectObject(mesh)[0]
+    assert.ok(Math.abs(beachHeight(g, x, z) - hit.point.y) < 1e-6)
+  }
+})

@@ -74,9 +74,36 @@ try {
   await page.click('button')
   await hold('', 65)
   await shot('surf')
+  const armPose = () =>
+    page.evaluate(() => {
+      const { scene } = window.gameCtx
+      const palm = scene.getObjectByName('Palm')
+      const cuff = scene.getObjectByName('Cuff')
+      if (!palm || !cuff || !palm.parent.isMesh || palm.parent !== cuff.parent)
+        throw Error('Both arm parts must follow the same animated prop')
+      return [palm.matrix.elements, cuff.matrix.elements]
+    })
+  const resting = await armPose()
+  const cached = await page.evaluate(async () => {
+    await new Promise(requestAnimationFrame)
+    window.clock.renderCurrent()
+    return {
+      triangles: window.gameCtx.renderer.raw.info.render.triangles,
+      auto: window.gameCtx.scene.children.find((o) => o.isDirectionalLight).shadow.autoUpdate,
+    }
+  })
+  assert.ok(
+    !cached.auto && cached.triangles > 0 && cached.triangles < 3_000_000,
+    'frozen surf should reuse sun shadows, got ' + JSON.stringify(cached),
+  )
+
   await page.mouse.down({ button: 'right' })
-  await hold('', 30)
+  await hold('', 4)
+  await shot('raising')
+  assert.deepEqual(await armPose(), resting)
+  await hold('', 26)
   await shot('aim')
+  assert.deepEqual(await armPose(), resting)
   assert.ok(await page.evaluate(() => window.gameCtx.camera.fov < 55), 'right click zoom')
   await page.mouse.up({ button: 'right' })
   await hold('', 30)
@@ -96,7 +123,9 @@ try {
   ].entries()) {
     await hold(turn < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(turn))
     if (i === 1) {
-      await hold('w', 181)
+      await hold('w', 63)
+      await shot('shallows')
+      await hold('w', 118)
       await hold('e', 36)
       await shot('rescue')
       assert.match(await page.textContent('#aid'), /50%/)
@@ -113,6 +142,10 @@ try {
         await shot(caption)
       }
       await hold('w', n - 601)
+    } else if (i === 2) {
+      await hold('w', 65)
+      await shot('shingle')
+      await hold('w', n - 65)
     } else await hold('w', n)
     console.log(i, await page.textContent('h2'), await page.textContent('strong'))
     await shot(['shore', 'beach', 'hill', 'bluff'][i])

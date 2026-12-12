@@ -1,3 +1,4 @@
+import { beachHeight } from './beach.js'
 import { terrainMaterial } from './terrain.js'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { texture, positionWorld, mix, vec3, vec2, uv } from 'three/tsl'
@@ -97,6 +98,9 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
   sun.shadow.normalBias = 0.05
   sun.shadow.bias = -0.00018
   sun.shadow.radius = 3
+  // A stationary sun only needs the moving cast refreshed, including after a restart.
+  sun.shadow.autoUpdate = false
+  let shadowFrame = -1
   const scans = scatterCoast(scene, ground, rand)
   const surface = (map: T.Texture | null, c: number) =>
     new T.MeshStandardMaterial({ map, color: c, roughness: 0.87 })
@@ -105,11 +109,12 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
     grey = surface(null, 0x434c50),
     dark = surface(null, 0x20272c),
     khaki = surface(null, 0x565742),
-    rock = surface(stone, 0x706961)
+    rock = surface(stone, 0xb4a897)
 
   const cube = new T.BoxGeometry(),
     ball = new T.SphereGeometry(1, 10, 8),
-    pebble = new T.IcosahedronGeometry(1, 0)
+    pebble = new T.IcosahedronGeometry(1, 0),
+    shingleRock = new T.IcosahedronGeometry(1, 1)
   function piece(
     parent: T.Object3D,
     m: T.Material,
@@ -128,12 +133,15 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
     return obj
   }
   const groundMaterial = await terrainMaterial(sand, grass, stone, shingle, sky)
+  let beach!: T.PlaneGeometry
+  const sandHeight = (x: number, z: number) => (z > -62 && z < 45 ? beachHeight(beach, x, z) : ground(x, z))
   for (const [lo, hi] of [
     [-62, 45],
     [-66, -62],
     [-820, -66],
   ]) {
     const g = new T.PlaneGeometry(2, 2, 460, hi - lo > 200 ? 155 : hi - lo)
+    if (lo === -62) beach = g
     const p = g.attributes.position,
       colors = []
     for (let i = 0; i < p.count; i++) {
@@ -187,8 +195,9 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
   })
   const disc = new T.CircleGeometry(1, 16).rotateX(-Math.PI / 2)
   function shadow(x: number, z: number, r: number) {
-    const s = piece(batches, shadowMat, x, ground(x, z) + 0.052, z, r, 1, r * 0.61, disc)
-    s.rotation.x = 0.045
+    const s = piece(batches, shadowMat, x, sandHeight(x, z) + 0.022, z, r, 1, r * 0.61, disc)
+    s.rotation.x = Math.atan((sandHeight(x, z - r) - sandHeight(x, z + r)) / (2 * r))
+    s.rotation.z = Math.atan((sandHeight(x + r, z) - sandHeight(x - r, z)) / (2 * r))
   }
   hedge.scene.updateMatrixWorld(true)
   hedge.scene.traverse((o) => {
@@ -208,8 +217,13 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
       a.rotation.set(0.045 + (rand() - 0.5) * 0.14, rand() * 6, (rand() - 0.5) * 0.14)
       a.updateMatrix()
       const feet = tips.map((v) => v.clone().applyMatrix4(a.matrix).toArray())
-      a.position.y = seatHeight(feet, ground) - (z > 0 ? 0.12 : 0)
-      for (const [fx, , fz] of feet) shadow(fx, fz, 0.55)
+      a.position.y = seatHeight(feet, sandHeight) - (z > 0 ? 0.12 : 0)
+      // The steel extends below the surface. Shade where each leg enters the sand.
+      for (const [fx, fy, fz] of feet) {
+        const depth = sandHeight(fx, fz) - (a.position.y + fy)
+        const u = clamp(depth / -fy)
+        shadow(fx + (x - fx) * u, fz + (z - fz) * u, 0.74)
+      }
       shadow(x, z, 1.48)
     }
   })
@@ -217,9 +231,9 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
     const x = rand() * 260 - 130,
       z = -rand() * 95,
       r = 0.035 + rand() ** 5 * 0.16
-    piece(batches, rock, x, ground(x, z), z, r, r * 0.65, r * 0.77, pebble).rotation.y = x
+    piece(batches, rock, x, sandHeight(x, z), z, r, r * 0.65, r * 0.77, pebble).rotation.y = x
     if (i % 17 === 0)
-      piece(batches, steel, x, ground(x, z), z, r * 2, 0.11, r * 17).rotation.set(0.14, x, 0.12)
+      piece(batches, steel, x, sandHeight(x, z), z, r * 2, 0.11, r * 17).rotation.set(0.14, x, 0.12)
   }
   // Splintered driftwood and shingle accumulate around the impact rims.
   for (const [cx, cz, r] of craters) {
@@ -229,7 +243,7 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
         x = cx + d * sin(a),
         z = cz + d * cos(a)
       const s = 0.04 + rand() ** 3 * 0.28
-      piece(batches, rock, x, ground(x, z), z, s * 1.2, s * 0.52, s, ball).rotation.set(
+      piece(batches, rock, x, sandHeight(x, z) - s * 0.13, z, s * 1.2, s * 0.52, s, shingleRock).rotation.set(
         rand() * 0.8,
         a,
         rand() * 0.4,
@@ -326,7 +340,7 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
     }
     hull.traverse((o) => {
       if (o instanceof T.Mesh) {
-        o.castShadow = true
+        // The water shader does not sample the shadow map.
         o.receiveShadow = true
       }
     })
@@ -378,7 +392,7 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
     scene.add(inst)
   }
   await scans
-  fallen(scene, ground, ranger)
+  fallen(scene, sandHeight, ranger)
   const animateEffects = await effects(scene, ground, wreck.scene, camera, armor.scene)
   const fabric = surface(wall, 0x747158),
     canvas = surface(stone, 0x797254),
@@ -573,6 +587,11 @@ export async function coast(scene: T.Scene, camera: T.Camera) {
     step: number,
     impact: (x: number, z: number) => void,
   ) => {
+    const frame = Math.floor(t * 30 + 1e-6)
+    if (frame !== shadowFrame) {
+      sun.shadow.needsUpdate = true
+      shadowFrame = frame
+    }
     animateEffects(t, impact, battle)
     sea.setTime(t, battle.troops)
     for (const b of boats) {
