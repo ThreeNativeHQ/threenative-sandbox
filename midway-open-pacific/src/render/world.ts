@@ -8,7 +8,8 @@ const afterPaint = (): Promise<void> =>
 import * as T from "three";
 import { addInSlices, exposureSettings, mergeParts, qualityPreset, WorldEnvironment, type IWorldEnvironmentOptions, type OutputRenderer } from "@threenative/core";
 import { shipClass } from "../sim/catalog.js";
-import { ROLE_AIRFRAMES } from "../sim/battle.js";
+import { ROLE_AIRFRAMES, type Battle } from "../sim/battle.js";
+import type { IAircraft, IShip } from "../sim/entities.js";
 import { REAR_RELOAD_SECONDS } from "../sim/armament.js";
 import { axesOf } from "../sim/flight.js";
 import { distance2, forward, localPoint } from "../sim/math.js";
@@ -479,7 +480,7 @@ export interface IWorldHost {
 const DECK_CHASE_SPEED = 15;
 
 export class WorldView {
-  battle: any;
+  battle: Battle;
   host: IWorldHost;
   meshes = new Map<string, T.Object3D>();
   /** One drawn floatplane per cruiser scout, by the scout's own id. */
@@ -560,7 +561,7 @@ export class WorldView {
    */
   private readonly shadowProxyMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide, name: "carrier shadow proxy" });
 
-  constructor(host: IWorldHost, battle: any) {
+  constructor(host: IWorldHost, battle: Battle) {
     this.host = host;
     this.battle = battle;
     this.scene = host.scene;
@@ -657,10 +658,10 @@ export class WorldView {
   }
 
   /** Ships whose model streams after the reveal; `buildStreamed` builds them when it lands. */
-  private readonly pendingShips: any[] = [];
+  private readonly pendingShips: IShip[] = [];
   private islandPending = false;
 
-  private buildShipOrDefer(s: any): void {
+  private buildShipOrDefer(s: IShip): void {
     try {
       this.buildShip(s);
     } catch (error) {
@@ -670,7 +671,7 @@ export class WorldView {
     }
   }
 
-  private buildShipProxy(s: any): void {
+  private buildShipProxy(s: IShip): void {
     const len = s.hullLength || 110;
     const beam = s.hullBeam || 13;
     const freeboard =
@@ -753,8 +754,8 @@ export class WorldView {
 
   private async flushStreamed(): Promise<void> {
     this.sliceStandIns = true;
-    const staged: Array<{ s: any; mesh: T.Group }> = [];
-    const remaining: any[] = [];
+    const staged: Array<{ s: IShip; mesh: T.Group }> = [];
+    const remaining: IShip[] = [];
     await addInSlices(this.pendingShips.splice(0), (s) => {
       const existing = this.meshes.get(s.id);
       const hasProxy = existing?.userData?.streamingProxy === true;
@@ -801,7 +802,7 @@ export class WorldView {
     }
   }
 
-  private buildShip(s: any, attach = true): T.Group {
+  private buildShip(s: IShip, attach = true): T.Group {
     let mesh!: T.Group;
     {
       const classId = HULL_CLASS_BY_NAME[s.name] ?? FALLBACK_HULL_BY_KIND[s.team as string]?.[s.kind as string];
@@ -1499,7 +1500,7 @@ export class WorldView {
     this.applyLook();
   }
 
-  reset(b: any): void {
+  reset(b: Battle): void {
     this.battle = b;
     this.snap = true;
     this.followBomb = false;
@@ -1533,7 +1534,7 @@ export class WorldView {
     };
   }
 
-  project(p: any): { x: number; y: number; visible: boolean; depth: number } {
+  project(p: { x: number; y?: number; z: number }): { x: number; y: number; visible: boolean; depth: number } {
     const v = this.tmp.set(p.x, p.y || 0, p.z).project(this.camera);
     // The cached viewport size, not `clientWidth`/`clientHeight`: reading those after the HUD's own
     // DOM/text writes dirtied layout forced a synchronous re-layout on every projected marker.
@@ -1821,7 +1822,7 @@ export class WorldView {
     this.ocean.update(
       this.camera.position,
       time,
-      b.ships.filter((s: any) => this.meshes.has(s.id) && distance2(s, this.camera.position) < FAR_HULL),
+      b.ships.filter((s: IShip) => this.meshes.has(s.id) && distance2(s, this.camera.position) < FAR_HULL),
       FAR_HULL,
     );
     this.updateTimes.ocean = performance.now() - t;
@@ -1853,7 +1854,7 @@ export class WorldView {
       this.gunnerPrevMode = null;
       this.snap = true;
     }
-    const ownBomb = [...this.battle.bombs, ...this.battle.airTorpedoes, ...this.battle.torpedoes].filter((a: any) => a.owner === "player").at(-1);
+    const ownBomb = [...this.battle.bombs, ...this.battle.airTorpedoes, ...this.battle.torpedoes].filter((a) => a.owner === "player").at(-1);
     let cockpit = false;
     // The wreck is in the water and the camera is not: it stops at the surface, backs off and
     // watches the splash from outside it rather than descending into its own plume. A downed pilot
@@ -2130,7 +2131,7 @@ export class WorldView {
    * frame, and capped so a whole strike arriving together cannot put sixty fresh builds in the
    * scene at once; the rebuild path is what exercises the disposal dispatch.
    */
-  private wantsDetail(a: any, range: number, had: boolean, granted: number): boolean {
+  private wantsDetail(a: IAircraft, range: number, had: boolean, granted: number): boolean {
     void a;
     if (had) return range < 1500;
     return range < 1100 && granted < 10;
@@ -2302,7 +2303,7 @@ export class WorldView {
     return low;
   }
 
-  private buildAircraft(a: any, detail: boolean): T.Group {
+  private buildAircraft(a: Pick<IAircraft, "id" | "team" | "kind" | "airframe">, detail: boolean): T.Group {
     const reused = this.aircraftPool.get(`${a.airframe}:${a.kind}`)?.pop();
     if (reused) {
       this.resetAircraft(reused, detail);
@@ -2367,8 +2368,8 @@ export class WorldView {
    * Heading follows the track out and back, which is the only cue that tells outbound from
    * returning at this range.
    */
-  private placeScouts(ship: any, hull: T.Object3D): void {
-    for (const scout of ship.scouts as Array<{ id: string; state: string }>) {
+  private placeScouts(ship: IShip, hull: T.Object3D): void {
+    for (const scout of ship.scouts!) {
       const plane = this.scouts.get(scout.id);
       if (!plane) continue;
       if (scout.state === "lost") {

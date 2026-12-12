@@ -283,6 +283,8 @@ export interface IBomb {
   age: number;
   damage: number;
   stamp: IStamp | null;
+  /** Only an air torpedo carries `safe`: a bomb leaves it unset, which is how the renderer tells them apart. */
+  safe?: undefined;
   dead?: boolean;
 }
 
@@ -312,6 +314,8 @@ export interface ITorpedo {
   heading: number;
   runDepth: number;
   vx: number;
+  /** Never set: a torpedo runs level, and the follow camera reads a missing `vy` as zero. */
+  vy?: number;
   vz: number;
   speed: number;
   range: number;
