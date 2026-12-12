@@ -65,3 +65,11 @@ Chrome timing-only runs 50, 52, 53, 54 alternated original and reduced shrub bar
 The survey path exceeded a 0.5 grade at x = 19.5. A continuous bank now joins the radio terrace and bluff, tested at three offsets every half metre. Capture 55 passed the mission. Actor avoidance originally failed at the rock vertex (26.34, −57.93). A footprint now uses the elevated part of each rotated and embedded boulder. Probes of high vertices and 60 simulated seconds of patrols pass. The check covers live actors. The ragdoll uses terrain contact, so a falling limb can still enter another prop.
 
 Capture 56 passed keyboard delivery, timeout, restart and pause with the revised movement, camera cadence, initial village textures and falling rigs enabled. The local game references MCP was queried for ground acceleration and camera bob. Movement uses speed-limited changes and the camera now shares a distance-based clock with footsteps. The README credits both pinned cards.
+
+## Village and survey review
+
+The first church roof showed pale bars. The new slate projection and glazing were reviewed from six angles. Street props share movement footprints, including the carts, wells and churchyard. A placement test caught an overlapping woodpile. Four shallow draws, curved field boundaries and clustered houses connect the three settlements. The overview shows eight sectors on a compressed playable map. Its contours use the actual game terrain. It is an interpretation of the references, not a historical survey.
+
+Capture 63 completed the eight-objective keyboard route and saved 37 frames. A separate checkpoint probe reached z −96.97 through the first post. Collision now includes the table and bunker and the probe passes. Removing the normal component of blocked movement allows immediate reversal while retaining sliding, informed by the ThreeNative reference for Descent 3, revision f5ba8c2379dbf955a4d1578a4988e2253221af5e, physics/physics.cpp.
+
+Browser instrumentation saw three running wind sources of 8.392 seconds and three gravel step events of 0.377 seconds in the village. Clip starts verify playback, while subjective balance still needs listening. The local tests passed 32/32 before the last foliage pass.

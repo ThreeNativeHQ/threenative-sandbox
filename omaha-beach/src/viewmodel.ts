@@ -107,6 +107,7 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     sprinting: boolean,
     wading: boolean,
     focus: number,
+    lean: number,
   ) => {
     view.visible = first
     walk = MathUtils.damp(walk, moving ? 1 : 0, 9, dt)
@@ -128,7 +129,7 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     )
     carry.position.set(
       blend(0.133 + sway * 0.009, 0.007),
-      blend(-0.119 + lift * 0.005 + surf * 0.001 - run * 0.035, -0.05),
+      blend(-0.119 + lift * 0.005 + surf * 0.001 - run * 0.035, -0.05) - 0.53 * lean,
       blend(-0.418 + run * 0.032, -0.415),
     )
   }

@@ -1,7 +1,10 @@
+import { addFerns } from './fern.js'
+import { dressVillage } from './village-props.js'
 import * as T from 'three'
-import { MeshStandardNodeMaterial, type Node } from 'three/webgpu'
+import { MeshLambertNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu'
 import {
   cameraPosition,
+  cameraViewMatrix,
   dFdx,
   dFdy,
   equirectUV,
@@ -17,7 +20,11 @@ import {
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { InstancedModel } from '@threenative/core'
-import { houses, church, market, lookout, roads, villages, isLane } from './inland-layout.js'
+import { houses, church, churchyard, graves, market, lookout, roads, villages, isLane } from './inland-layout.js'
+
+// Two reversible bends keep the hedgerows on the same field edges as the baked soil.
+const bendEast = (v: number) => Math.sin(v * 0.031) * 7
+const bendSouth = (u: number) => Math.sin(u * 0.038) * 4.4
 
 // Bake parcel boundaries and worn lanes into the ground itself so no decal floats on a slope.
 export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
@@ -38,12 +45,16 @@ export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
       const x = i * size - 320,
         z = -89 - j * size,
         offset = (j * width + i) * 4
-      const a = (x + 0.16 * z) / 51,
-        b = (z - 0.1 * x) / 37
-      const k = Math.floor(a) * 17 + Math.floor(b) * 19
+      const v = z - 0.1 * x,
+        a = (x + 0.16 * z - bendEast(v)) / 51,
+        b = (v - bendSouth(a * 51)) / 37
+      const k = Math.floor(a) * 17 + Math.floor(b) * 19 + Math.floor(a) * Math.floor(b) * 13
+      // Bake a grassy bank and contact shade along the same boundaries as the hedge meshes.
+      const margin = Math.min(51 * Math.abs(a - Math.round(a)), 37 * Math.abs(b - Math.round(b)))
+      const bank = T.MathUtils.smoothstep(margin, 0.08, 1.55)
       const tint = crops[((k % crops.length) + crops.length) % crops.length]
       const furrow = k & 1 ? 0.86 + 0.14 * Math.cos(a * 170) : 1
-      for (let n = 0; n < 3; n++) data[offset + n] = tint[n] * furrow
+      for (let n = 0; n < 3; n++) data[offset + n] = T.MathUtils.lerp(crops[2][n] * 0.62, tint[n] * furrow, bank)
     }
   // Bake contact shade where the building footprints meet the ground.
   for (const [x, z, w, d] of [...houses, church, market]) {
@@ -68,6 +79,7 @@ export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
       }
   }
   for (const [x, z] of villages) track(x, z, 10.5)
+  track(5, -237.5, 2.3)
   for (const road of roads)
     for (let i = 1; i < road.length; i++) {
       const [x, z] = road[i - 1],
@@ -101,12 +113,25 @@ export function farmland(land: Node<'vec3'>, gravel: T.Texture) {
   return { tint: mix(land, mix(verge, dirt, road), inland), lane: road.mul(inland) }
 }
 
+// The oak has bent canopy normals. Keep the same diffuse light on both sides of each twig.
+export function oakLeaves(source: T.MeshStandardMaterial) {
+  const leaves = new MeshLambertNodeMaterial({
+    name: 'foliage', map: source.map, vertexColors: true, side: T.DoubleSide,
+    color: 0xd7b7cd, alphaTest: 0.39,
+    emissive: 0x5f535b, emissiveMap: source.map,
+  })
+  const crown = normalWorldGeometry.mul(vec3(0.75, 0.47, 0.75)).add(vec3(0, 0.65, 0))
+  leaves.normalNode = crown.transformDirection(cameraViewMatrix)
+  return leaves
+}
+
 export async function inland(
   scene: T.Scene,
   ground: (x: number, z: number) => number,
 ) {
   const group = new T.Group()
   group.name = 'Inland'
+  const ferns = addFerns(group, ground)
   scene.add(group)
   const loader = new GLTFLoader(),
     maps = new T.TextureLoader()
@@ -137,8 +162,11 @@ export async function inland(
   for (const source of [bush.scene, oak.scene]) {
     source.traverse((o) => {
       if (o instanceof T.Mesh && o.material.name === 'foliage') {
-        o.material.alphaTest = 0.32
-        o.material.color.setHex(0xb7979f)
+        if (source === oak.scene) o.material = oakLeaves(o.material)
+        else {
+          o.material.alphaTest = 0.32
+          o.material.color.setHex(0xb7979f)
+        }
       }
     })
   }
@@ -146,14 +174,16 @@ export async function inland(
   const trees = new InstancedModel({ source: oak.scene, cellSize: 150 })
   // Same oblique axes as the fields, with gaps at gates and road crossings.
   function hedge(u: number, v: number) {
+    v += bendSouth(u)
+    u += bendEast(v)
     const x = (u - v * 0.16) / 1.016 + rand() - 0.5,
       z = (v + u * 0.1) / 1.016 + rand() - 0.5
-    if (z > -116 || z < -333 || Math.abs(x) > 250 || isLane(x, z) || rand() < 0.11) return
-    const tree = rand() < 0.12
+    if (z > -116 || z < -333 || Math.abs(x) > 250 || isLane(x, z) || rand() < 0.08) return
+    const tree = rand() < 0.095
     ;(tree ? trees : shrubs).place({
       position: [x, ground(x, z) - 0.2, z],
       rotation: [0, rand() * 6.28, 0],
-      scale: tree ? 0.4 + rand() * 0.42 : 0.75 + rand() * 0.68,
+      scale: tree ? 0.4 + rand() * 0.42 : 0.98 + rand() * 0.73,
     })
   }
   for (let u = -306; u < 240; u += 51) for (let v = -325; v < -87; v += 2.2) hedge(u, v)
@@ -180,7 +210,9 @@ export async function inland(
   facade.colorNode = mix(rubble.mul(0.76), lime.mul(1.48), wash)
   facade.normalNode = normalMap(texture(stoneN, stoneUV), vec2(wash.mul(-0.7).add(0.96)))
   const shingles = new MeshStandardNodeMaterial({ roughness: 0.74 })
-  const pitch = vec2(horizontal, n.y.abs().greaterThan(0.55).select(p.z.mul(n.z.sign()).mul(-1.21), p.y)).div(
+  const sidePitch = n.x.abs().greaterThan(n.z.abs())
+  const slope = sidePitch.select(p.x.mul(n.x.sign()), p.z.mul(n.z.sign()))
+  const pitch = vec2(sidePitch.select(p.z, p.x), n.y.abs().greaterThan(0.55).select(slope.mul(-1.21), p.y)).div(
     3.1,
   )
   // The scan includes a bright ridge cap. Repeat between two slate joints (rows 103 and 952)
@@ -209,7 +241,8 @@ export async function inland(
   const shine = ray.y.smoothstep(-0.05, 0.45).mul(0.36).add(0.048)
   glazing.emissiveNode = sky.mul(shine).mul(reveal.mul(0.7).add(0.3)).mul(grit.add(0.56))
   const ashlar = new MeshStandardNodeMaterial({ roughness: 0.84 })
-  ashlar.colorNode = lime.mul(1.55)
+  ashlar.colorNode = lime.mul(rubble.r.mul(1.13).add(1.1))
+  ashlar.normalNode = normalMap(texture(stoneN, stoneUV), vec2(0.34))
   const block = new T.BoxGeometry()
   const foundation = block.clone(),
     plaster = block.clone(),
@@ -217,7 +250,12 @@ export async function inland(
     panes = block.clone(),
     joinery = block.clone(),
     trim = block.clone()
-  const cast = new T.MeshStandardMaterial({ map: concrete, roughness: 0.95 })
+  // Keep the formwork grain at the same scale across the slab, soffit and reveals.
+  const cast = new MeshStandardNodeMaterial({ roughness: 0.95 })
+  const pour = texture(concrete, face.div(2.65)).rgb
+  const wear = texture(render, face.div(1.68)).r
+  cast.colorNode = pour.mul(wear.mul(2.3).add(0.71))
+  cast.normalNode = normalMap(texture(stoneN, face.div(1.28)), vec2(0.36))
   const gable = new T.ExtrudeGeometry(
     new T.Shape([new T.Vector2(-1, 0), new T.Vector2(0, 1), new T.Vector2(1, 0)]),
     { depth: 1, bevelEnabled: false },
@@ -238,6 +276,7 @@ export async function inland(
   ])
   let base = trim
   const batches = new Map<T.BufferGeometry, [T.Matrix4, number][]>()
+  let quarterTurn: T.Matrix4 | undefined
   function piece(
     x: number,
     y: number,
@@ -248,11 +287,13 @@ export async function inland(
     tint: number,
     angle = 0,
     geo: T.BufferGeometry = base,
+    yaw = 0,
   ) {
     const matrix = new T.Matrix4()
-      .makeRotationX(angle)
+      .makeRotationFromEuler(new T.Euler(angle, yaw, 0, 'YXZ'))
       .scale(new T.Vector3(w, h, d))
       .setPosition(x, y, z)
+    if (quarterTurn) matrix.premultiply(quarterTurn)
     if (!batches.has(geo)) batches.set(geo, [])
     batches.get(geo)!.push([matrix, tint])
   }
@@ -260,9 +301,13 @@ export async function inland(
     slate = 0xb2b9c4,
     glass = 0x394348
   const shutters = [0x90b3b3, 0xa5886d, 0x9ba886, 0xb9cfd4]
-  for (const [x, z, w, d] of [...houses, church]) {
+  for (const [x, z, width, depth] of [...houses, church]) {
     const y = ground(x, z),
       nave = x === church[0] && z === church[1]
+    // Face the long wall toward the lane, keeping the collision rectangle axis-aligned.
+    const turn = !nave && depth > width
+    const w = turn ? depth : width, d = turn ? width : depth
+    if (turn) quarterTurn = new T.Matrix4().makeRotationY(Math.PI / 2).setPosition(x - z, 0, z + x)
     const h = nave ? 8 : rand() < 0.37 ? 3.6 : 6.25
     const style = Math.floor(rand() * 4)
     const paint = [0xcac4b7, 0xe5decd, 0xc2baab, 0xc6c3bc][style]
@@ -270,29 +315,37 @@ export async function inland(
     const tile = nave || rand() < 0.67 ? slate : 0xdf8665
     piece(x, y + h / 2 - 1, z, 2 * w, h + 2, 2 * d, paint, 0, nave || style % 2 ? block : plaster)
     piece(x, y - 0.25, z, w * 2 + 0.16, 1.6, d * 2 + 0.16, 0x928879, 0, block)
-    const rise = (nave ? 0.83 : 0.68) * d
-    piece(x, y + h, z, 2 * w, rise, d, paint, 0, gable)
+    // The church ridge runs from the bell tower to the chancel.
+    const span = nave ? w : d, length = nave ? d : w, yaw = nave ? Math.PI / 2 : 0
+    const rise = (nave ? 0.95 : 0.68) * span
+    piece(x, y + h, z, 2 * length, rise, span, paint, 0, gable, yaw)
     // Stone quoins finish the exposed wall corners.
     for (const side of [-1, 1])
       for (const end of [-1, 1])
         piece(x + side * (w - 0.13), y + h / 2, z + end * (d - 0.12), 0.38, h, 0.37, 0xbcb09d)
-    piece(x, y + h + rise + 0.13, z, w * 2 + 0.76, 0.16, 0.36, tile, 0, roof)
+    piece(x, y + h + rise + 0.13, z, length * 2 + 0.76, 0.16, 0.36, tile, 0, roof, yaw)
     for (const sign of [-1, 1]) {
       const edge = z + sign * d
       piece(
-        x,
+        nave ? x + (sign * w) / 2 : x,
         y + h + rise / 2,
-        z + (sign * d) / 2,
-        w * 2 + 0.6,
+        nave ? z : z + (sign * d) / 2,
+        length * 2 + 0.6,
         0.23,
-        Math.hypot(d, rise) + 0.75,
+        Math.hypot(span, rise) + 0.75,
         tile,
-        sign * Math.atan(rise / d),
+        sign * Math.atan(rise / span),
         roof,
+        yaw,
       )
-      piece(x, y + h - 0.18, edge, w * 2 + 0.55, 0.18, 0.48, 0x6c6051, 0, joinery)
-      piece(x, y + h - 0.36, edge, w * 2 + 0.19, 0.12, 0.35, 0xafa999)
       if (nave) {
+        const side = x + sign * w
+        piece(side, y + h - 0.25, z, 0.53, 0.27, 2 * d + 0.46, 0xafa999)
+        for (const bay of [-8.55, -3, 3, 8.55]) {
+          piece(side, y + 3.5, z + bay, 0.89, 7, 0.67, sill)
+          piece(side, y + 0.72, z + bay, 1.16, 1.48, 0.79, 0x978e7c)
+          piece(side, y + 7.03, z + bay, 1.03, 0.21, 0.81, 0xaaa397)
+        }
         for (const bay of [-2, 0, 2]) {
           piece(x + sign * w, y + 3.97, z + bay * 3, 0.25, 4.86, 1.6, 0xbeb7ae)
           piece(x + sign * (w + 0.13), y + 3.97, z + bay * 3, 0.08, 4.52, 1.26, glass, 0, panes)
@@ -300,6 +353,8 @@ export async function inland(
         }
         continue
       }
+      piece(x, y + h - 0.18, edge, w * 2 + 0.55, 0.18, 0.48, 0x6c6051, 0, joinery)
+      piece(x, y + h - 0.36, edge, w * 2 + 0.19, 0.12, 0.35, 0xafa999)
       for (let level = 0; level < h - 2; level += 3) {
         for (const bay of [-1, 0, 1]) {
           const door = level === 0 && bay === 0
@@ -348,11 +403,12 @@ export async function inland(
       piece(cx, y + h + rise, z, 0.79, 2.25, 0.84, 0xb7947c, 0, block)
       piece(cx, y + h + rise + 1.15, z, 0.96, 0.22, 1, 0x544b44)
     }
+    quarterTurn = undefined
   }
   // Square bell tower above the nave, louvres on each face.
   const [tx, tz] = church,
     ty = ground(tx, tz),
-    front = tz + 6.4
+    front = tz + 7.03
   piece(tx, ty + 7, front, 5.4, 16, 5.4, 0xccc7ba, 0, block)
   piece(tx, ty + 20, front, 6.2, 10, 6.2, slate, 0, spire)
   for (const h of [8, 11, 15]) piece(tx, ty + h, front, 5.86, 0.38, 5.86, 0x736c60)
@@ -366,20 +422,62 @@ export async function inland(
     piece(pier, ty + 5, front + 2.58, 0.65, 10, 0.66, 0x534f45)
     for (let course = 0; course < 25; course++) {
       const foot = course < 2 ? 0.14 : course < 9 ? 0.055 : 0
-      const tone = [0xa79d89, 0x908e83, 0xb1a68e, 0x918979][(course + side + 1) % 4]
-      piece(pier, ty + course * 0.4 + 0.19, front + 2.61, 0.73 + foot, 0.383,
-        0.73 + foot + 0.052 * Math.sin(course * 35), course < 2 ? 0x685e45 : tone)
+      const tone = [0xbab4a4, 0xb2ac9d, 0xb6af9c, 0xa7a296][
+        (course * 7 + side + Math.floor(course / 4) + 1) % 4
+      ]
+      piece(
+        pier,
+        ty + course * 0.4 + 0.19,
+        front + 2.61,
+        0.73 + foot,
+        0.383,
+        0.73 + foot + 0.052 * Math.sin(course * 35),
+        course < 2 ? 0x837964 : tone,
+      )
+    }
+  }
+  // Low walls leave the church doors and the route across the square clear.
+  for (const [x, z, w, d] of churchyard) {
+    const y = ground(x, z)
+    piece(x, y + 0.34, z, w * 2, 1.05, d * 2, 0xb1aa98, 0, block)
+    piece(x, y + 0.92, z, w * 2 + (w < d ? 0.1 : 0), 0.14, d * 2 + (w > d ? 0.1 : 0), 0xb7b09f)
+  }
+  for (const x of [2.29, 7.9]) {
+    piece(x, ty + 0.68, -236.1, 0.65, 1.42, 0.64, sill)
+    piece(x, ty + 1.43, -236.1, 0.77, 0.15, 0.77, 0xafa999)
+  }
+  for (const [i, [x, z, w, d]] of graves.entries()) {
+    const y = ground(x, z), stone = [0x999181, 0xd1cdbc, 0x817f73][i % 3]
+    piece(x, y + 0.04, z, w * 2, 0.21, d * 2, stone)
+    piece(x, y + 0.17, z, w * 1.7, 0.07, d * 1.81, sill)
+    const top = z - 0.61
+    piece(x, y + 0.34, top, 0.54, 0.28, 0.32, stone)
+    if (i % 3 === 0) {
+      piece(x, y + 0.68, top, 0.49, 0.54, 0.15, stone)
+      piece(x, y + 0.97, top, 0.39, 0.09, 0.15, stone)
+    } else {
+      piece(x, y + 0.83, top, 0.12, 0.85, 0.14, stone)
+      piece(x, y + 0.99, top, 0.52, 0.12, 0.14, stone)
     }
   }
   // Paired weathered oak leaves sit behind a dark timber jamb.
-  piece(tx, ty + 1.77, front + 2.76, 2.86, 3.78, 0.32, 0x765842, 0, joinery)
+  piece(tx, ty + 1.77, front + 2.76, 2.86, 3.78, 0.32, 0x987f6e, 0, joinery)
   piece(tx, ty + 1.76, front + 2.93, 2.48, 3.53, 0.048, 0x221e1c)
   const iron = 0x302b28
   for (const side of [-1, 1]) {
     for (let board = 0; board < 7; board++) {
-      const tone = [0x9c846f, 0x866750, 0x998172, 0x82674e]
-      piece(tx + side * (0.11 + board * 0.17), ty + 1.74, front + 2.986,
-        0.163, 3.51, 0.096, tone[(board + side + 1) % 4], 0, joinery)
+      const tone = [0xb49e88, 0xa88d77, 0xb8a48b, 0xa89074]
+      piece(
+        tx + side * (0.11 + board * 0.17),
+        ty + 1.74,
+        front + 2.986,
+        0.163,
+        3.51,
+        0.096,
+        tone[(board + side + 1) % 4],
+        0,
+        joinery,
+      )
     }
     for (const h of [0.57, 1.81, 3.05]) {
       piece(tx + side * 0.77, ty + h, front + 3.045, 0.88, 0.076, 0.054, iron)
@@ -412,16 +510,28 @@ export async function inland(
   const radial = uv().sub(0.5).length()
   const cuts = radial.mul(108).sin().mul(0.065).add(0.75).mul(radial.smoothstep(0.37, 0.48).oneMinus())
   const bark = texture(wood, uv().mul(vec2(0.5, 1.4))).rgb.mul(1.4)
-  firewood.colorNode = mix(bark, vec3(0.54, 0.39, 0.26), cuts.mul(n.z.abs().smoothstep(0.9, 1)))
+  firewood.colorNode = mix(
+    bark,
+    vec3(0.36, 0.35, 0.3).mul(lime.r.add(0.78)),
+    cuts.mul(n.z.abs().smoothstep(0.9, 1)),
+  )
   finishes.set(log, firewood)
-  const pileY = ground(-1, -239.8)
+  const pileY = ground(-1.86, -239.8)
   for (let row = 0; row < 4; row++)
-    for (let column = 0; column < 9 - row; column++) {
+    for (let column = row === 3 ? 2 : 0; column < 9 - row; column++) {
       const seed = row * 23 + column * 77
-      const diameter = 0.274 + 0.018 * Math.cos(seed)
-      piece(-1 + (column - 4 + row / 2) * 0.266, pileY + 0.1 + row * 0.222,
-        -239.8 + 0.12 * Math.sin(seed), diameter, 1.43 + 0.22 * Math.sin(seed * 3), diameter,
-        [0xb7896b, 0x876a56, 0x99806c][(column + row) % 3], Math.PI / 2, log)
+      const diameter = 0.276 + 0.024 * Math.cos(seed)
+      piece(
+        -1.86 + (column - 4 + row / 2) * 0.266,
+        pileY + 0.1 + row * 0.222 + 0.015 * Math.cos(seed * 9),
+        -239.8 + 0.12 * Math.sin(seed),
+        diameter,
+        1.43 + 0.22 * Math.sin(seed * 3),
+        diameter,
+        [0xbda486, 0xa68d72, 0x99806c][(column + row) % 3],
+        Math.PI / 2,
+        log,
+      )
     }
   piece(tx, ty + 25, front, 0.13, 2.45, 0.14, 0x211c17)
   piece(tx, ty + 25.35, front, 1.46, 0.14, 0.13, 0x211c17)
@@ -448,16 +558,32 @@ export async function inland(
     piece(x, y + high / 2 - 0.5, z, w * 2, high + 1, d * 2, 0x858581)
   }
   piece(42, y + 2.91, -111, 7.8, 0.65, 6.92, 0x696663)
-  piece(39.54, y + 1.48, -108.15, 0.49, 2.22, 0.74, 0x93928e)
-  piece(42, y + 2.39, -108.15, 6.9, 0.45, 0.98, 0x56524c)
-  piece(42.4, y + 0.54, -108.15, 6.26, 0.13, 1.06, 0x999690)
-  piece(42, y + 0.003, -111, 6.96, 0.04, 6.25, 0x655f59)
+  piece(42.35, y + 2.39, -108.15, 6.46, 0.49, 0.98, 0x857d70)
+  piece(42.4, y + 0.54, -108.25, 6.26, 0.13, 1.36, 0xb7ad99)
+  piece(42, y + 0.003, -111, 6.96, 0.04, 6.25, 0x78736c)
   for (let i = 0; i < 4; i++) {
-    const h = y + 2.24 + i * 0.15
-    piece(42.23, h, -108.52, 5.55, 0.13, 0.32, 0x443f37)
-    piece(42.23, h - 0.06, -108.52, 5.55, 0.034, 0.45, 0x736c5b)
+    const h = y + 2.21 + i * 0.11
+    const depth = 0.46 + i * 0.14
+    piece(42.33, h, -108.4 - depth / 2, 5.56, 0.115, depth, 0x8b8071)
+    piece(42.33, h - 0.048, -108.4 - depth, 5.56, 0.029, 0.07, 0xc2b8a4)
   }
-  for (let i = 0; i < 7; i++) piece(42, y + 2.57, -108.56 - i * 0.77, 6.9, 0.1, 0.735, 0x4d4b45)
+  for (let i = 0; i < 7; i++) piece(42, y + 2.57, -108.56 - i * 0.77, 6.9, 0.1, 0.757, 0x82796c)
+  // A loop of cable along the sill and clips against the inside face.
+  const wire = new T.CatmullRomCurve3([
+    [44.77, 2.51, -109.64], [44.77, 0.56, -109.64], [44.69, 0.39, -109.56],
+    [44.45, 0.38, -108.61], [44.18, 0.38, -108.56], [43.3, 0.29, -108.56],
+    [42.4, 0.38, -108.56], [41.1, 0.25, -108.56], [39.88, 0.38, -108.56],
+  ].map(([x,h,z]) => new T.Vector3(x,y+h,z)), false, 'catmullrom', 0.21)
+  const conduit = new T.Mesh(new T.TubeGeometry(wire, 60, 0.015, 6), new T.MeshStandardMaterial({color:0x231f1d}))
+  conduit.receiveShadow = true
+  group.add(conduit)
+  piece(44.75, y+1.34, -109.64, 0.16, 0.27, 0.22, 0x393535)
+  for (const h of [0.74, 1.9, 2.35]) piece(44.77, y+h, -109.64, 0.082, 0.035, 0.087, 0x685d50)
+  for (let i = 0; i < 68; i++) {
+    const x = 42.35 + 2.4 * Math.sin(45.1*i)
+    const r = 0.011 + 0.042 * Math.sin(i*13.2)**6
+    piece(x,y+0.606,-108.79+0.18*Math.sin(i*8),r,r*0.62,r*0.79,i%2 ? 0xbaa992 : 0x726757,i)
+  }
   props.scene.updateMatrixWorld(true)
   props.scene.traverse((o) => {
     if (!(o instanceof T.Mesh) || !['2', '3'].includes(o.name)) return
@@ -503,4 +629,6 @@ export async function inland(
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)
   }
+  dressVillage(group, ground, props.scene, boards, masonry)
+  await ferns
 }

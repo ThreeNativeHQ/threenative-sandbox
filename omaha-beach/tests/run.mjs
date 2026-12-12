@@ -186,6 +186,29 @@ test('the camera stride follows actual motion and stops against the map boundary
   r.x = 185
   for (let i=0;i<60;i++) r.advance(1/60,1,0)
   assert.equal(r.gait, 0)
+  assert.ok(Math.abs(r.vx) < 1e-9)
   for (let i=0;i<60;i++) r.advance(1/60,-1,0)
   assert.ok(r.gait > 1 && r.gait < 3)
+})
+
+test('scraping the lookout keeps sideways motion and lets the runner turn away immediately', () => {
+  const r = new Run()
+  r.x = 41
+  r.z = -109
+  for (let i = 0; i < 30; i++) r.advance(1 / 60, 1, 1)
+  assert.ok(r.x > 42 && r.vx > 2.6)
+  const contact = r.z
+  r.advance(1 / 60, 0, -1)
+  assert.ok(r.z < contact, 'still pushing into the wall after reversing')
+})
+
+test('the bluff radio and bunker stop forward travel from the checkpoint', () => {
+  for (const [x,limit] of [[0,-91.15],[4,-94.2]]) {
+    const r = new Run()
+    r.step = 4
+    r.x = x
+    r.z = -90.8
+    for (let i = 0; i < 100; i++) r.advance(1/60, 0, -1)
+    assert.ok(r.z >= limit, 'penetration at ' + [x,r.z])
+  }
 })

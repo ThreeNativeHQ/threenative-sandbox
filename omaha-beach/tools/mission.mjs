@@ -40,7 +40,7 @@ try {
       return [a.info.vendor, a.info.architecture, a.info.description]
     }),
   )
-  await page.waitForSelector('button:enabled', { timeout: 30000 })
+  await page.waitForSelector('button:enabled', { timeout: 60000 })
   await page.evaluate(() => window.clock.freezeClock(0))
   const shot = async (name) => {
     await page.evaluate(() => {
@@ -158,6 +158,7 @@ try {
       await shot('shingle')
       await hold('w', n - 65)
     } else await hold('w', n)
+    await hold('', 6)
     console.log(i, await page.textContent('h2'), await page.textContent('strong'))
     await shot(['shore', 'beach', 'hill', 'bluff'][i])
   }

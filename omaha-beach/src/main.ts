@@ -35,6 +35,7 @@ class Landing extends Scene<State, undefined> {
   playing = false
   map = false
   sound!:Awaited<ReturnType<typeof soundscape>>
+  lean = 0
   surveyYaw=0
   surveyPitch=0
   checkpointUntil=0
@@ -65,7 +66,7 @@ class Landing extends Scene<State, undefined> {
       if (this.run.status !== 'Running') {
         this.run = this.run.retry()
         this.checkpointUntil=0
-        this.surveyPitch=this.surveyYaw=0
+        this.lean=this.surveyPitch=this.surveyYaw=0
         this.yaw = this.run.step===4?1.15:this.run.step===7?-1.17:0
         this.pitch = -0.04
         this.clock = 0
@@ -121,8 +122,9 @@ class Landing extends Scene<State, undefined> {
       moving = !!(dx || dz)
       const saved = r.rescued
       const gait = r.gait, previous = r.step
-      const targetYaw = r.step === 4 ? Math.PI + .3 : Math.atan2(5 - r.x, r.z + 232.1)
+      const targetYaw = r.step === 4 ? Math.PI + .06 : Math.atan2(5 - r.x, r.z + 232.1)
       const survey=r.prompt && keys.has('KeyE') && !this.map
+      this.lean = T.MathUtils.damp(this.lean, survey && r.step === 4 ? 1 : 0, 8, dt)
       this.surveyYaw=T.MathUtils.damp(this.surveyYaw,survey?Math.atan2(Math.sin(targetYaw-this.yaw),Math.cos(targetYaw-this.yaw)):0,9,dt)
       this.surveyPitch=T.MathUtils.damp(this.surveyPitch,survey?(r.step === 4 ? -.14 : -.29)-this.pitch:0,9,dt)
       r.advance(dt, dx * c - dz * s, dx * s + dz * c, keys.has('ShiftLeft'), keys.has('KeyE')&&!this.map)
@@ -154,6 +156,8 @@ class Landing extends Scene<State, undefined> {
       camera.lookAt(0, 10, -93)
     } else {
       camera.position.set(r.x, height + 1.7 - r.bob * Math.cos(2 * Math.PI * r.gait) * (1 - 0.8 * this.focus), r.z)
+      // Lean toward the window during the survey, keeping the camera behind the sill.
+      camera.position.z += Math.min(0.62, Math.max(0, -109.52 - r.z)) * this.lean
       camera.rotation.set(
         this.pitch + this.surveyPitch + 0.45 * climb * Math.cos(this.yaw),
         -this.yaw-this.surveyYaw,
@@ -193,7 +197,7 @@ class Landing extends Scene<State, undefined> {
     const atlas=get('#atlas')
     atlas.hidden=!this.map
     if(this.map){
-      const points=[[-112,-193],[5,-230],[119,-184],[42,-111],[-100,-33],[0,-33],[101,-33]]
+      const points=[[-112,-193],[5,-230],[119,-184],[42,-111],[-175,-24],[-125,-24],[-75,-24],[-25,-24],[25,-24],[75,-24],[125,-24],[175,-24]]
       points.forEach(([a,b],i)=>{
         const pin=atlas.children[i] as HTMLElement
         const pos=new T.Vector3(a,ground(a,b)+5,b).project(camera)
@@ -215,7 +219,7 @@ class Landing extends Scene<State, undefined> {
     labelText('#timer', this.playing ? Math.ceil(r.time) + ' s' : '')
     const stamina = document.querySelector('progress')!
     if (stamina.value !== r.energy) stamina.value = r.energy
-    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.00175 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.00685, 0.00305, T.MathUtils.smoothstep(height, 15, 27))
+    ;(ctx.scene.fog as T.FogExp2).density = this.map ? 0.00068 : r.status === 'Delivered' ? 0.0047 : T.MathUtils.lerp(0.00685, 0.00305, T.MathUtils.smoothstep(height, 15, 27))
     this.tick(
       this.clock,
       active ? dt : 0,
@@ -224,6 +228,7 @@ class Landing extends Scene<State, undefined> {
       keys.has('ShiftLeft') && r.energy > 0,
       r.z > 4,
       this.focus,
+      this.lean,
       r.battle,
       r.step,
       (x, z) => {

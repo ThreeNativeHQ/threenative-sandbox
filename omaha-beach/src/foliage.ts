@@ -1,3 +1,4 @@
+import { oakLeaves } from './inland.js'
 import { clearRocks, registerRock } from './rocks.js'
 import { isLane } from './inland-layout.js'
 import * as T from 'three'
@@ -5,7 +6,10 @@ import { InstancedModel, ScatterField3D } from '@threenative/core'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 function reserved(x: number, z: number, grass = false) {
-  if (z < -96 && isLane(x, z)) return true
+  if (z < -96) {
+    const edge = grass ? 0.42 + 0.28 * Math.sin(2.7*x + z) + 0.22 * Math.sin(5*z - x) : 1
+    if (isLane(x, z, edge)) return true
+  }
   return grass ? Math.abs(x - 42) < 12 && z < -90 && z > -116 : x > 21 && x < 55 && z < -88 && z > -116
 }
 
@@ -246,6 +250,9 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
         }),
       )
       const parts = levels[0].map(({ material }, part) => {
+        if (name === 'oak' && material.name === 'foliage') {
+          return { material: oakLeaves(material), lods: [levels[0][part].geometry] }
+        }
         if (material.name === 'foliage') {
           material.color.setHex(tint)
           // The baked blades have real contours. Only the leafy branches need a cutout.
@@ -278,7 +285,7 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
         },
         place({ x, z }, out) {
           if (reserved(x, z, grass)) return false
-          if (!tree) {
+          if (!tree && z >= -105) {
             if (z < -88 && Math.abs(x) < 6.5) return false
             if (Math.abs(x) < (grass ? 1.1 : 3.5) + 0.38 * Math.sin(z * 0.62)) return false
             if (!grass && z < -90 && z > -105) return false
@@ -286,6 +293,11 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
           out.y = ground(x, z) - (grass ? 0.038 : 0.14)
           out.yaw = x * 43 + z * 17
           out.scale = size * (1 + 0.35 * Math.sin(x * 18 - z * 23))
+          if (grass && z < -105) {
+            const clump = Math.sin(x * 1.8 + z * 0.8) + Math.cos(x * 0.5 - z * 1.6)
+            out.scale *= 0.84 + 0.17 * clump
+            if (isLane(x, z, 1.36)) out.scale *= 0.53
+          }
           return true
         },
       })

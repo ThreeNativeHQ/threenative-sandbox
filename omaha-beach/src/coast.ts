@@ -623,6 +623,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
     sprinting: boolean,
     wading: boolean,
     focus: number,
+    lean: number,
     battle: Battle,
     step: number,
     impact: (x: number, z: number) => void,
@@ -658,7 +659,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate'>)
       b.rotation.z = 0.025 * sin(t * 2 + x)
     }
     markers.forEach((o, i) => (o.visible = deliveries[i] >= step))
-    view(dt, first, moving, sprinting, wading, focus)
+    view(dt, first, moving, sprinting, wading, focus, lean)
     frustum.setFromProjectionMatrix(
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
       camera.coordinateSystem,

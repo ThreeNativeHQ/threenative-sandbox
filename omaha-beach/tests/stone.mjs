@@ -148,3 +148,18 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
     JSON.stringify(gaps),
   )
 })
+
+test('both lookout window returns block movement, leaving a walkable entrance', async () => {
+  const { lookout } = await import('../src/inland-layout.js')
+  const solid = (x, z) => lookout.some(([a,b,w,d]) => Math.abs(a-x)<=w && Math.abs(b-z)<=d)
+  for (const x of [39.55,45.15]) assert.ok(solid(x,-109.15), 'side wall at '+x)
+  for (let x=38; x<=42; x+=.15) assert.ok(!solid(x,-111))
+})
+
+test('verge grass can extend toward the road without invading its centre', async () => {
+  const { isLane } = await import('../src/inland-layout.js')
+  // Midpoint on the straight section between the crossroads and village.
+  assert.ok(isLane(104.5,-167,0))
+  assert.ok(isLane(106.6,-165.2))
+  assert.equal(isLane(106.6,-165.2,0),false)
+})

@@ -55,7 +55,7 @@ function separate(unit, a, b, radius) {
   }
 }
 function avoid(unit, tanks) {
-  if (unit.z < -95) for(const [x,z,w,h] of buildings){
+  if (unit.z < -90) for(const [x,z,w,h] of buildings){
     const dx=unit.x-x, dz=unit.z-z
     const px=w+.31-Math.abs(dx), pz=h+.31-Math.abs(dz)
     if(px<=0||pz<=0)continue
@@ -132,11 +132,20 @@ export class Run {
     this.vx += ax * change
     this.vz += az * change
     const startX = this.x, startZ = this.z
-    this.x = Math.max(-185, Math.min(185, this.x + this.vx * dt))
-    this.z = Math.max(-255, Math.min(28, this.z + this.vz * dt))
+    const nextX = this.x + this.vx * dt, nextZ = this.z + this.vz * dt
+    this.x = Math.max(-185, Math.min(185, nextX))
+    this.z = Math.max(-255, Math.min(28, nextZ))
     this.battle.advance(dt, this)
     avoid(this, this.battle.tanks)
     avoidRocks(this)
+    // The separation vector points out of cover. Keep only motion along or away from it.
+    const nx = this.x - nextX, nz = this.z - nextZ
+    const inward = this.vx * nx + this.vz * nz
+    if (inward < 0) {
+      const projection = inward / (nx * nx + nz * nz)
+      this.vx -= projection * nx
+      this.vz -= projection * nz
+    }
     // Camera and footfalls use accepted travel so pushing into cover stays quiet.
     const distance = Math.min(speed * dt, Math.hypot(this.x - startX, this.z - startZ))
     this.gait += distance / (fast ? 1.88 : this.z > 6 ? 1.25 : 1.52)

@@ -171,3 +171,20 @@ progress::-webkit-progress-value {
   color:#ffedbd;
   border-bottom:1px solid #dabb7d;
 }
+main:has(#atlas:not([hidden])) {
+  background: linear-gradient(#1619208f, transparent 20%, transparent 70%, #131619c7);
+}
+#atlas span {
+  white-space: nowrap;
+}
+#atlas span:nth-child(n+5) {
+  font-size: clamp(8px, .8vw, 14px);
+  letter-spacing: .06em;
+  color: #321b13;
+  text-shadow: none;
+  background: #ffefd6d4;
+  border-bottom: 2px solid #832f27;
+}
+@media (max-width: 800px) {
+  #atlas span:nth-child(2n+5) { margin-top: 24px }
+}
