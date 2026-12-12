@@ -793,8 +793,8 @@ function buildModel(detail: "hero" | "ai"): DevastatorModel {
     const gs = new Set<T.BufferGeometry>();
     const ms = new Set<T.Material>();
     root.traverse((o) => {
-      const m = o as T.Mesh;
-      if (m.isMesh) {
+      if (o instanceof T.Mesh) {
+        const m = o;
         gs.add(m.geometry);
         for (const mat of Array.isArray(m.material) ? m.material : [m.material]) ms.add(mat);
       }
@@ -813,7 +813,7 @@ const instances = new WeakMap<
     model: DevastatorModel;
     propeller: T.Group;
     blades: T.Object3D;
-    blur: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>;
+    blur: T.Mesh;
     torpedo: T.Object3D;
     interior?: CockpitInterior;
     /** The two-men crew, each with its own skeleton and mixer. */
@@ -880,7 +880,7 @@ export function makeDevastator(detail: "hero" | "ai" = "hero", withCockpit = fal
   // parked 120° apart understates the diameter by nearly a fifth and leaves the tips out.
   const tipRadius = (blades.userData.tipRadius as number | undefined) ?? 1.7;
   const radius = tipRadius + 0.06;
-  const blur = new T.Mesh(
+  const blur = new T.Mesh<T.BufferGeometry, T.Material | T.Material[]>(
     new T.PlaneGeometry(radius * 2, radius * 2),
     new T.MeshBasicMaterial({
       map: softCircleDataTexture(64, 0.8),
@@ -1033,7 +1033,7 @@ export function disposeDevastator(root: T.Group): void {
   inst.interior?.dispose();
   inst.model.dispose();
   inst.blur.geometry.dispose();
-  inst.blur.material.map?.dispose();
-  inst.blur.material.dispose();
+  (inst.blur.material as T.MeshBasicMaterial).map?.dispose();
+  (inst.blur.material as T.MeshBasicMaterial).dispose();
   instances.delete(root);
 }

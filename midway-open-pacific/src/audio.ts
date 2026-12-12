@@ -588,7 +588,7 @@ export class Soundscape {
   #play(key: string, attenuation = 1, lane = "", ownVolume?: number): boolean {
     if (this.#disposed || this.#muted || this.#paused) return false;
     const buffer = this.buffers.get(key);
-    const tune = ONE_SHOT[key];
+    const tune = key in ONE_SHOT ? ONE_SHOT[key] : undefined;
     if (!buffer || !tune || attenuation <= 0.01) return false;
     const now = this.bus.listener.context.currentTime;
     const clock = lane + key;
@@ -602,7 +602,7 @@ export class Soundscape {
   #playAt(key: string, at: { x: number; y: number; z: number }, detune = 0): boolean {
     if (this.#disposed || this.#muted || this.#paused) return false;
     const buffer = this.buffers.get(key);
-    const tune = ONE_SHOT[key];
+    const tune = key in ONE_SHOT ? ONE_SHOT[key] : undefined;
     if (!buffer || !tune) return false;
     const attenuation = Math.max(0, 1 - this.#distance(at) / (FALLOFF[key] ?? 1));
     if (attenuation <= 0.01) return false;

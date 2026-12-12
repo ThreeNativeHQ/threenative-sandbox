@@ -14,7 +14,7 @@
  * pilot cockpit are untouched. Pure render code: no sim, input or camera state is read here.
  */
 import * as T from "three";
-import { canvasTexture, materialTextures } from "./assets.js";
+import { canvasTexture, drawableParts, materialTextures } from "./assets.js";
 import type { ICtx } from "@threenative/core";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { rearGunMountFor, type RearGunMount } from "../sim/gun-mount.js";
@@ -1718,8 +1718,8 @@ const cookedModels = new Map<string, T.Object3D>();
 /** Put back what glTF cannot carry (env intensity, bump, polygon offset, depth write, shadows, anisotropy). */
 function restoreCooked(root: T.Object3D, notes: Readonly<Record<string, CookedMaterial>>): void {
   root.traverse((o) => {
-    const m = o as T.Mesh;
-    if (!m.isMesh) return;
+    if (!(o instanceof T.Mesh)) return;
+    const m = o;
     const material = m.material as T.MeshStandardMaterial;
     const note = notes[material.name];
     if (note === undefined) throw new Error(`TN_REAR_STATION_COOKED: no notes for material '${material.name}'`);
@@ -1906,9 +1906,10 @@ function assembleRearStation(model: T.Object3D, mount: RearGunMount, gunnerEye: 
     const mats = new Set<T.Material>();
     const texes = new Set<T.Texture>();
     group.traverse((o) => {
-      const m = o as T.Mesh;
-      if (m.geometry) geometries.add(m.geometry);
-      if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach((mat) => mats.add(mat));
+      const parts = drawableParts(o);
+      if (!parts) return;
+      if (parts.geometry) geometries.add(parts.geometry);
+      for (const mat of parts.materials) if (mat) mats.add(mat);
     });
     geometries.forEach((g) => g.dispose());
     mats.forEach((m) => {

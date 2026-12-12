@@ -88,7 +88,7 @@ function believedTarget(b: Battle, c: IReport): IBelieved {
   // by `selectNavalTarget`'s caller before the next aircraft's turn.
   const age = b.time - c.observedAt;
   const reach = c.speed * age;
-  const hull = CLASS_HULL[c.classification] ?? CLASS_HULL.unknown;
+  const hull = c.classification in CLASS_HULL ? CLASS_HULL[c.classification] : CLASS_HULL.unknown;
   const t = BELIEVED;
   t.id = c.id;
   t.team = c.team;
@@ -362,7 +362,7 @@ const FIGHTER_LIMITS: ISteerLimits = Object.freeze({ bank: 1.02, climb: 11, floo
 const ATTACKER_LIMITS: ISteerLimits = Object.freeze({ bank: 0.73, climb: 8, floor: 55, sink: 12 });
 
 function limitsFor(a: IAircraft): ISteerLimits {
-  return TACTIC_LIMITS[a.tactic] ?? (a.kind === "fighter" ? FIGHTER_LIMITS : ATTACKER_LIMITS);
+  return a.tactic in TACTIC_LIMITS ? TACTIC_LIMITS[a.tactic] : (a.kind === "fighter" ? FIGHTER_LIMITS : ATTACKER_LIMITS);
 }
 
 /** Is any live report this aircraft believes within `radius`? A loop, so no array is built per step. */

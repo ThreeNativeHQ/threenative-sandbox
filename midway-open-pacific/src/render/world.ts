@@ -13,7 +13,7 @@ import type { IAircraft, IShip } from "../sim/entities.js";
 import { REAR_RELOAD_SECONDS } from "../sim/armament.js";
 import { axesOf } from "../sim/flight.js";
 import { distance2, forward, localPoint } from "../sim/math.js";
-import { addFloats, box, ellipsoid, mat, materialTextures, wakeTexture } from "./assets.js";
+import { addFloats, box, drawableParts, ellipsoid, mat, materialTextures, wakeTexture } from "./assets.js";
 import type { IViewSnapshot } from "../ui/hud-input.js";
 import { type CarrierModelId, createCarrier, createIjnCarrier, createMitchell, shipModelFor } from "./imported-ships.js";
 import { attachCockpitInterior, createAirframe, createDouglas, animateDouglas, animateImportedAirframe, disposeAirframe, resetAirframeAnimation, spinPropeller } from "./imported-aircraft.js";
@@ -88,7 +88,7 @@ function holdsBones(node: T.Object3D): boolean {
   if (known === undefined) {
     known = false;
     node.traverse((object) => {
-      if ((object as T.Bone).isBone) known = true;
+      if (object instanceof T.Bone) known = true;
     });
     bonesBelow.set(node, known);
   }
@@ -211,19 +211,19 @@ function spinParked(m: T.Group, dt: number): void {
  * `waterline` is that offset, so the hull sinks to its class draught like every other one.
  */
 const HORNET_WATERLINE = 7.9 - 4.14;
-const CARRIER_MODEL: Readonly<Record<string, { id: CarrierModelId; classId?: string; lod?: string; waterline?: number }>> = {
+const CARRIER_MODEL = new Map<string, { id: CarrierModelId; classId?: string; lod?: string; waterline?: number }>([
   // `lod` names the shared model a stand-in is keyed by. The three Yorktown class carriers all draw
   // `hornet.glb`, so they build one merged hull between them instead of one 347k-triangle copy each.
-  "USS Enterprise": { id: "enterprise", lod: "hornet", waterline: HORNET_WATERLINE },
-  "USS Hornet": { id: "hornet", lod: "hornet", waterline: HORNET_WATERLINE },
-  Akagi: { id: "akagi" },
+  ["USS Enterprise", { id: "enterprise", lod: "hornet", waterline: HORNET_WATERLINE }],
+  ["USS Hornet", { id: "hornet", lod: "hornet", waterline: HORNET_WATERLINE }],
+  ["Akagi", { id: "akagi" }],
   // No `classId`, deliberately: CV-5 is drawn from the supplied `hornet.glb` like her two sisters,
   // and that model's keel is not at y = 0, so a full class draught would put her 4.14 m too deep.
-  "USS Yorktown": { id: "yorktown", lod: "hornet", waterline: HORNET_WATERLINE },
-  Kaga: { id: "kaga", classId: "kaga" },
-  Soryu: { id: "soryu", classId: "soryu" },
-  Hiryu: { id: "hiryu", classId: "hiryu" },
-};
+  ["USS Yorktown", { id: "yorktown", lod: "hornet", waterline: HORNET_WATERLINE }],
+  ["Kaga", { id: "kaga", classId: "kaga" }],
+  ["Soryu", { id: "soryu", classId: "soryu" }],
+  ["Hiryu", { id: "hiryu", classId: "hiryu" }],
+]);
 
 /** How far below the sea a hull's own keel sits: the class draught, or nothing where none applies. */
 const draughtOf = (classId: string | undefined): number => (classId ? shipClass(classId).draught : 0);
@@ -244,30 +244,30 @@ const draughtOf = (classId: string | undefined): number => (classId ? shipClass(
  * than drawing procedural silhouettes: the heavy cruiser takes the Tone hull, the two destroyers
  * the Hammann hull. A borrowed real hull at the wrong masthead beats a grey box at the right one.
  */
-const HULL_CLASS_BY_NAME: Readonly<Record<string, string>> = {
-  Tone: "tone",
-  Chikuma: "tone", // Tone class; the two sisters were near-identical at Midway
-  Mogami: "mogami",
-  Mikuma: "mogami", // Mogami class; the derived hull is the only one that flies it
-  Arashi: "kagero",
-  Nowaki: "kagero",
-  "USS Hammann": "hammann",
-  "USS Phelps": "hammann", // Sims-class destroyer; no model supplied, same-team stand-in
-  "USS Balch": "hammann", // Porter-class destroyer; no model supplied, same-team stand-in
-  "USS Northampton": "tone", // Northampton-class heavy cruiser; no model supplied, cruiser stand-in
-  "I-168": "i168",
-  "USS Nautilus": "nautilus",
-};
+const HULL_CLASS_BY_NAME = new Map<string, string>([
+  ["Tone", "tone"],
+  ["Chikuma", "tone"], // Tone class; the two sisters were near-identical at Midway
+  ["Mogami", "mogami"],
+  ["Mikuma", "mogami"], // Mogami class; the derived hull is the only one that flies it
+  ["Arashi", "kagero"],
+  ["Nowaki", "kagero"],
+  ["USS Hammann", "hammann"],
+  ["USS Phelps", "hammann"], // Sims-class destroyer; no model supplied, same-team stand-in
+  ["USS Balch", "hammann"], // Porter-class destroyer; no model supplied, same-team stand-in
+  ["USS Northampton", "tone"], // Northampton-class heavy cruiser; no model supplied, cruiser stand-in
+  ["I-168", "i168"],
+  ["USS Nautilus", "nautilus"],
+]);
 
 /**
  * Same-team hull a ship borrows when it names no class above. This is what keeps a ship the
  * roster adds tomorrow from ever drawing a procedural silhouette: a borrowed real hull of its
  * own kind and team, never a grey box.
  */
-const FALLBACK_HULL_BY_KIND: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  us: { cruiser: "tone", destroyer: "hammann", sub: "nautilus" },
-  jp: { cruiser: "tone", destroyer: "kagero", sub: "i168" },
-};
+const FALLBACK_HULL_BY_KIND = new Map<string, ReadonlyMap<string, string>>([
+  ["us", new Map<string, string>([["cruiser", "tone"], ["destroyer", "hammann"], ["sub", "nautilus"]])],
+  ["jp", new Map<string, string>([["cruiser", "tone"], ["destroyer", "kagero"], ["sub", "i168"]])],
+]);
 
 /**
  * Put one object and everything under it in the water's reflection.
@@ -356,7 +356,7 @@ function staticMeshes(root: T.Object3D, moving: Set<T.Object3D>): T.Mesh[] {
     // airframe stand-in: it is never a static caster.
     if (mesh instanceof T.SkinnedMesh) return;
     if (underMovingRoots(node, moving)) return;
-    if (!(mesh.geometry as T.BufferGeometry | undefined)?.getAttribute("position")) return;
+    if (!(mesh.geometry as T.BufferGeometry | undefined)?.hasAttribute("position")) return;
     out.push(mesh);
   });
   return out;
@@ -365,8 +365,7 @@ function staticMeshes(root: T.Object3D, moving: Set<T.Object3D>): T.Mesh[] {
 /** Mark every caster a mover keeps, so a capture can report movers apart from the carrier's own. */
 function markShadowMovers(root: T.Object3D, moving: Set<T.Object3D>): void {
   root.traverse((node) => {
-    const mesh = node as T.Mesh;
-    if (mesh.isMesh && mesh.castShadow && underMovingRoots(mesh, moving)) mesh.userData.shadowMover = true;
+    if (node instanceof T.Mesh && node.castShadow && underMovingRoots(node, moving)) node.userData.shadowMover = true;
   });
 }
 
@@ -510,7 +509,7 @@ export class WorldView {
   ocean!: ReturnType<typeof createOcean>;
   sea!: T.Mesh;
   crew!: DeckCrew;
-  playerMesh!: T.Group;
+  playerMesh: T.Group | undefined;
   /** Fixed eye point for the crash settle, chosen once at the moment of impact. */
   private wreckEye: T.Vector3 | null = null;
   /** Camera mode to restore when the player leaves the rear-gun station; null when not on the gun. */
@@ -805,7 +804,7 @@ export class WorldView {
   private buildShip(s: IShip, attach = true): T.Group {
     let mesh!: T.Group;
     {
-      const classId = HULL_CLASS_BY_NAME[s.name] ?? FALLBACK_HULL_BY_KIND[s.team as string]?.[s.kind as string];
+      const classId = HULL_CLASS_BY_NAME.get(s.name) ?? FALLBACK_HULL_BY_KIND.get(s.team as string)?.get(s.kind as string);
       if (classId) {
         const detailed = shipModelFor(classId);
         // The class creators name their lead ship; this is the sister actually being built.
@@ -821,7 +820,7 @@ export class WorldView {
         mesh.userData.importedShip = true;
         this.addHullLod(mesh, detailed, classId);
       } else if (s.kind === "carrier") {
-        const model = CARRIER_MODEL[s.name];
+        const model = CARRIER_MODEL.get(s.name);
         const detailed = model ? createCarrier(model.id) : createIjnCarrier(s.name);
         // A carrier floats at its draught like everything else above. The reason it could not
         // before is that its flight deck is the one drawn surface the simulation also stands on:
@@ -949,7 +948,7 @@ export class WorldView {
 
   setAirframe(): void {
     const type = this.battle.player.airframe || "sbd";
-    if (this.playerMesh?.userData.airframe === type) return;
+    if (this.playerMesh && this.playerMesh.userData.airframe === type) return;
     if (this.playerMesh) {
       this.playerMesh.removeFromParent();
       this.forgetFrozen(this.playerMesh);
@@ -1108,8 +1107,8 @@ export class WorldView {
       for (const [id, root] of this.meshes) {
         if (id.startsWith("air-")) continue;
         root.traverse((object) => {
-          const mesh = object as T.Mesh;
-          if (!mesh.isMesh) return;
+          if (!(object instanceof T.Mesh)) return;
+          const mesh = object;
           for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
             if (!material) continue;
             for (const texture of materialTextures(material)) {
@@ -1141,7 +1140,7 @@ export class WorldView {
       compileAsync?: (object: T.Object3D, camera: T.Camera, scene: T.Object3D) => Promise<void>;
     };
     if (typeof renderer.compileAsync !== "function") return;
-    const airframe = this.playerMesh?.userData.airframe as string | undefined;
+    const airframe = this.playerMesh ? (this.playerMesh.userData.airframe as string | undefined) : undefined;
     if (airframe !== undefined && this.warmedAirframes.has(airframe)) return;
     if (airframe !== undefined) this.warmedAirframes.add(airframe);
     const data = this.playerMesh?.userData as
@@ -1180,7 +1179,7 @@ export class WorldView {
     if (typeof renderer.compileAsync !== "function") return;
     const meshes: T.Mesh[] = [];
     root.traverse((object) => {
-      if ((object as T.Mesh).isMesh === true) meshes.push(object as T.Mesh);
+      if (object instanceof T.Mesh) meshes.push(object);
     });
     const compileScope = async (target: T.Object3D, includeAncestors: boolean): Promise<void> => {
       const hidden: T.Object3D[] = [];
@@ -1692,7 +1691,7 @@ export class WorldView {
       live.add(a.id);
       const range = distance2(a, p);
       let m = this.meshes.get(a.id) as T.Group | undefined;
-      const want = this.wantsDetail(a, range, m?.userData.detailed === true, detailed);
+      const want = this.wantsDetail(a, range, (m ? m.userData.detailed === true : false), detailed);
       // The loan is a budget flag, not a level of detail: both levels draw the same real airframe
       // and the merged stand-in is chosen by the pixel gate below, not by the loan. Rebuilding the
       // mesh on every range crossing re-ran the airframe's geometry builders (`makeDevastator`'s
@@ -1780,27 +1779,27 @@ export class WorldView {
     const homeMesh = homeShip ? (this.meshes.get(homeShip.id) as T.Object3D | undefined) : undefined;
     const wheelsDown = briefing || p.mode === "deck" || p.mode === "arrest" || p.mode === "service";
     if (wheelsDown && homeMesh) {
-      if (this.playerMesh.parent !== homeMesh) homeMesh.add(this.playerMesh);
+      if (this.playerMesh!.parent !== homeMesh) homeMesh.add(this.playerMesh!);
       const local = localPoint(p, homeShip);
-      this.playerMesh.position.set(local.right, p.y - homeShip.y, briefing ? 15 : -local.forward);
-      this.playerMesh.rotation.set(p.pitch, 0, 0, "YXZ");
+      this.playerMesh!.position.set(local.right, p.y - homeShip.y, briefing ? 15 : -local.forward);
+      this.playerMesh!.rotation.set(p.pitch, 0, 0, "YXZ");
     } else {
-      if (this.playerMesh.parent !== this.scene) this.scene.add(this.playerMesh);
-      this.playerMesh.position.set(p.x, p.y, p.z);
-      if (p.attitude) this.playerMesh.quaternion.set(p.attitude.x, p.attitude.y, p.attitude.z, p.attitude.w);
-      else this.playerMesh.rotation.set(p.pitch, -p.heading, p.roll, "YXZ");
+      if (this.playerMesh!.parent !== this.scene) this.scene.add(this.playerMesh!);
+      this.playerMesh!.position.set(p.x, p.y, p.z);
+      if (p.attitude) this.playerMesh!.quaternion.set(p.attitude.x, p.attitude.y, p.attitude.z, p.attitude.w);
+      else this.playerMesh!.rotation.set(p.pitch, -p.heading, p.roll, "YXZ");
     }
     const pl0 = performance.now();
-    if (this.playerMesh.userData.devastator) animateDevastator(this.playerMesh, p, dt);
-    else if (this.playerMesh.userData.animatedAirframe) animateImportedAirframe(this.playerMesh, p, dt);
-    else animateDouglas(this.playerMesh, p, dt);
+    if (this.playerMesh!.userData.devastator) animateDevastator(this.playerMesh!, p, dt);
+    else if (this.playerMesh!.userData.animatedAirframe) animateImportedAirframe(this.playerMesh!, p, dt);
+    else animateDouglas(this.playerMesh!, p, dt);
     this.updateTimes["player:anim"] = performance.now() - pl0;
     const pl1 = performance.now();
-    updateDamageVisuals(this.playerMesh, p);
+    updateDamageVisuals(this.playerMesh!, p);
     this.updateTimes["player:damage"] = performance.now() - pl1;
     // The wreck is under the splash from the moment it hits: the airframe goes with the impact,
     // not two seconds later when the report opens.
-    this.playerMesh.visible = b.status !== "lost" && p.mode !== "wreck" && p.mode !== "downed";
+    this.playerMesh!.visible = b.status !== "lost" && p.mode !== "wreck" && p.mode !== "downed";
     this.updateTimes.player = performance.now() - t;
     t = performance.now();
     this.updateProjectiles();
@@ -1840,8 +1839,8 @@ export class WorldView {
     t = performance.now();
     // Keep the shadow camera's mask carrying the proxy bit even if the main camera's mask moves.
     this.sun.shadow.camera.layers.mask = this.camera.layers.mask | (1 << SHADOW_PROXY_LAYER);
-    this.sun.position.copy(this.sunDir).multiplyScalar(500).add(this.playerMesh.getWorldPosition(this.tmp));
-    this.sun.target.position.copy(this.playerMesh.getWorldPosition(this.tmp));
+    this.sun.position.copy(this.sunDir).multiplyScalar(500).add(this.playerMesh!.getWorldPosition(this.tmp));
+    this.sun.target.position.copy(this.playerMesh!.getWorldPosition(this.tmp));
     this.updateTimes.sun = performance.now() - t;
   }
 
@@ -1890,7 +1889,7 @@ export class WorldView {
     }
     this.wreckEye = null;
     if (briefing) {
-      const focus = this.playerMesh.getWorldPosition(this.tmp);
+      const focus = this.playerMesh!.getWorldPosition(this.tmp);
       this.targetCamera.set(focus.x + 17 + Math.sin(time * 0.055) * 2, focus.y + 6.5, focus.z + 21);
       this.look.set(focus.x - 5, focus.y - 0.1, focus.z - 4);
       this.camera.fov = 49;
@@ -1902,9 +1901,9 @@ export class WorldView {
       // scale, pivot and ballistics are untouched. Still inside the open rear station. The 0.32 m
       // offset and 72° lens hold the externally-scaled gun low in frame and cut the extreme
       // foreshortening on the breech boxes without changing the aim direction.
-      const eye = this.playerMesh.userData.gunnerEye as T.Vector3 | undefined;
+      const eye = this.playerMesh!.userData.gunnerEye as T.Vector3 | undefined;
       if (eye) this.targetCamera.set(eye.x, eye.y + 0.03, eye.z - 0.32);
-      this.playerMesh.localToWorld(this.targetCamera);
+      this.playerMesh!.localToWorld(this.targetCamera);
       // The sight and the camera are one ray: the sim's own aim, off the airframe's real attitude,
       // so a banked or pitched aircraft keeps the eye, the gun pivot and the bullet agreeing.
       const dir = this.battle.gunnerAim();
@@ -1920,13 +1919,13 @@ export class WorldView {
       this.camera.fov = 65;
     } else if (this.cameraMode === 1) {
       cockpit = true;
-      if (this.playerMesh.userData.cockpit) this.targetCamera.copy(this.playerMesh.userData.cockpit);
+      if (this.playerMesh!.userData.cockpit) this.targetCamera.copy(this.playerMesh!.userData.cockpit);
       else this.targetCamera.set(0, 1.235, -0.57);
       // `localToWorld` calls `updateWorldMatrix(true, false)`: it refreshes this object's ancestor
       // chain and its own world matrix, which is all the eye point needs. The recursive
       // `updateMatrixWorld(true)` that used to precede it additionally walked every instrument,
       // fastener and control in the cockpit — several hundred transforms — to place one point.
-      this.playerMesh.localToWorld(this.targetCamera);
+      this.playerMesh!.localToWorld(this.targetCamera);
       if (!this.lookActive) {
         this.lookYaw *= Math.exp(-dt * 7);
         this.lookPitch *= Math.exp(-dt * 7);
@@ -1983,13 +1982,13 @@ export class WorldView {
       this.look.set(p.x + f.x * lead, p.y + f.y * lead + (onDeck ? 1.2 : 1.5), p.z + f.z * lead);
       this.camera.fov = overhead ? 64 : wide ? 60 : 56;
     }
-    if (this.playerMesh.userData.crew) this.playerMesh.userData.crew[0].visible = !cockpit;
+    if (this.playerMesh!.userData.crew) this.playerMesh!.userData.crew[0].visible = !cockpit;
     // The player's own gunner figure is hidden only in his first-person station; the pilot and
     // chase views show the crew exactly as before.
-    if (this.playerMesh.userData.gunner) (this.playerMesh.userData.gunner as T.Object3D).visible = !gunnerView;
+    if (this.playerMesh!.userData.gunner) (this.playerMesh!.userData.gunner as T.Object3D).visible = !gunnerView;
     // One mapping for the gun's one pivot, in every view: the station aims it, and leaving the gun
     // returns it to its rest barrel instead of freezing where the player let go.
-    const rearGun = this.playerMesh.userData.rearGun as T.Object3D | undefined;
+    const rearGun = this.playerMesh!.userData.rearGun as T.Object3D | undefined;
     if (rearGun) {
       // The supplied exterior gun yields its place to the first-person twin in the rear station;
       // every other view (pilot, chase, external) draws it exactly as before.
@@ -2005,7 +2004,7 @@ export class WorldView {
     }
     // The player's first-person rear station: shell and visible twin gun show only while the gun
     // owns the view, and the gun pivot rides the same sim euler the rounds leave from.
-    const rearStation = gunnerView ? this.ensureRearStation() : (this.playerMesh.userData.rearStation as RearStation | null | undefined) ?? undefined;
+    const rearStation = gunnerView ? this.ensureRearStation() : (this.playerMesh!.userData.rearStation as RearStation | null | undefined) ?? undefined;
     if (rearStation) {
       rearStation.shell.visible = gunnerView;
       rearStation.pivot.visible = gunnerView;
@@ -2024,9 +2023,9 @@ export class WorldView {
     }
     // The detailed interior and the supplied canopy shell are alternatives: show the interior in
     // the pilot view, the exterior canopy every other time the rear station is not inside it.
-    if (this.playerMesh.userData.cockpitInterior) this.playerMesh.userData.cockpitInterior.visible = cockpit;
-    if (this.playerMesh.userData.cockpitShell)
-      for (const shell of this.playerMesh.userData.cockpitShell) shell.visible = !cockpit && !gunnerView;
+    if (this.playerMesh!.userData.cockpitInterior) this.playerMesh!.userData.cockpitInterior.visible = cockpit;
+    if (this.playerMesh!.userData.cockpitShell)
+      for (const shell of this.playerMesh!.userData.cockpitShell) shell.visible = !cockpit && !gunnerView;
     // The look of the page is the shell's business, not the renderer's: `Midway` publishes this
     // through `shell.cockpitView`, so the native build has no DOM call to make.
     this.cockpitView = cockpit;
@@ -2471,9 +2470,9 @@ export class WorldView {
       (mesh.material as T.Material).dispose();
     }
     for (const branch of (group.userData.owned ?? []) as T.Object3D[])
-      branch.traverse((o) => (o as T.Mesh).geometry?.dispose());
+      branch.traverse((o) => drawableParts(o)?.geometry?.dispose());
     const torpedo = group.userData.torpedoLoad as T.Object3D | undefined;
-    torpedo?.traverse((o) => (o as T.Mesh).geometry?.dispose());
+    torpedo?.traverse((o) => drawableParts(o)?.geometry?.dispose());
     (group.userData.cockpitRig as { dispose?: () => void } | undefined)?.dispose?.();
     (group.userData.rearStation as RearStation | undefined)?.dispose?.();
     // The Devastator's own parts are given back by `disposeDevastator` in `releaseAircraft`
@@ -2482,8 +2481,7 @@ export class WorldView {
       return;
     group.traverse((o) => {
       if (o.userData.importedAircraft || o.userData.importedShip) return;
-      const mesh = o as T.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
+      drawableParts(o)?.geometry?.dispose();
     });
   }
 }

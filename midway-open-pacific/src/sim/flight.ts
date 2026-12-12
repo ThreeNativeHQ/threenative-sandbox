@@ -13,7 +13,7 @@ import {
   gearClearance,
   setAttitude,
 } from "@threenative/core";
-import type { IAircraftAirframe, IFlightControls, IFlightDeck, IFlightModifiers, IFlightState } from "@threenative/core";
+import type { IAircraftAirframe, IFlightControls, IFlightModifiers, IFlightState } from "@threenative/core";
 import { damageModifiers } from "./damage.js";
 import type { IAircraft } from "./entities.js";
 import { angleDelta, bearing, clamp, distance2, forward } from "./math.js";
@@ -151,7 +151,8 @@ const AIRFRAMES: Record<string, IAircraftAirframe> = Object.freeze({
 });
 
 export function airframeFor(id: string | undefined): IAircraftAirframe {
-  return AIRFRAMES[id ?? "sbd"] ?? AIRFRAMES.sbd;
+  const key = id ?? "sbd";
+  return key in AIRFRAMES ? AIRFRAMES[key] : AIRFRAMES.sbd;
 }
 
 /**
@@ -168,6 +169,14 @@ export class AircraftFlight {
   readonly state: IAircraft;
   wind: { x: number; y: number; z: number } = { ...SEA_WIND };
   #model: FlightModel<IAircraft>;
+  readonly #deck: { x: number; z: number; heading: number; speed: number; length: number; width: number } = {
+    x: 0,
+    z: 0,
+    heading: 0,
+    speed: 0,
+    length: 0,
+    width: 0,
+  };
   #airframeId: string;
   #deckHeight: number;
 
@@ -232,7 +241,16 @@ export class AircraftFlight {
     dt: number,
     controls: IFlightControls,
   ): "liftoff" | "overrun" | null {
-    return this.#model.stepDeck(deck as IFlightDeck, dt, controls, damageModifiers(this.state));
+    // IFlightDeck requires the corridor. A deck without one never overruns: an infinite corridor
+    // keeps the comparisons false, as the NaN of an absent field did.
+    const frame = this.#deck;
+    frame.x = deck.x;
+    frame.z = deck.z;
+    frame.heading = deck.heading;
+    frame.speed = deck.speed;
+    frame.length = deck.length ?? Number.POSITIVE_INFINITY;
+    frame.width = deck.width ?? Number.POSITIVE_INFINITY;
+    return this.#model.stepDeck(frame, dt, controls, damageModifiers(this.state));
   }
 }
 

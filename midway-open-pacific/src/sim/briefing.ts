@@ -82,7 +82,7 @@ function shipOf(world: IBriefingWorld, id: string | null): IShip | null {
 
 function targetOption(assignment: Assignment, c: IBriefingContact): BriefingOption {
   const targetKind = contactKind(c);
-  const word = c.name ?? HULL_WORD[targetKind] ?? targetKind;
+  const word = c.name ?? (targetKind in HULL_WORD ? HULL_WORD[targetKind] : targetKind);
   return {
     kind: assignment,
     targetKind,

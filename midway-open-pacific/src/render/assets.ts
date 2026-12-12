@@ -21,6 +21,18 @@ export function mat(color: number, opts: IMatOptions = {}): THREE.MeshStandardMa
 }
 
 /**
+ * The geometry and materials a drawable node owns: three's Mesh, Line and Points carry both; any
+ * other node carries neither. Teardown reads them through this, never through a cast to `Mesh`.
+ */
+export function drawableParts(o: THREE.Object3D): { geometry: THREE.BufferGeometry; materials: THREE.Material[] } | null {
+  const list = (m: THREE.Material | THREE.Material[]): THREE.Material[] => (Array.isArray(m) ? m : [m]);
+  if (o instanceof THREE.Mesh) return { geometry: o.geometry, materials: list(o.material) };
+  if (o instanceof THREE.Line) return { geometry: o.geometry, materials: list(o.material) };
+  if (o instanceof THREE.Points) return { geometry: o.geometry, materials: list(o.material) };
+  return null;
+}
+
+/**
  * Every texture a glTF material of this game can carry. The game's models use the base colour, normal,
  * metal-rough, bump and specular maps, plus the unlit base colour; the list names the slots the loader
  * fills, in place of walking every property of the material.
@@ -161,8 +173,8 @@ export function consolidate(group: THREE.Object3D): THREE.Group {
     { material: THREE.Material; parts: IMergePart[]; temps: THREE.BufferGeometry[] }
   >();
   group.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh) return;
+    if (!(o instanceof THREE.Mesh)) return;
+    const mesh = o;
     const material = mesh.material as THREE.Material;
     let b = batches.get(material.uuid);
     if (!b) {
@@ -173,7 +185,7 @@ export function consolidate(group: THREE.Object3D): THREE.Group {
     // decision made here on the way in rather than something the engine invents. The zero-uv copy
     // is ours to release after the merge; `mergeParts` clones again and never touches the input.
     let geometry = mesh.geometry;
-    if (!geometry.getAttribute("uv")) {
+    if (!geometry.hasAttribute("uv")) {
       const uv = new THREE.Float32BufferAttribute(geometry.getAttribute("position").count * 2, 2);
       geometry = mesh.geometry.clone().setAttribute("uv", uv);
       b.temps.push(geometry);
@@ -220,7 +232,7 @@ function roundel(team: string): THREE.Texture {
 const roundelM: Record<string, THREE.MeshBasicMaterial> = {};
 /** Shared national-insignia decal material: Midway-era US star-in-circle, no bars. */
 export function emblem(team: string): THREE.MeshBasicMaterial {
-  if (!roundelM[team]) roundelM[team] = new THREE.MeshBasicMaterial({ map: roundel(team), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  if (!(team in roundelM)) roundelM[team] = new THREE.MeshBasicMaterial({ map: roundel(team), transparent: true, depthWrite: false, side: THREE.DoubleSide });
   return roundelM[team];
 }
 

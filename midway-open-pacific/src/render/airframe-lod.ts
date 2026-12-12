@@ -117,7 +117,7 @@ class LodBuild {
       // full-detail path, which the caller hides when it shows the merge.
       if (node instanceof T.SkinnedMesh) return;
       const geometry = node.geometry as T.BufferGeometry | undefined;
-      if (!geometry?.getAttribute("position")) return;
+      if (!geometry?.hasAttribute("position")) return;
       if (Array.isArray(node.material)) return;
       const triangles = geometry.index ? geometry.index.count / 3 : geometry.getAttribute("position").count / 3;
       if (triangles > heaviest) {
@@ -140,8 +140,8 @@ class LodBuild {
       const plain = geometry.index ? geometry.toNonIndexed() : geometry.clone();
       for (const name of Object.keys(plain.attributes))
         if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);
-      if (!plain.getAttribute("normal")) plain.computeVertexNormals();
-      if (!plain.getAttribute("uv")) {
+      if (!plain.hasAttribute("normal")) plain.computeVertexNormals();
+      if (!plain.hasAttribute("uv")) {
         const count = plain.getAttribute("position").count;
         plain.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(count * 2), 2));
       }
@@ -223,18 +223,19 @@ function averageColour(material: T.Material): T.Color {
 }
 
 interface IMeanRenderer {
-  render(scene: T.Object3D, camera: T.Camera): void;
-  getRenderTarget(): unknown;
-  setRenderTarget(target: unknown): void;
-  readRenderTargetPixelsAsync?(target: unknown, x: number, y: number, w: number, h: number): Promise<ArrayLike<number>>;
+  render?: (scene: T.Object3D, camera: T.Camera) => void;
+  getRenderTarget?: () => T.RenderTarget | null;
+  setRenderTarget?: (target: T.RenderTarget | null) => void;
+  /** An RGBA8 target reads back as bytes. */
+  readRenderTargetPixelsAsync?: (target: T.RenderTarget, x: number, y: number, w: number, h: number) => Promise<Uint8Array>;
 }
 
-let meanRenderer: IMeanRenderer | undefined;
+let meanRenderer: T.WebGLRenderer | undefined;
 const gpuMeans = new WeakMap<T.Texture, Promise<T.Color | null>>();
 
 /** The renderer `paintFromGpu` draws with. The owned engine keeps no CPU pixels to average. */
-export function setStandInRenderer(renderer: unknown): void {
-  meanRenderer = renderer as IMeanRenderer;
+export function setStandInRenderer(renderer: T.WebGLRenderer): void {
+  meanRenderer = renderer;
 }
 
 /**
@@ -259,23 +260,24 @@ function paintFromGpu(source: T.Material, standIn: T.MeshStandardMaterial): void
 }
 
 async function gpuMean(map: T.Texture): Promise<T.Color | null> {
-  const renderer = meanRenderer;
-  if (!renderer?.readRenderTargetPixelsAsync) return null;
+  if (!meanRenderer) return null;
+  const renderer = meanRenderer as unknown as IMeanRenderer;
+  if (!renderer.readRenderTargetPixelsAsync || !renderer.getRenderTarget || !renderer.setRenderTarget || !renderer.render) return null;
   const target = new T.RenderTarget(1, 1, { depthBuffer: false });
   target.texture.colorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map, toneMapped: false }));
   scene.add(quad);
-  const previous = renderer.getRenderTarget();
+  const previous = renderer.getRenderTarget!();
   try {
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
+    renderer.setRenderTarget!(target);
+    renderer.render!(scene, camera);
   } finally {
-    renderer.setRenderTarget(previous);
+    renderer.setRenderTarget!(previous);
   }
   try {
-    const pixel = await renderer.readRenderTargetPixelsAsync(target, 0, 0, 1, 1);
+    const pixel = await renderer.readRenderTargetPixelsAsync!(target, 0, 0, 1, 1);
     return new T.Color(pixel[0]! / 255, pixel[1]! / 255, pixel[2]! / 255).convertSRGBToLinear();
   } finally {
     quad.geometry.dispose();
@@ -285,9 +287,11 @@ async function gpuMean(map: T.Texture): Promise<T.Color | null> {
 }
 
 function sampleAverage(texture: T.Texture): T.Color | null {
-  const image = texture.image as CanvasImageSource | undefined;
-  if (!image || typeof document === "undefined") return null;
+  if (typeof document === "undefined") return null;
   try {
+    // An image this platform cannot draw throws here or at drawImage, and reads as null either way.
+    const image = texture.image as CanvasImageSource | undefined;
+    if (!image) return null;
     const canvas = document.createElement("canvas");
     canvas.width = 8;
     canvas.height = 8;

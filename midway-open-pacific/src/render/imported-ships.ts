@@ -136,9 +136,8 @@ const SHIP_MODELS: Record<string, () => T.Group> = {
 };
 
 export function shipModelFor(classId: string): T.Group {
-  const create = SHIP_MODELS[classId];
-  if (!create) throw new UnknownShipClassError(classId);
-  return create();
+  if (!(classId in SHIP_MODELS)) throw new UnknownShipClassError(classId);
+  return SHIP_MODELS[classId]();
 }
 
 /** One B-25 detached from the nine identical aircraft on Hornet; original detail retained. */

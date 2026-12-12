@@ -380,7 +380,7 @@ export class CombatParticles {
       count += 1;
     }
     b.geometry.instanceCount = count;
-    for (const a of Object.values(b.geometry.attributes) as T.InstancedBufferAttribute[]) if (a.isInstancedBufferAttribute) a.needsUpdate = true;
+    for (const a of Object.values(b.geometry.attributes)) if (a instanceof T.InstancedBufferAttribute) a.needsUpdate = true;
   }
 
   reset(): void {

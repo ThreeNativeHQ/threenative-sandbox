@@ -225,9 +225,8 @@ export class UnknownShipClassError extends Error {
 }
 
 export function shipClass(classId: string): ShipClass {
-  const found = SHIP_CLASSES[classId];
-  if (!found) throw new UnknownShipClassError(classId);
-  return found;
+  if (!(classId in SHIP_CLASSES)) throw new UnknownShipClassError(classId);
+  return SHIP_CLASSES[classId];
 }
 
 export function modelUrl(modelId: string): string {

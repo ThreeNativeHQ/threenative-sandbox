@@ -1029,8 +1029,7 @@ export function* cockpitInteriorSteps(m: CockpitMaterials): Generator<number, Co
     // the live attitude face (created per interior) are owned here.
     const geos = new Set<T.BufferGeometry>();
     root.traverse((o) => {
-      const mesh = o as T.Mesh;
-      if (mesh.isMesh) geos.add(mesh.geometry);
+      if (o instanceof T.Mesh) geos.add(o.geometry);
     });
     for (const geo of geos) geo.dispose();
     // The two baked horizon faces are session-cached textures like every other image here, shared
@@ -1058,9 +1057,9 @@ function createGeometryTools(Tg: typeof T, materials: CockpitMaterials, root: T.
   const parts: Record<string, T.Group> = {};
   const bolts: Array<{ p: T.Vector3; n: T.Vector3; size: number; angle: number }> = [];
   let current: T.Group | null = null;
-  const V = (p: Point) => ((p as T.Vector3)?.isVector3 ? (p as T.Vector3).clone() : new Tg.Vector3((p as number[])[0], (p as number[])[1], (p as number[])[2]));
+  const V = (p: Point) => (Array.isArray(p) ? new Tg.Vector3(p[0], p[1], p[2]) : p.clone());
   function part(name: string) {
-    if (!parts[name]) {
+    if (!(name in parts)) {
       parts[name] = new Tg.Group();
       parts[name].name = name;
       root.add(parts[name]);

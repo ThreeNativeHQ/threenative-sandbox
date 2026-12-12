@@ -655,7 +655,7 @@ const SUPERSTRUCTURE_TOP = 9;
  */
 export function shipGeometry(name: string, kind: string): IHull & IDeck {
   const sub = kind === "sub";
-  const hull = HULLS[name] ?? { hullLength: sub ? 92 : 112, hullBeam: sub ? 9 : 13, draught: sub ? 4.6 : 4.5 };
+  const hull = name in HULLS ? HULLS[name] : { hullLength: sub ? 92 : 112, hullBeam: sub ? 9 : 13, draught: sub ? 4.6 : 4.5 };
   // No flight deck, so nothing overhangs: the damage volume is one box of the hull's own beam.
   if (kind !== "carrier")
     return { ...hull, deckLength: 0, deckWidth: 0, deckHeight: SUPERSTRUCTURE_TOP, deckBeam: hull.hullBeam, deckOffset: 0 };

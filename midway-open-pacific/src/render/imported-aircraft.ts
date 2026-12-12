@@ -8,7 +8,7 @@
 import { AnimationPlayer, addInSlices, type ICtx, softCircleDataTexture } from "@threenative/core";
 import * as T from "three";
 import type { WebGPURenderer } from "three/webgpu";
-import { mat, materialTextures, rod } from "./assets.js";
+import { drawableParts, mat, materialTextures, rod } from "./assets.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import {
   AIRCREW_GUN_URL,
@@ -101,7 +101,7 @@ const instances = new WeakMap<
     /** The frame trimmed to match the pane cut, when the supplied model separates it. */
     canopyFrameGeometry?: T.BufferGeometry;
     blades: T.Object3D[];
-    blur: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>;
+    blur: T.Mesh;
     instrumentRoot: T.Group;
     interior: CockpitInterior | undefined;
     actions: Map<string, T.AnimationAction>;
@@ -241,8 +241,8 @@ const REAR_OPEN_Z = -1.21;
 function openCanopyAft(mesh: T.Mesh, aftOf: number): T.BufferGeometry {
   const source = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
   const position = source.getAttribute("position");
-  const normal = source.getAttribute("normal");
-  const uv = source.getAttribute("uv");
+  const normal = source.hasAttribute("normal") ? source.getAttribute("normal") : undefined;
+  const uv = source.hasAttribute("uv") ? source.getAttribute("uv") : undefined;
   const toRoot = mesh.matrixWorld;
   const probe = new T.Vector3();
   interface Cut {
@@ -386,7 +386,7 @@ export function createDouglas(withCockpit = false): T.Group {
       bladeRadius = Math.max(bladeRadius, Math.hypot(vertex.x, vertex.y));
     }
   }
-  const blur = new T.Mesh(
+  const blur = new T.Mesh<T.BufferGeometry, T.Material | T.Material[]>(
     new T.PlaneGeometry(bladeRadius * 2, bladeRadius * 2),
     new T.MeshBasicMaterial({
       map: softCircleDataTexture(64, 0.8),
@@ -561,8 +561,8 @@ export function disposeDouglas(root: T.Group): void {
   instance.canopyGeometry.dispose();
   instance.canopyFrameGeometry?.dispose();
   instance.blur.geometry.dispose();
-  instance.blur.material.map?.dispose();
-  instance.blur.material.dispose();
+  (instance.blur.material as T.MeshBasicMaterial).map?.dispose();
+  (instance.blur.material as T.MeshBasicMaterial).dispose();
   instance.interior?.dispose();
   instance.instrumentRoot.traverse((node) => {
     if (!(node instanceof T.Mesh)) return;
@@ -665,7 +665,7 @@ export function createAirframe(id: AirframeId, detail: "hero" | "ai", animated =
   const span = new T.Box3().setFromObject(propeller).getSize(new T.Vector3());
   const radius = Math.max(span.x, span.y) / 2;
   if (!(radius > 0)) throw new Error(`${airframe.name} propeller has no measurable diameter.`);
-  const blur = new T.Mesh(
+  const blur = new T.Mesh<T.BufferGeometry, T.Material | T.Material[]>(
     new T.PlaneGeometry(radius * 2, radius * 2),
     new T.MeshBasicMaterial({
       map: softCircleDataTexture(64, 0.8),
@@ -754,14 +754,12 @@ export function spinPropeller(group: T.Group, rpmNormalised: number, dt: number)
   const angle = ((group.userData.propAngle as number | undefined) ?? 0) + dt * rpm * PROP_RATE;
   group.userData.propAngle = angle % TAU;
   propeller.rotation.z = group.userData.propAngle as number;
-  const blur = group.userData.propBlur as
-    | T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
-    | undefined;
+  const blur = group.userData.propBlur as T.Mesh | undefined;
   // Only an airframe that owns a blur disc may hide its blades; the rest would just vanish.
   if (!blur) return;
   propeller.visible = rpm < 0.38;
   blur.visible = rpm > 0.15;
-  blur.material.opacity = Math.min(1, rpm * 2.5);
+  (blur.material as T.MeshBasicMaterial).opacity = Math.min(1, rpm * 2.5);
 }
 
 /**
@@ -817,11 +815,11 @@ export function animateImportedAirframe(
   // `recovery.ts` actually gates an arrestment on.
   if (rig.hook) rig.hook.rotation.x = T.MathUtils.clamp(p.gearPos ?? 1, 0, 1) * 0.42;
   hold("flaps.deploy", p.flapPos ?? 0);
-  const blur = root.userData.propBlur as T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial> | undefined;
+  const blur = root.userData.propBlur as T.Mesh | undefined;
   if (blur) {
     root.userData.propeller!.visible = rpm < 0.38;
     blur.visible = rpm > 0.15;
-    blur.material.opacity = Math.min(1, rpm * 2.5);
+    (blur.material as T.MeshBasicMaterial).opacity = Math.min(1, rpm * 2.5);
   }
   if (rig.torpedo) rig.torpedo.visible = (p.torpedo ?? 0) > 0;
   rig.interior?.update(p);
@@ -868,16 +866,14 @@ export function disposeAirframe(group: T.Group): void {
     const mixerRoot = rig.mixer.getRoot();
     if (mixerRoot) rig.mixer.uncacheRoot(mixerRoot);
     rig.interior?.dispose();
-    rig.torpedo?.traverse((node) => (node as T.Mesh).geometry?.dispose());
+    rig.torpedo?.traverse((node) => drawableParts(node)?.geometry?.dispose());
     animatedImports.delete(group);
   }
-  const blur = group.userData.propBlur as
-    | T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
-    | undefined;
+  const blur = group.userData.propBlur as T.Mesh | undefined;
   if (!blur) return;
   blur.geometry.dispose();
-  blur.material.map?.dispose();
-  blur.material.dispose();
+  (blur.material as T.MeshBasicMaterial).map?.dispose();
+  (blur.material as T.MeshBasicMaterial).dispose();
   blur.removeFromParent();
   delete group.userData.propBlur;
 }
