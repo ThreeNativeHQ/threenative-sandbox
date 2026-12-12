@@ -222,7 +222,12 @@ export class Battle {
   /** One round from t at the mark: a report and flash for the renderer, then a hit or a strike in the dirt beside it. */
   shoot(t, mark, burst) {
     const time = this.time
-    if (!mark || mark !== t.target || mark.down || t.low || !this.clear(t,mark,1.4)) return
+    if (!mark || mark !== t.target || mark.down || t.low) return
+    if (!this.clear(t, mark, 1.4)) {
+      t.target = undefined
+      t.sighted = time
+      return
+    }
     if (time - t.shotAt < (burst ? BURST : RIFLE)) return
     const d = Math.hypot(mark.x - t.x, mark.z - t.z)
     if (d >= RANGE || time-t.sighted < reaction(d) || Math.cos(Math.atan2(t.x-mark.x,t.z-mark.z)-t.yaw) <= .998) return

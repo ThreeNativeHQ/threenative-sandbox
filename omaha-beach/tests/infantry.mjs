@@ -111,14 +111,27 @@ test('defenders leave their original patrol for a protected seawall firing posit
 
 test('direct fire cannot bypass acquisition or fire on a stale sighting', () => {
   const { r, b, t } = range()
+  let hits = 0
+  b.rand = () => 0
+  r.blast = () => hits++
+  function fireAt(time, expected) {
+    b.time = time
+    b.shoot(t, r, true)
+    assert.equal(b.events.filter((e) => e.kind === 'rifle').length, expected, 'rifle reports at ' + time)
+    assert.equal(b.fresh.length, expected, 'fresh reports at ' + time)
+    assert.equal(hits, expected, 'player hits at ' + time)
+  }
+
   b.acquire(t)
-  b.shoot(t, r, true)
-  assert.equal(b.fresh.length, 0)
-  b.time = 0.6
-  b.shoot(t, r, true)
-  assert.equal(b.fresh.length, 1)
-  b.time = 1
+  fireAt(0, 0)
+  fireAt(0.6, 1)
   r.ground = (_, z) => (Math.abs(z + 35) < 1 ? 3 : 0)
-  b.shoot(t, r, true)
-  assert.equal(b.fresh.length, 1)
+  fireAt(1, 1)
+  r.ground = () => 0
+  fireAt(2, 1) // Direct call before any fresh acquisition.
+  assert.equal(t.target, undefined)
+  assert.equal(b.acquire(t), undefined)
+  assert.equal(t.sighted, 2)
+  fireAt(2.499, 1)
+  fireAt(2.501, 2)
 })
