@@ -177,16 +177,16 @@ export function createViewmodel(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolat
     phase += dt * (7 + run * 2.4 - surf * 1.6)
     const blend = (a: number, b: number) => MathUtils.lerp(a, b, focus)
     const kick = shotAge < 0.3 ? Math.exp(-16 * shotAge) * Math.cos(23 * shotAge) : 0
-    // Hip fitted to the reference frame at the game's 68° lens, then hand-tuned; aim is solved so the rear ring and front post tip sit on the bullet ray.
+    // Hip fitted to the reference frame at the game's 68° lens, then hand-tuned; aim is solved so the rear aperture centre (-0.015, 0.0835, 0.352) and the front post tip sit on the bullet ray.
     carry.rotation.set(
-      blend(0.0735 - surf * 0.005 - run * 0.03, -0.0137) + kick * blend(0.064, 0.034),
-      blend(-0.0552 + run * 0.095, -0.0109),
+      blend(0.0735 - surf * 0.005 - run * 0.03, -0.0049) + kick * blend(0.064, 0.034),
+      blend(-0.0552 + run * 0.095, 0.0001),
       blend(0.0663 - run * 0.075, 0),
       'YXZ',
     )
     carry.position.set(
-      blend(0.1345, 0.0037),
-      blend(-0.0648 + surf * 0.001, -0.038) - 0.53 * lean,
+      blend(0.1345, 0.0074),
+      blend(-0.0648 + surf * 0.001, -0.0419) - 0.53 * lean,
       blend(-0.263 + run * 0.012, -0.29) + kick * blend(0.045, 0.026),
     )
     const heat = Math.max(0, 1 - shotAge / 0.065) ** 2
