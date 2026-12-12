@@ -463,8 +463,8 @@ export async function inland(
   const tiles = (map: T.Texture) => texture(map, slateUV).grad(dFdx(pitch), dFdy(pitch))
   const slateTone = tiles(slateMap).rgb
   // Fade soot across intact courses, with an irregular edge around each breach.
-  const char = nearest(damaged.map(([x,z]) => [x - 1.6, z + 1.34]))
-    .add(slateTone.r.mul(2.4)).smoothstep(1.85, 4.1)
+  const fromFire = nearest(damaged.map(([x,z]) => [x - 1.6, z + 1.34]))
+  const char = fromFire.add(slateTone.r.mul(2.4)).smoothstep(1.85, 4.1)
   shingles.colorNode = slateTone.mul(slateTone.r.mul(2.1).add(0.73)).mul(char.mul(0.97).add(0.03))
   shingles.normalNode = normalMap(tiles(slateN), vec2(1.3))
   shingles.roughnessNode = mix(1, slateTone.r.smoothstep(0.035, 0.19).mul(-0.16).add(0.89), char)
@@ -645,7 +645,11 @@ export async function inland(
   finishes.set(breach, embers)
   // Light reflected through the broken windows falls on the scattered rafters and lime.
   const firelight = vec3(1,0.38,0.12).mul(flicker).mul(fromBay.smoothstep(0,3.8).oneMinus())
+  // Bounce from the exposed loft fades across the first intact slate courses.
+  const loft = vec3(0.58, 0.125, 0.021).mul(flicker).mul(fromFire.smoothstep(0.32, 2.7).oneMinus().pow2())
+  shingles.emissiveNode = loft.mul(slateTone.r.mul(1.75).add(0.32)).mul(n.y.abs().mul(-0.71).add(1))
   boards.emissiveNode = firelight.mul(boards.colorNode).mul(0.18)
+    .add(loft.mul(p.y.smoothstep(25.5, 27)).mul(boards.colorNode.r.mul(3).add(0.12)))
   masonry.emissiveNode = firelight.mul(masonry.colorNode).mul(0.21)
   // Gather the linen at the tie, leaving the hem free to flare over the sill.
   const panel = new T.PlaneGeometry(1, 1, 24, 10)

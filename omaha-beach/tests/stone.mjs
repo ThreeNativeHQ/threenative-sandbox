@@ -391,6 +391,33 @@ test('hidden village details skip culling work until the bluff clears', () => {
   assert.equal(mesh.visible, true)
 })
 
+test('roof flames and smoke follow streamed village visibility', async t => {
+  const server = await createServer({
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  t.mock.method(T.TextureLoader.prototype, 'loadAsync', async () => new T.Texture())
+  const { planVillage, roofFires } = await server.ssrLoadModule('/src/inland.ts')
+  const { effects } = await server.ssrLoadModule('/src/effects.ts')
+  const { Battle } = await server.ssrLoadModule('/src/battle.js')
+  const { wrecks } = await import('../src/run.js')
+  const battle = new Battle(wrecks)
+  const scene = new T.Scene(), ground = () => 22
+  planVillage(ground)
+  const tank = new T.Group().add(new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial()))
+  const render = await effects(scene, ground, tank, new T.PerspectiveCamera(), tank.clone())
+  const frame = visible => {
+    render(3, () => {}, battle, () => {}, visible)
+    return [1, 2].map(order => scene.children.find(o => o.isInstancedMesh && o.renderOrder === order).count)
+  }
+  const [smoke, flames] = frame(false)
+  const [loadedSmoke, loadedFlames] = frame(true)
+  assert.equal(loadedFlames, flames + roofFires.length)
+  assert.ok(loadedSmoke > smoke)
+  assert.deepEqual(frame(false), [smoke, flames])
+})
+
 test('offshore spray fans out when seen from either shore or sea', async (t) => {
   const server = await createServer({
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },

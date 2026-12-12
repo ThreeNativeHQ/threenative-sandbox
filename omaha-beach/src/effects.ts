@@ -151,7 +151,6 @@ export async function effects(
   contacts.frustumCulled = false
   scene.add(contacts)
   const order = models.map((_, i) => i)
-  const village = scene.getObjectByName('Inland')
   const ridge = [[-69, -77], [-38, -88], [19, -89], [56, -81]]
     .map(([x, z]) => [x, ground(x, z), z, 1])
   // Keep the rooftop flames in the existing atlas draw, below the ridge fires in scale.
@@ -160,6 +159,7 @@ export async function effects(
   return (
     t: number, impact: (x: number, z: number) => void, battle: Battle,
     drop: (x: number, y: number, z: number, width: number, height: number) => void,
+    villageVisible: boolean,
   ) => {
     for (const layer of layers) layer.reset()
     // At the bluff several overlapping plumes used to blot out the entire fleet.
@@ -211,7 +211,7 @@ export async function effects(
       const heat = hp ? 0.24 : 0.52 + 0.48 * Math.sin(i * 3.87 + 0.7) ** 2
       plume(x, base + 0.86, z, heat, hp ? 0.36 : 1, 14, hp ? Infinity : t - destroyedAt)
     }
-    for (const [x, y, z, scale] of village?.visible ? fires : ridge) {
+    for (const [x, y, z, scale] of villageVisible ? fires : ridge) {
       fire.add(x, y + 1.1 * scale, z, 3.9 * scale, 5.8 * scale, (t * 22 + Math.abs(x)) % 64, 1.8, 0.92)
       const heat = 0.36 + 0.64 * Math.sin(x * 0.72) ** 2
       plume(x, y + 0.6, z, heat, scale * 0.82, 18, Infinity)
