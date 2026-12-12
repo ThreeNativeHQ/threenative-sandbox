@@ -202,8 +202,24 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: file
     }
     assert.ok(Math.abs(box.min.y) < .03, 'dive contact ' + box.min.y)
     if (prone === 1) {
+      const head = scene.getObjectByName('Neck') ?? scene.getObjectByName('Chest')
+      const look = new Vector3(0,0,1).transformDirection(head.matrixWorld)
+      assert.ok(look.z < -.94, 'prone gaze should face forward, vertical component ' + look.y)
+      let crown = 0
+      for (const part of scene.getObjectsByProperty('isSkinnedMesh', true)) {
+        const {position, skinIndex, skinWeight} = part.geometry.attributes
+        for (let i = 0; i < position.count; i++) {
+          if (position.getY(i) < 6.5 || Math.abs(position.getX(i)) > .36) continue
+          if (part.skeleton.bones[skinIndex.getY(i)] !== head || skinWeight.getY(i) !== 1) continue
+          crown = Math.max(crown, part.getVertexPosition(i, vertex).applyMatrix4(part.matrixWorld).y)
+        }
+      }
+      assert.ok(crown > .45, 'helmet clears ground ' + crown)
       assert.ok(box.max.y < .72 && box.max.z-box.min.z > 1.6)
-    } else if (!prone) assert.ok(box.max.y > 1.2)
+    } else if (!prone) {
+      assert.ok(box.max.y > 1.2)
+      assert.equal(scene.getObjectByName('Neck')?.rotation.x || 0, 0)
+    }
   }
   const chest = scene.getObjectByName('Chest')
   pose({ action: 'Run', phase: 0, elapsed: 1, rushing: true }, 1/60)

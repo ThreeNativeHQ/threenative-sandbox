@@ -52,6 +52,49 @@ function sprint(run: T.AnimationClip, rig: T.Object3D) {
   return clip
 }
 
+// The three field uniforms share bind coordinates and rigidly attach the head
+// to Chest. Split the collar once per geometry, keeping the original GLB intact.
+const collars = new WeakMap<T.BufferGeometry, T.BufferGeometry>()
+function addNeck(figure: T.Object3D, chest: T.Bone) {
+  const neck = new T.Bone()
+  neck.name = 'Neck'
+  neck.position.set(0, 1.75, .1)
+  chest.add(neck)
+  neck.updateMatrix()
+  figure.traverse(mesh => {
+    if (!(mesh instanceof T.SkinnedMesh)) return
+    const { bones, boneInverses } = mesh.skeleton
+    const parent = bones.indexOf(chest)
+    if (parent < 0) return
+    const source: T.BufferGeometry = mesh.geometry
+    let geometry = collars.get(source)
+    if (!geometry) {
+      geometry = source
+      const { position, skinIndex, skinWeight } = source.attributes
+      // Separate jackets and packs end below the eyes on both local rigs.
+      if (!source.boundingBox) source.computeBoundingBox()
+      const hasHead = source.boundingBox!.max.y > 6.5
+      const gear = mesh.name === 'defaultMaterial003'
+      for (let i = 0; hasHead && i < position.count; i++) {
+        if (skinIndex.getX(i) !== parent || skinWeight.getX(i) !== 1) continue
+        const y = position.getY(i)
+        // The defender's helmet mesh also contains the shoulder straps.
+        if (y <= 5.75 || (gear && y < 6.25 && (position.getZ(i) < 0 || Math.abs(position.getX(i)) > .34))) continue
+        if (geometry === source) geometry = source.clone()
+        const blend = T.MathUtils.smoothstep(y, 5.75, 6.1)
+        geometry.attributes.skinIndex.setY(i, bones.length)
+        geometry.attributes.skinWeight.setXY(i, 1 - blend, blend)
+      }
+      collars.set(source, geometry)
+    }
+    if (geometry === source) return
+    const inverse = neck.matrix.clone().invert().multiply(boneInverses[parent])
+    mesh.geometry = geometry
+    mesh.skeleton = new T.Skeleton([...bones, neck], [...boneInverses, inverse])
+  })
+  return neck
+}
+
 export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   const mixer = new T.AnimationMixer(figure)
   const byName = new Map(clips.map((clip) => [clip.name, clip]))
@@ -88,6 +131,7 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   const point = new T.Vector3()
   // Field rig faces +Z. Keep both hands and Carry together about the shoulder line.
   const chest = figure.getObjectByName('Chest')
+  const neck = chest instanceof T.Bone ? addNeck(figure, chest) : undefined
   const joints = ['Hips','Chest','Arm1','Arm-1','Carry','Thigh1','Thigh-1','Shin1','Shin-1'].map(name => {
     const bone = figure.getObjectByName(name)
     return { bone, q: new T.Quaternion(), p: new T.Vector3() }
@@ -97,6 +141,7 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   let adjusted = false
   const up = new T.Vector3(0, 1, 0)
   function posture(weight: number, rush: number, slope?: T.Vector3) {
+    if (neck) neck.rotation.x = -1.46 * weight
     if (!chest || (!weight && !rush)) return
     adjusted = true
     for (const { bone, q, p } of joints) {

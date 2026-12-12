@@ -42,7 +42,7 @@ The shipped 13-joint field uniform already uses the Quaternius bake in `tools/ra
 The left and right thigh, calf and foot vectors drive Thigh1/Shin1 and Thigh-1/Shin-1.
 The bake solves the arms around Carry. The live dive layers a chest fold, shoulder
 counter-rotation, knee bend and leg extension over Crouch, aligning Hips to the bank.
-Travel stays in Battle. There is no independent neck joint. No new model or pack ships.
+Travel stays in Battle. The runtime adds a neck joint to lift the head during prone transitions. No new model or pack ships.
 
 
 For the landing sprint, `src/cast.ts` uses thigh and calf angles sampled from
