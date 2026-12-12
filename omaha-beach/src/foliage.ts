@@ -1,6 +1,6 @@
 import { oakClearance, oakLeaves } from './inland.js'
 import { clearRocks, registerRock } from './rocks.js'
-import { isLane } from './inland-layout.js'
+import { isLane, trenchDepth } from './inland-layout.js'
 import * as T from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { bumpMap, float, normalFlat, normalViewGeometry, texture, triplanarTexture, vec3 } from 'three/tsl'
@@ -8,6 +8,7 @@ import { InstancedModel, ScatterField3D } from '@threenative/core'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 function reserved(x: number, z: number, grass = false) {
+  if (trenchDepth(x, z) > 0) return true
   if (z < -96) {
     const edge = grass ? 0.42 + 0.28 * Math.sin(2.7*x + z) + 0.22 * Math.sin(5*z - x) : 1
     if (isLane(x, z, edge)) return true

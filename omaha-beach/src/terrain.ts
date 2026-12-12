@@ -9,6 +9,7 @@ import {
   float,
   mix,
   normalMap,
+  normalWorldGeometry,
   positionWorld,
   reflect,
   texture,
@@ -71,12 +72,15 @@ export async function terrainMaterial(
       : { tint: shore, lane: float(0), wheel: float(0) }
     const flat = band.smoothstep(59, 66).oneMinus().max(lane)
     const track = wheel.add(grain.r.sub(0.18).mul(1.05)).smoothstep(0.17, 0.81).mul(lane)
-    const rut = marks.b.mul(flat).max(track.mul(0.82))
+    const impressions = inland ? lane.mul(p.y.smoothstep(104, 109)) : flat
+    const rut = marks.b.mul(impressions).max(track.mul(0.82))
     const water = marks.a.max(drift.a.mul(0.89)).sub(0.5).mul(2)
       .add(grit.r.sub(0.22).mul(1.7)).add(pockets.mul(0.12)).add(rut.mul(0.37)).add(lane.mul(0.11))
       .add(track.mul(0.21)).sub(grain.r.sub(0.17).mul(lane).mul(1.35))
     const damp = water.smoothstep(0.12, 0.62).mul(flat)
-    const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.max(lane).mul(0.36).add(0.64))
+    // A graded lane can stay damp, but standing water drains off the incline.
+    const retention = inland ? normalWorldGeometry.y.smoothstep(0.981, 0.999) : float(1)
+    const pool = water.smoothstep(0.48, 0.94).mul(flat).mul(wet.max(lane).mul(0.36).add(0.64)).mul(retention)
     // Leave a broken gravel ridge on each side of the compressed mud.
     const edge = wheel.add(grain.r.sub(0.18).mul(0.48))
     const lip = edge.smoothstep(0.025, 0.2).mul(edge.smoothstep(0.2, 0.46).oneMinus()).mul(lane)
@@ -106,10 +110,10 @@ export async function terrainMaterial(
       slope.y.mul(0.8785).sub(slope.x.mul(0.4778)).add(0.5), stones.z)
     const detail = inland ? mix(hillNormal, texture(roadN, p.mul(0.34)).rgb, lane)
       : mix(mix(texture(beachN, coarse).rgb, bankNormal, cover), hillNormal, slopeMix)
-    const relief = detail.add(vec3(marks.rg.sub(0.502).mul(flat).mul(1.27), 0))
+    const relief = detail.add(vec3(marks.rg.sub(0.502).mul(impressions).mul(1.27), 0))
     const base = normalMap(relief, vec2(wet.mul(-0.48).add(1.72).mul(pool.mul(-0.9).add(1))))
     mat.normalNode = inland ? bumpMap(wheel.smoothstep(0.025, 0.24).mul(0.60).sub(wheel.mul(1.6)), pool.oneMinus().mul(3.8), base) : base
-    mat.roughnessNode = mix(wet.max(lane.mul(0.64)).mul(-0.38).add(0.82).sub(damp.mul(0.23)), grit.r.mul(0.28).add(0.17), pool)
+    mat.roughnessNode = mix(wet.max(lane.mul(retention.mul(0.42).add(0.22))).mul(-0.38).add(0.82).sub(damp.mul(0.23)), grit.r.mul(0.28).add(0.17), pool)
     return mat
   }
   return { shoreMaterial: surfaceMaterial(false), groundMaterial: surfaceMaterial(true) }

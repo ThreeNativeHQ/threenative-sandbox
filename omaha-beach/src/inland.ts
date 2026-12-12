@@ -22,7 +22,7 @@ import {
 } from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { InstancedModel } from '@threenative/core'
-import { rooms, ledger, houses, church, churchyard, graves, market, lookout, roads, villages, isLane } from './inland-layout.js'
+import { rooms, ledger, houses, church, churchyard, graves, market, lookout, roads, villages, trenchDepth, isLane } from './inland-layout.js'
 
 // Two reversible bends keep the hedgerows on the same field edges as the baked soil.
 const bendEast = (v: number) => Math.sin(v * 0.031) * 7
@@ -60,6 +60,7 @@ export function farmMap() {
       const x = i * size - 320,
         z = -89 - j * size,
         offset = (j * width + i) * 4
+      if (z > -104 && z < -100) data[offset + 3] = 166 * T.MathUtils.smoothstep(trenchDepth(x, z), 0.1, 1.05)
       const v = z - 0.1 * x,
         a = (x + 0.16 * z - bendEast(v)) / 51,
         b = (v - bendSouth(a * 51)) / 37
@@ -222,7 +223,7 @@ export function farmland(land: Node<'vec3'>, gravel: T.Texture, map: T.DataTextu
     .mul(p.x.abs().smoothstep(250, 317).oneMinus())
     .add(stones.r.sub(0.18).mul(1.8))
     .smoothstep(0.18, 1)
-  const inland = p.y.smoothstep(94, 114)
+  const inland = p.y.smoothstep(94, 102)
   return { tint: mix(land, mix(verge, dirt, road), inland), lane: road.mul(inland), wheel }
 }
 

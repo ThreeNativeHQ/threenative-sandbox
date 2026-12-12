@@ -1,3 +1,4 @@
+import { trenches, trenchSpacing } from './inland-layout.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
@@ -44,8 +45,15 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
       p = g.attributes.position
     for (let j = 0; j < p.count; j++) {
       const shade = 0.53 + 0.47 * T.MathUtils.smoothstep(p.getY(j), 0, 0.38)
-      colors.push(shade, shade, shade)
+      if (id === 'Box019_Straight_section_0' && p.getY(j) < 1.4) {
+        // Flatten the corrugated skirt where its folds would pierce the dirt floor.
+        const x = p.getX(j)
+        if (Math.abs(x) > 0.67 && p.getY(j) > 0.19)
+          p.setX(j, Math.sign(x) * Math.max(Math.abs(x), 1.11))
+        colors.push(shade * 0.48, shade * 0.33, shade * 0.21)
+      } else colors.push(shade, shade, shade)
     }
+    if (id === 'Box019_Straight_section_0') g.computeVertexNormals()
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     mat.vertexColors = true
     return (x: number, y: number, z: number, rotation: number, scale = 1) => {
@@ -54,6 +62,7 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
       obj.rotation.y = rotation
       obj.scale.setScalar(scale)
       group.add(obj)
+      return obj
     }
   }
   const wood = part(kit.scene, 'Box088_Right_section_0')
@@ -64,6 +73,19 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
     crate = part(props.scene, '3')
   const fence = part(props.scene, '0'),
     wire = part(props.scene, '0001')
+  for (const [start, count] of trenches) {
+    for (let i = 0; i < count; i++) {
+      const x = start - i * trenchSpacing, z = -102
+      // Sample outside the excavated floor. Fit the kit to both banks without tilting its posts.
+      const a = ground(x - 1.63, z - 2.4), b = ground(x + 1.63, z - 2.4)
+      const c = ground(x - 1.63, z + 2.4), d = ground(x + 1.63, z + 2.4)
+      const section = wall(x, Math.min(a + d, b + c) / 2 - 1.68, z, Math.PI / 2)
+      section.updateMatrix()
+      section.matrixAutoUpdate = false
+      section.matrix.elements[1] = (a + b - c - d) / 9.6
+      section.matrix.elements[9] = (b + d - a - c) / 6.52
+    }
+  }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 43; i++) {
       const x = side * (5.15 + i * 3.1),
@@ -74,12 +96,6 @@ export async function fortifications(group: T.Group, ground: (x: number, z: numb
         for (const place of [wire, fence]) place(x, ground(x, z + 2.9) - 0.04, z + 2.9, 0.1 * i)
         drum(x + 1.1, ground(x + 1.1, z + 2) - 0.055, z + 2, 1.3 * i)
       }
-    }
-    for (let i = 0; i < 20; i++) {
-      const x = side * (8 + i * 3.14),
-        z = -102
-      if (x>18 && x<55)continue
-      wall(x, ground(x, z) - 1.53, z, Math.PI / 2)
     }
     bags(side * 3.25, 16.91, -93, 0, 0.89)
     wood(side * 4.12, 15.97, -91.3, side > 0 ? 0 : Math.PI)

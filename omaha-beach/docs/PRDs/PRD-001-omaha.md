@@ -345,3 +345,9 @@ Replaced the repeated stone photo with Poly Haven’s dry river pebbles and matc
 On the private X11 display at 1440 × 810, an isolated page without gameplay averaged 60 FPS on blank animation callbacks and 30.2–31.4 FPS while clearing a WebGPU canvas. Disabling GPU vsync alone yielded 27.6–28.9 FPS for the clear. The browser-paced DevTools profile of the game recorded 21.2 FPS in the surf and 23.3 at the lookout, with p95 render intervals of 63.1 and 47.4 ms. Sustained 60 FPS remains open.
 
 The western playtest finished all ten objectives and passed timeout, restart and pause. The gallery decoded 120 stills, 24 effect frames and all three videos.
+
+## Bluff approaches and trench floor
+
+The timber row crossed the climb to the lookout. Two recessed stretches now follow the western banks, with clear ground between them and the concrete foundations. The earthwork, grass exclusion and compacted dirt share a depth function. The road shader limits standing water on steep grades. The first depth check measured only 0.03 m at the first section. All eleven sections now clear the 0.75 m minimum. The close camera exposed triangular tips where corrugated metal met the floor. Flattening the lower folds removed the visible tips.
+
+The eastern mission passed delivery, timeout, restart and pause in run 222. After the last mesh adjustment, seven WebGPU viewpoints, 47 tests, the typed production build and gallery playback passed. The gallery contains 128 stills, 24 effect frames and three videos. No new frame-rate result in this pass.

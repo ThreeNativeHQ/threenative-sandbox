@@ -54,6 +54,37 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
     data.write(JSON.stringify(json), 20)
     return this.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.length), '')
   })
+  await t.test('trench walls follow the slope and leave the lookout lane clear', async () => {
+    const { fortifications } = await server.ssrLoadModule('/src/fortifications.ts')
+    const { trenchDepth } = await import('../src/inland-layout.js')
+    const works = new T.Group()
+    await fortifications(works, ground)
+    works.updateMatrixWorld(true)
+    const walls = works.children.filter(o => o.position.z === -102)
+    assert.ok(walls.length > 10)
+    for (const wall of walls) {
+      const { x, z } = wall.position
+      const drop = (ground(x, z - 2) + ground(x, z + 2)) / 2 - ground(x, z)
+      assert.ok(drop > 0.75, 'shallow trench at ' + x + ' depth ' + drop)
+      for (const side of [-1, 1]) {
+        const cut = ground(x, z + side * 2.4) - ground(x, z + side * 1.28)
+        assert.ok(cut > 0.5, 'board buried at ' + x + ' cut ' + cut)
+      }
+      const p = wall.geometry.attributes.position
+      let top = -Infinity
+      for (let i = 0; i < p.count; i++) {
+        const x = Math.abs(p.getX(i)), y = p.getY(i)
+        if (y > 0.3 && y < 1.12 && x > 0.67) assert.ok(x >= 1.1, 'corrugation protrudes into floor')
+        const v = new T.Vector3().fromBufferAttribute(p, i).applyMatrix4(wall.matrixWorld)
+        // Measure exposed wall above the original bank, excluding the dug-out floor.
+        const height = v.y - ground(v.x, v.z) - trenchDepth(v.x, v.z)
+        top = Math.max(top, height)
+        assert.ok(height < 1.25, 'exposed trench at ' + [v.x, v.z, height])
+        assert.ok(v.x < 0 || Math.abs(19 * v.x + 42 * (v.z + 92)) / 46.1 > 2.5, 'blocked lookout lane at ' + [v.x, v.z])
+      }
+      assert.ok(top > 0.35, 'buried trench at ' + wall.position.x)
+    }
+  })
   const scene = new T.Scene()
   let seed = 556
   await scatterCoast(scene, ground, () => (seed = (seed * 16807) % 2147483647) / 2147483647, new T.Texture())
@@ -240,6 +271,10 @@ test('farm map keeps parcel boundaries and paired wheel tracks through Collevill
   const { farmMap, gravelBanks, mudRidges } = await server.ssrLoadModule('/src/inland.ts')
   const map = farmMap()
   const { data, width } = map.image
+  for (const x of [-18, -47]) {
+    const cell = Math.round(13 / 0.3125) * width + Math.round((320 + x) / 0.3125)
+    assert.equal(data[cell * 4 + 3], 166, 'compacted trench dirt without tyre tracks')
+  }
   // Clamped samples beyond the survey must not stretch the last crop row into stripes.
   const last = data.length - width * 4
   for (let i = last; i < data.length; i += 4) {

@@ -137,6 +137,19 @@ const blend = (n) => {
   const t = Math.min(1, Math.max(0, n))
   return t * t * (3 - 2 * t)
 }
+// Two runs between the bunker foundations. End ramps meet the original grade.
+export const trenches = [[-11.14, 6], [-42.54, 5]]
+export const trenchSpacing = 3.14
+export function trenchDepth(x, z) {
+  if (Math.abs(z + 102) >= 2.12) return 0
+  for (const [start, count] of trenches) {
+    const end = start - (count - 1) * trenchSpacing
+    const edge = Math.max(x - start, end - x)
+    if (edge < 1.8) return 1.36 * blend((2.12 - Math.abs(z + 102)) / 0.86) * blend((1.8 - edge) / 1.8)
+  }
+  return 0
+}
+
 export function inlandHeight(x, z, height) {
   if (z >= -89) return height
   // The four side lanes climb through shallow valleys on either side of the radio post.
@@ -159,7 +172,7 @@ export function inlandHeight(x, z, height) {
   const across = Math.abs(19 * x + 42 * (z + 92)) / 46.1
   const lane = blend((13 - across) / 9) * blend((-89 - z) / 5) *
     blend((along + 3) / 6) * blend((57 - along) / 10)
-  return height + (17 + 10.5 * blend((along - 1) / 39) - height) * lane
+  return height + (17 + 10.5 * blend((along - 1) / 39) - height) * lane - trenchDepth(x, z)
 }
 
 export function isLane(x, z, margin = 1) {
