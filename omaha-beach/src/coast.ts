@@ -2,7 +2,7 @@ import { reinforcements } from './reinforcements.js'
 import { createRagdoll } from './ragdoll.js'
 import { createCast } from './cast.js'
 import { inland, farmMap, gravelBanks, mudRidges } from './inland.js'
-import { inlandHeight } from './inland-layout.js'
+import { bunkers, inlandHeight } from './inland-layout.js'
 import { InstancedModel, type ICtx } from '@threenative/core'
 import { beachHeight, coastVisibility } from './beach.js'
 import { terrainMaterial } from './terrain.js'
@@ -72,7 +72,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       (n) => gltf.loadAsync('/' + n + '.glb'),
     ),
   )
-  const [sky, ripples, sand, grass, rust, wall, stone, shingle] = await Promise.all([
+  const [sky, ripples, sand, grass, rust, wall, stone, shingle, cliffStone] = await Promise.all([
     ...[
       'sky',
       'ripples',
@@ -82,6 +82,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       import.meta.env.HAS_SAND ? 'local/german-concrete-bunker' : 'cracked_concrete_wall',
       'coast_sand_rocks_02',
       import.meta.env.HAS_SAND ? 'local/stones' : 'coast_sand_rocks_02',
+      'rock_face_03',
     ].map((n) => loader.loadAsync('/' + n + '.jpg')),
   ])
   let seed = 556
@@ -89,7 +90,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     seed = (seed * 16807) % 2147483647
     return seed / 2147483647
   }
-  for (const t of [sky, sand, grass, rust, wall, stone, shingle, ripples]) {
+  for (const t of [sky, sand, grass, rust, wall, stone, shingle, ripples, cliffStone]) {
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = 4
     if (t !== ripples) t.colorSpace = T.SRGBColorSpace
@@ -191,12 +192,13 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     strips.push(terrain)
     scene.add(terrain)
   }
-  const scans = scatterCoast(scene,ground,rand)
+  const scans = scatterCoast(scene, ground, rand, cliffStone)
   const fireTime = uniform(0)
   const country = inland(scene, ground, fireTime)
   const sea = channel(scene, ripples, sky, ground)
   // Combine static details by material so a whole row of landing craft shares draw calls.
   const batches = new T.Group()
+  const staticMeshes: T.Mesh[] = []
   const works = fortifications(batches, ground)
   const falloff = new Uint8Array(64 * 64 * 4)
   for (let i = 0; i < 4096; i++)
@@ -272,6 +274,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
   }
   wash.receiveShadow = true
   scene.add(wash)
+  staticMeshes.push(wash)
   for (const bank of gravelBanks(parcels)) {
     const ridge = new T.Mesh(mudRidges(bank, ground), groundMaterial)
     ridge.castShadow = ridge.receiveShadow = true
@@ -288,6 +291,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     })
     chips.receiveShadow = true
     scene.add(chips)
+    staticMeshes.push(chips, ridge)
   }
   // Splintered driftwood and shingle accumulate around the impact rims.
   for (const [cx, cz, r] of craters) {
@@ -304,14 +308,12 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       )
     }
   }
-  for (let i = -4; i <= 4; i++) {
-    const x = i * 42 + sin(i * 23) * 9,
-      z = -98 - 5 * sin(i * 42),
-      y = ground(x, z)
+  for (const { i, x, z, angle } of bunkers) {
+    const y = ground(x, z)
     if (i !== 0) {
       const casemate = bunker.scene.clone()
       casemate.position.set(x, y - 1.7, z)
-      casemate.rotation.y = Math.sin(i * 8) * 0.56
+      casemate.rotation.y = angle
       casemate.traverse((o) => {
         if (o instanceof T.Mesh) {
           o.castShadow = true
@@ -472,15 +474,18 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       cellSize: indices * list.length >= 150000 ? 64 : indices * list.length > 72000 ? 128 : false,
     })
     for (const mesh of list) model.add(mesh.matrixWorld)
-    model.build({
+    staticMeshes.push(...model.build({
       parent: scene,
       castShadow: parent === batches && material !== shadowMat && list.length < 1200 && vertices < 10000,
       receiveShadow: true,
-    })
+    }))
   }
-  const [rocks, hedges] = await Promise.all([scans,country])
-  const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...hedges])
-  ctx.beforeRender(() => cull(camera))
+  const [rocks, buildings] = await Promise.all([scans,country])
+  const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...buildings, ...staticMeshes], sun)
+  ctx.beforeRender(() => {
+    sea.setDistance(-camera.position.z)
+    cull(camera)
+  })
   const hinterland = scene.getObjectByName('Inland')
   fallen(scene, ground, ranger)
   const animateEffects = await effects(scene, ground, wreck.scene, camera, armor.scene)

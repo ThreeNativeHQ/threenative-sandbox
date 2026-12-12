@@ -1,4 +1,4 @@
-import { villages } from './inland-layout.js'
+import { bunkers, villages } from './inland-layout.js'
 
 const beachCount = 33
 export const troopCount = beachCount + villages.length * 2
@@ -78,12 +78,11 @@ export class Battle {
     while (this.events.length && this.events[0].time < time - 3) this.events.shift()
     if (time >= this.next) {
       const n = this.volleys++,
-        i = (n % 3) - 1,
-        angle = Math.sin(i * 8) * 0.56
+        { x, z, angle } = bunkers[3 + n % 3]
       this.events.push({
         kind: 'bunker',
-        x: i * 42 + Math.sin(i * 23) * 9 + 4 * Math.sin(angle),
-        z: -98 - 5 * Math.sin(i * 42) + 4 * Math.cos(angle),
+        x: x + 4 * Math.sin(angle),
+        z: z + 4 * Math.cos(angle),
         time,
       })
       const target = n % 2 === 1 && this.tanks.find((t) => t.hp && !t.enemy)

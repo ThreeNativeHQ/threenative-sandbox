@@ -29,14 +29,27 @@ export function beachHeight(grid, x, z) {
     : p.getY(i + stride + 1) * (u + v - 1) + b * (1 - u) + c * (1 - v)
 }
 
-// These static meshes only receive shadows. Keep off-screen shadow casters in the scene.
-export function coastVisibility(strips, details) {
+// Layer 1 keeps off-camera batches in the directional shadow pass.
+export function coastVisibility(strips, details, sun) {
+  sun.shadow.camera.layers.enable(1)
+  sun.shadow.camera.updateProjectionMatrix()
+  const casters = details.map(mesh => mesh.castShadow)
   const boxes = details.map(mesh => new Box3().setFromObject(mesh))
   const corner = new Vector3(), frustum = new Frustum(), vp = new Matrix4()
   return camera => {
     camera.updateWorldMatrix(true, false)
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem)
-    for (let i = 0; i < details.length; i++) details[i].visible = frustum.intersectsBox(boxes[i])
+    sun.updateWorldMatrix(true, false)
+    sun.target.updateWorldMatrix(true, false)
+    sun.shadow.updateMatrices(sun)
+    const light = sun.shadow.getFrustum()
+    for (let i = 0; i < details.length; i++) {
+      const mesh = details[i]
+      const inView = frustum.intersectsBox(boxes[i])
+      mesh.castShadow = casters[i] && light.intersectsBox(boxes[i])
+      mesh.visible = inView || mesh.castShadow
+      mesh.layers.set(inView ? 0 : 1)
+    }
 
     // The perspective frustum lies between the eye and its four far corners.
     let lo = camera.matrixWorld.elements[14], hi = lo

@@ -56,13 +56,30 @@ test('real cliff and rock scans have no exposed open edges, and shrub stems reac
   })
   const scene = new T.Scene()
   let seed = 556
-  await scatterCoast(scene, ground, () => (seed = (seed * 16807) % 2147483647) / 2147483647)
+  await scatterCoast(scene, ground, () => (seed = (seed * 16807) % 2147483647) / 2147483647, new T.Texture())
+  // The inland side of the scanned cliff used to sample a thin strip of atlas padding.
+  const camera = new T.PerspectiveCamera(68, 16 / 9, 0.035, 1600)
+  camera.position.set(-11, ground(-11, -95) + 1.7, -95)
+  camera.rotation.set(-0.18, -3.1, 0, 'YXZ')
+  camera.updateMatrixWorld(true)
+  const ray = new T.Raycaster()
+  for (const x of [0.65, 0.8, 0.91]) {
+    ray.setFromCamera({ x, y: 0 }, camera)
+    const hit = ray.intersectObjects(scene.children).find(h => !h.object.isInstancedMesh)
+    assert.equal(hit?.object.material.name, '/coastal_cliff_02.glb')
+    // The entire cliff uses world projection so the cap and face share their normals.
+    const g = hit.object.geometry
+    assert.equal(g.getAttribute('uv'), undefined)
+    assert.equal(hit.object.material.isMeshStandardNodeMaterial, true)
+    assert.ok(hit.object.material.colorNode && hit.object.material.normalNode)
+  }
   const { avoidRocks } = await server.ssrLoadModule('/src/rocks.js')
   let probes = 0
   for (const mesh of scene.children) {
     if (!mesh.material.name.startsWith('/coast_')) continue
+    assert.ok(!mesh.geometry.getAttribute('uv') && mesh.material.isMeshStandardNodeMaterial, mesh.material.name)
     const p = mesh.geometry.attributes.position
-    for (let i = 0; i < p.count; i += 113) {
+    for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i)
       if (p.getY(i) - ground(x,z) < 0.48) continue
       const unit = { x, z }
@@ -172,12 +189,26 @@ test('the sea trims invisible rows and returns when the camera turns offshore', 
   t.after(() => server.close())
   const { channel } = await server.ssrLoadModule('/src/sea.ts')
   const scene = new T.Scene()
-  channel(scene, new T.Texture(), new T.Texture(), () => 0)
+  const sea = channel(scene, new T.Texture(), new T.Texture(), () => 0)
   const mesh = scene.children.find(o => o.geometry?.type === 'PlaneGeometry')
+  const full = mesh.geometry
+  sea.setDistance(108)
+  const far = mesh.geometry
+  assert.equal(far.index.count, full.index.count / 4)
+  for (let row = 0; row <= far.parameters.heightSegments; row += 7) {
+    const a = row * (far.parameters.widthSegments + 1) + 16
+    const b = row * 2 * (full.parameters.widthSegments + 1) + 32
+    for (const axis of ['getX', 'getY', 'getZ'])
+      assert.equal(far.attributes.position[axis](a), full.attributes.position[axis](b))
+  }
+  sea.setDistance(74)
+  assert.equal(mesh.geometry, far)
+  sea.setDistance(4)
+  assert.equal(mesh.geometry, full)
   const land = new T.Mesh(new T.PlaneGeometry(300, 100, 1, 10).rotateX(-Math.PI / 2))
   const rocks = new T.Mesh(new T.BoxGeometry(400, 8, 4))
   rocks.position.z = -80
-  const cull = coastVisibility([mesh, land], [rocks])
+  const cull = coastVisibility([mesh, land], [rocks], new T.DirectionalLight())
   const camera = new T.PerspectiveCamera(70, 16 / 9, 0.1, 1200)
   camera.position.set(0, 18, -230)
   cull(camera)
@@ -242,4 +273,27 @@ test('paired wheel tracks continue through the Colleville square without filling
       assert.ok(Math.max(...wear) > alpha(0) + 30, 'missing tread at ' + [d, sign])
     }
   }
+})
+
+test('static batches outside the eye still cast into the light, but distant ones skip both passes', () => {
+  const sun = new T.DirectionalLight()
+  sun.position.set(0, 20, 0)
+  const wall = new T.Mesh(new T.BoxGeometry(300, 1, 1))
+  wall.castShadow = true
+  wall.position.z = 3
+  const camera = new T.PerspectiveCamera(70, 1, 0.1, 400)
+  const cull = coastVisibility([], [wall], sun)
+  cull(camera)
+  assert.ok(wall.visible && wall.castShadow && wall.layers.test(sun.shadow.camera.layers))
+  assert.ok(!wall.layers.test(camera.layers))
+  sun.target.position.z = sun.position.z = 40
+  cull(camera)
+  assert.equal(wall.visible, false)
+  camera.rotation.y = Math.PI
+  cull(camera)
+  assert.ok(wall.visible && wall.layers.test(camera.layers))
+  assert.equal(wall.castShadow, false)
+  sun.target.position.z = sun.position.z = 0
+  cull(camera)
+  assert.ok(wall.visible && wall.castShadow && wall.layers.test(camera.layers))
 })

@@ -423,7 +423,8 @@ export async function inland(
       .setPosition(x, y, z)
     if (quarterTurn) matrix.premultiply(quarterTurn)
     // Cull dense details per village in both camera and shadow passes. Keep sparse shells together.
-    const sector = geo === corner || geo === joinery || geo === trim ? Math.round(x / 120) : 0
+    const dense = geo === corner || geo === joinery || geo === trim
+    const sector = z > -140 ? 2 : dense ? Math.round(x / 120) : 0
     if (!sectors.has(sector)) sectors.set(sector, new Map())
     const batches = sectors.get(sector)!
     if (!batches.has(geo)) batches.set(geo, [])
@@ -1120,5 +1121,5 @@ export async function inland(
   }
   dressVillage(group, ground, props.scene, boards, masonry)
   await ferns
-  return [...shrubs.meshes, ...trees.meshes]
+  return group.children.filter((o): o is T.Mesh => o instanceof T.Mesh)
 }

@@ -26,6 +26,7 @@ export function registerRock(points, heights) {
 
 export function avoidRocks(unit) {
   if (unit.z > 4 || unit.z < -110) return
+  const startX = unit.x, startZ = unit.z
   for (let pass = 0; pass < 4; pass++) {
     let clear = true
     for (const rock of rocks) {
@@ -37,6 +38,18 @@ export function avoidRocks(unit) {
       unit.z = rock.z + dz * push
       clear = false
     }
-    if (clear) break
+    if (clear) return
+  }
+  // Overlapping footprints can push a spawn back into the same pocket on every pass.
+  if (!rocks.some(b => (unit.x - b.x) ** 2 + (unit.z - b.z) ** 2 < b.radius ** 2)) return
+  for (let r = 0.01; r < 16; r *= 2) {
+    for (let i = 0; i < 16; i++) {
+      const angle = i * Math.PI / 8
+      const x = startX + Math.cos(angle) * r, z = startZ + Math.sin(angle) * r
+      if (rocks.some(b => (x - b.x) ** 2 + (z - b.z) ** 2 < b.radius ** 2)) continue
+      unit.x = x
+      unit.z = z
+      return
+    }
   }
 }

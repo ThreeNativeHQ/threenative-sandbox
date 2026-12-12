@@ -45,6 +45,13 @@ export function channel(
       z = -8 + 58 * v + 861 * v ** 7
     p.setXYZ(i, x, ground(x, z), z)
   }
+  // From the bluff, sample every second vertex of the same wave field.
+  const far = new T.PlaneGeometry(2, 2, geo.parameters.widthSegments / 2, geo.parameters.heightSegments / 2)
+  const stride = far.parameters.widthSegments + 1
+  for (let i = 0; i < far.attributes.position.count; i++) {
+    const source = 2 * (Math.floor(i / stride) * (geo.parameters.widthSegments + 1) + i % stride)
+    far.attributes.position.setXYZ(i, p.getX(source), p.getY(source), p.getZ(source))
+  }
   // Fade the horizon into the same haze as the distant ships.
   const dome = new MeshBasicNodeMaterial({ side: T.BackSide, depthWrite: false, fog: false })
   const raySky = positionWorld.sub(cameraPosition).normalize()
@@ -127,6 +134,10 @@ export function channel(
   scene.add(mesh)
   return {
     mesh,
+    setDistance(inland: number) {
+      if (inland > 80) mesh.geometry = far
+      else if (inland < 68) mesh.geometry = geo
+    },
     setTime(t: number, troops: { x: number; z: number }[]) {
       sea.setTime(t)
       wakes.forEach((wake, i) => wake.value.set(troops[i].x, troops[i].z))

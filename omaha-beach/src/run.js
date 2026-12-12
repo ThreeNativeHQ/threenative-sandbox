@@ -1,5 +1,5 @@
 import { avoidRocks } from './rocks.js'
-import { solids as buildings } from './inland-layout.js'
+import { bunkers, solids as buildings } from './inland-layout.js'
 import { Battle } from './battle.js'
 export const route = [
   [-6, 5, 'Recover the field orders'],
@@ -56,6 +56,9 @@ function separate(unit, a, b, radius) {
   }
 }
 function avoid(unit, tanks) {
+  // The imported concrete shell reaches 6.54 m. The central post has its own rectangular walls.
+  if (unit.z < -86 && unit.z > -110)
+    for (const b of bunkers) if (b.i !== 0) separate(unit, b.x, b.z, 6.86)
   if (unit.z < -90) for(const [x,z,w,h] of buildings){
     const dx=unit.x-x, dz=unit.z-z
     const px=w+.31-Math.abs(dx), pz=h+.31-Math.abs(dz)

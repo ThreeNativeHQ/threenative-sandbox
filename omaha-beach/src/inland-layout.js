@@ -25,6 +25,10 @@ export const roads = [
 ]
 
 // Half-extents shared by the renderer and movement.
+export const bunkers = Array.from({ length: 9 }, (_, index) => {
+  const i = index - 4
+  return { i, x: i * 42 + Math.sin(i * 23) * 9, z: -98 - 5 * Math.sin(i * 42), angle: Math.sin(i * 8) * 0.56 }
+})
 export const lookout = [
   [42.4, -108.15, 3.1, 0.38],
   [39.55, -108.52, 0.32, 0.74],

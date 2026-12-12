@@ -212,3 +212,24 @@ test('the bluff radio and bunker stop forward travel from the checkpoint', () =>
     assert.ok(r.z >= limit, 'penetration at ' + [x,r.z])
   }
 })
+
+test('the runner stays outside the eight closed bluff structures without blocking the lookout path', () => {
+  const r = new Run()
+  for (let i = -4; i <= 4; i++) {
+    if (!i) continue
+    const x = i * 42 + Math.sin(i * 23) * 9, z = -98 - 5 * Math.sin(i * 42)
+    r.x = x
+    r.z = z + 9
+    r.vx = r.vz = 0
+    for (let j = 0; j < 100; j++) r.advance(1/60, 0, -1, true)
+    assert.ok(r.z >= z + 4 && r.z <= z + 7, 'structure ' + i + ' clearance ' + (r.z - z))
+  }
+  r.vx = r.vz = 0
+  for (let x = 7; x <= 38; x += 0.5) {
+    const z = -92 - x * 19 / 42
+    r.x = x
+    r.z = z
+    r.advance(1/60, 0, 0)
+    assert.ok(Math.hypot(r.x - x, r.z - z) < 0.001, 'blocked path at ' + x)
+  }
+})

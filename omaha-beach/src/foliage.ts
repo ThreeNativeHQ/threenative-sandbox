@@ -2,6 +2,8 @@ import { oakClearance, oakLeaves } from './inland.js'
 import { clearRocks, registerRock } from './rocks.js'
 import { isLane } from './inland-layout.js'
 import * as T from 'three'
+import { MeshStandardNodeMaterial } from 'three/webgpu'
+import { bumpMap, float, normalFlat, normalViewGeometry, texture, triplanarTexture, vec3 } from 'three/tsl'
 import { InstancedModel, ScatterField3D } from '@threenative/core'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
@@ -14,10 +16,9 @@ function reserved(x: number, z: number, grass = false) {
 }
 
 // Scan decimation left open edges throughout the surface, including interior seams.
-// Extend each exposed rim into the terrain, projecting stone UVs along its face and discarding buried triangles.
+// Extend each exposed rim into the terrain, sharing its upper normals and discarding buried triangles.
 function stoneBatch(source: T.BufferGeometry, cliff = false) {
-  const p = source.attributes.position,
-    uv = source.attributes.uv
+  const p = source.attributes.position
   const faces = source.index!.array
   const edges = new Map<number, number>()
   for (let i = 0; i < faces.length; i++) {
@@ -27,26 +28,18 @@ function stoneBatch(source: T.BufferGeometry, cliff = false) {
     if (!edges.delete(key)) edges.set(key, i)
   }
   const positions: number[] = [],
-    uvs: number[] = [],
     indices: number[] = []
   const points = new Float32Array(p.count * 3),
     heights = new Float32Array(p.count)
-  const remap = new Int32Array(p.count * 3)
+  const remap = new Int32Array(p.count * 2)
   function vertex(i: number, layer = 0) {
     const slot = layer * p.count + i
     if (remap[slot] < 0) {
       remap[slot] = positions.length / 3
       const x = points[3 * i],
-        y = points[3 * i + 1] + (layer === 2 ? -0.6 : heights[i]),
+        y = points[3 * i + 1] + (layer === 1 ? -0.6 : heights[i]),
         z = points[3 * i + 2]
-      positions.push(x, y, layer === 2 && cliff ? z - 1.2 - 0.34 * Math.cos(3 * x) : z)
-      if (layer) {
-        const size = cliff ? 0.037 : 0.095
-        uvs.push(
-          0.5 + 0.33 * Math.sin((x + 0.59 * z) * size * 3),
-          0.84 - (layer === 2 ? 0 : (heights[i] + 0.6) * size * 2.1),
-        )
-      } else uvs.push(uv.getX(i), uv.getY(i))
+      positions.push(x, y, layer === 1 && cliff ? z - 1.2 - 0.34 * Math.cos(3 * x) : z)
     }
     return remap[slot]
   }
@@ -72,13 +65,12 @@ function stoneBatch(source: T.BufferGeometry, cliff = false) {
         const a = faces[i],
           b = faces[i % 3 === 2 ? i - 2 : i + 1]
         if (Math.max(heights[a], heights[b]) >= cutoff)
-          indices.push(vertex(b, 1), vertex(a, 1), vertex(a, 2), vertex(b, 1), vertex(a, 2), vertex(b, 2))
+          indices.push(vertex(b), vertex(a), vertex(a, 1), vertex(b), vertex(a, 1), vertex(b, 1))
       }
     },
     build() {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-      g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
       g.setIndex(indices)
       g.computeVertexNormals()
       return g
@@ -90,21 +82,34 @@ export async function scatterCoast(
   scene: T.Scene,
   ground: (x: number, z: number) => number,
   random: () => number,
+  cliffStone: T.Texture,
 ) {
   const loader = new GLTFLoader()
   const cliff = loader.loadAsync('/coastal_cliff_02.glb')
   const ids = ['sand_rocks_small_01', 'coast_rocks_05', 'coast_land_rocks_03', 'wild_rooibos_bush']
   const models = await Promise.all(ids.map((id) => loader.loadAsync('/' + id + '.glb')))
+  // Project in metres so deformed scan faces and their buried rims have the same grain.
+  function stoneSurface(name: string, scale: number, tone: number) {
+    const material = new MeshStandardNodeMaterial({ side: T.DoubleSide, roughness: 0.91 })
+    material.name = name
+    const map = texture(cliffStone)
+    const stone = triplanarTexture(map, map, map, float(scale)).rgb
+    material.colorNode = stone.mul(vec3(tone, tone * 1.46, tone * 2))
+    // Folded rims can face away from their triangle winding. Blend toward the face normal at creases.
+    const normal = normalFlat.add(normalViewGeometry.mul(normalViewGeometry.dot(normalFlat).mul(3))).normalize()
+    material.normalNode = bumpMap(stone.r, float(0.54), normal)
+    return material
+  }
   const details: T.Mesh[] = []
   clearRocks()
   models.forEach(({ scene: source }, i) => {
     const bounds = new T.Box3().setFromObject(source)
     const center = bounds.getCenter(new T.Vector3())
-    const rock = source.children[0] as T.Mesh
+    const rock = source.children[0] as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
     const stones = new Map<number, ReturnType<typeof stoneBatch>>()
-    source.traverse((o) => {
+    if (i === 3) source.traverse((o) => {
       if (o instanceof T.Mesh) {
-        o.material.color.multiplyScalar(i === 3 ? 0.41 : 0.59)
+        o.material.color.multiplyScalar(0.41)
         if (o.material.transparent) {
           o.material.transparent = false
           o.material.alphaTest = 0.42
@@ -181,12 +186,13 @@ export async function scatterCoast(
         scale,
       })
     }
+    const surface = batch ? null : stoneSurface(rock.material.name, [0.64, 0.29, 0.36][i], [0.49, 0.36, 0.43][i])
     const meshes = batch
       ? batch.build()
-      : Array.from(stones.values(), (b) => new T.Mesh(b.build(), rock.material))
+      : Array.from(stones.values(), (b) => new T.Mesh(b.build(), surface!))
     for (const mesh of meshes) {
       mesh.castShadow = i === 1
-      if (!mesh.castShadow) details.push(mesh)
+      details.push(mesh)
       mesh.receiveShadow = true
       scene.add(mesh)
     }
@@ -218,8 +224,8 @@ export async function scatterCoast(
         p.set(wx, height, wz)
       })
     }
-    const rock = new T.Mesh(outcrops.build(), o.material)
-    rock.material.color.multiplyScalar(0.57)
+    const material = stoneSurface(o.material.name, 0.24, 0.41)
+    const rock = new T.Mesh(outcrops.build(), material)
     rock.receiveShadow = true
     details.push(rock)
     scene.add(rock)

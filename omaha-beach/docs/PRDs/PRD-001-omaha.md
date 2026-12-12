@@ -242,3 +242,26 @@ The slope test failed on both local models before the fix. Both passed across ei
 Chrome DevTools run 133 sampled six views at 1440 × 810 with CPU profiling enabled before the final window lighting pass. Surf, walk, sprint, lookout, village and church averaged 66.0, 55.3, 70.0, 47.7, 84.2 and 79.9 FPS respectively. Frame times at p95 were 42.6–47.4 ms against a 16.67 ms target. Hidden controls were 19.1–20.2 ms. Performance remains open.
 
 The reviewer rejected the first pass on the broken windows for black interiors. The second pass showed readable framing under firelight. Soot now spreads up the surrounding masonry toward the eaves. Run 136 completed the keyboard route, timeout, pause and retry before the final masonry change. Run 137 checked the two damaged homes, church square and market after that change. All 37 tests and the typed production build passed. The full visual target remains open.
+
+## Bluff visibility and collision
+
+Static batches are now checked against the player and the directional light independently. Objects outside the camera can still cast shadows. Lookout detailing occupies a separate cell from the houses. Beyond 80 m inland, the sea uses every other sample in both directions and returns to full density within 68 m.
+
+During 12 frames per view, counting unique submissions per pass, the lookout fell from 3,592,447 triangles to 3,224,655 and from 407 draws to 395. Village submissions fell from 2,111,069 triangles to 1,910,155 and from 229 draws to 217. An independent review of nine matched views found no obvious loss in the shadows or geometry. Minor changes were visible in distant foam. These comparisons preceded the rock material change.
+
+Interleaved WebGPU timings at 1440 × 810, two visits per version, follow below.
+
+| View | Prior FPS | Revised FPS | Prior p95 ms | Revised p95 ms |
+|---|---|---|---|---|
+| Surf | 69.2 / 74.6 | 77.1 / 66.3 | 43.6 / 42.4 | 42.9 / 45.5 |
+| Lookout | 75.8 / 81.7 | 81.3 / 78.9 | 43.5 / 42.2 | 42.2 / 41.9 |
+| Village | 54.6 / 60.1 | 60.5 / 60.2 | 57.7 / 56.8 | 56.6 / 55.6 |
+| Church | 49.2 / 59.0 | 57.5 / 59.4 | 66.5 / 59.8 | 59.2 / 59.0 |
+
+A close view at the back of the bluff exposed texture stretching on a generated edge. Remapping the edge alone left a sharp crease. The final material projects Poly Haven rock_face_03 over the whole scan, sharing normals at the rim. An independent reviewer cleared the streaks and the crest seam. Pale facets at the skyline remain a concern.
+
+Eight closed outer structures now share their placements between the renderer and simulation. The visual test at (35, −95) previously put the camera 7 cm from concrete. The corrected view sees the beach. A test exercises every approach and checks the route beyond the central wall. The overlap fallback also cleared probes across both large boulder scans where repeated radial pushback left actors inside neighboring rocks.
+
+Run 150 after the material and collision changes used Chrome DevTools CPU profiling. Mean FPS was 59.3 in the surf, 81.7 in the lookout, 97.9 in the village and 98.7 at the church. Render p95 was 54.2, 42.4, 40.5 and 43.5 ms respectively. Zero-draw controls measured 18.9–19.6 ms p95. Stable 60 FPS is still unverified. Run 151 completed the eight objectives, pause, timeout and restart.
+
+The last material revision blends smooth and geometric normals on folded scan edges. The five ridge views and eight further coast views rendered without errors. Small angular highlights remain. The last shader revision is covered by the visual checks, 39 passing tests and the typed build. The mission replay and timing figures above predate that revision.
