@@ -340,6 +340,8 @@ export async function loadFlora(scene: T.Scene, ground: (x: number, z: number) =
         place({ x, z }, out) {
           if (reserved(x, z, grass)) return false
           if (!tree && wireDistance(x, z) < (grass ? 1.1 : 2.2)) return false
+          // Nothing grows through a casemate floor.
+          if (!tree && z < -84 && bunkers.some((b) => b.i && (x - b.x) ** 2 + (z - b.z) ** 2 < 56)) return false
           if (!tree && z >= -105) {
             if (z < -88 && Math.abs(x) < 6.5) return false
             if (Math.abs(x) < (grass ? 1.1 : 3.5) + 0.38 * Math.sin(z * 0.62)) return false

@@ -20,6 +20,8 @@ const poses = {
   side2: [74, 3, -96, 92.1, 2, -101.7],
   wire: [112, 1.7, -66, 122, 1, -76],
   wire2: [40, 6, -60, 60, 2, -80],
+  port: [41.2, 2.2, -87.0, 36.3, 1.8, -90.3],
+  portIn: [38.0, 2.4, -89.8, 33.4, 1.5, -95.1],
   front2: [97, 2, -72, 92.1, 3, -101.7],
 }
 const browser = await chromium.launch({ headless: false, args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--disable-gpu-sandbox', '--ignore-gpu-blocklist', '--ozone-platform=x11'] })

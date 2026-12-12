@@ -357,7 +357,7 @@ class Landing extends Scene<State, undefined> {
     this.tick(
       this.clock,
       active ? dt : 0,
-      !this.map && r.status !== 'Delivered',
+      !this.map && r.status !== 'Delivered' && !pose,
       moving,
       r.stance === 'stand' && keys.has('ShiftLeft') && r.energy > 0 && this.shotAge > .25,
       r.z > 4,

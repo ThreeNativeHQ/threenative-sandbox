@@ -159,7 +159,13 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
     grey = surface(null, 0x434c50),
     dark = surface(null, 0x20272c),
     khaki = surface(null, 0x565742),
-    rock = surface(stone, 0xb4a897)
+    rock = surface(stone, 0xb4a897),
+    // Inner faces only, so the box reads as a room through the embrasure and never shows from outside.
+    cell = new T.MeshStandardMaterial({ map: wall, color: 0x2c2d2c, roughness: 0.95, side: T.BackSide }),
+    slab = new T.MeshStandardMaterial({ map: wall, color: 0x3a3b39, roughness: 0.95 }),
+    brassShell = new T.MeshStandardMaterial({ color: 0x6b5424, metalness: 0.7, roughness: 0.45 }),
+    roomLamp = new T.MeshStandardMaterial({ color: 0x000000, emissive: 0xffc77a, emissiveIntensity: 1.6 }),
+    round = new T.CylinderGeometry(1, 0.8, 1, 10)
 
   const cube = new T.BoxGeometry(),
     ball = new T.SphereGeometry(1, 10, 8),
@@ -366,6 +372,18 @@ export async function coast(ctx: Pick<ICtx, 'add' | 'assets' | 'scene' | 'camera
         }
       })
       batches.add(casemate)
+      // The gun room behind the embrasure: bare concrete lit only through the opening, its floor at the outside grade.
+      // Ready rounds stand along one wall and ammunition boxes along the other.
+      const room = new T.Group()
+      room.position.copy(casemate.position)
+      room.rotation.y = angle
+      piece(room, cell, 0, 3.2, -1.2, 3.8, 2.2, 4)
+      piece(room, slab, 0, 2.05, -0.5, 5.2, 0.1, 5.4)
+      for (let k = 0; k < 6; k++) piece(room, brassShell, -1.65, 2.36, -2.9 + k * 0.3, 0.09, 0.52, 0.09, round)
+      for (const [h, w] of [[0, 0], [1, 0], [0, 1], [0, 2]])
+        piece(room, khaki, 1.45, 2.27 + h * 0.34, -2.8 + w * 0.62, 0.62, 0.33, 0.5).rotation.y = 0.05 * (h + w)
+      piece(room, roomLamp, 0, 4, -3.15, 0.22, 0.14, 0.08)
+      batches.add(room)
     } else {
       piece(batches, concrete, x, y - 1.8, z, 12, 5.2, 7)
       piece(batches, dark, x, y + 1.45, z - 2.5, 10, 1.5, 0.3)
