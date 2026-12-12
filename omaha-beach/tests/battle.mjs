@@ -167,13 +167,20 @@ test(file + ' clips keep the planted boot grounded while blending', { skip: !exi
       const feet = pose({ action, phase, elapsed: tick / 60 }, 1 / 60, slope)
       root.updateMatrixWorld(true)
       let clearance = Infinity
+      let contact = Infinity
       const p = body.geometry.attributes.position
       for (let i = 0; i < p.count; i++) {
         if (p.getY(i) > 0.3) continue
         body.getVertexPosition(i, vertex).applyMatrix4(body.matrixWorld)
-        clearance = Math.min(clearance, vertex.dot(slope))
+        const gap = vertex.dot(slope)
+        clearance = Math.min(clearance, gap)
+        if (gap < 0.012) for (const foot of feet)
+          if (foot.y < 0.001) contact = Math.min(contact, Math.hypot(foot.x - vertex.x, foot.z - vertex.z))
       }
       assert.ok(Math.abs(clearance) < 0.006, action + ' slope clearance ' + clearance)
+      // Even on a flat sole with only perimeter vertices, the planted tread must
+      // reach the inner 8.5 cm of the contact shadow.
+      assert.ok(contact < 0.085, action + ' shadow misses the planted sole by ' + contact)
       assert.equal(feet.length, 2)
       assert.ok(Math.abs(Math.min(...feet.map(f => f.y))) < 1e-5)
     }

@@ -1,10 +1,10 @@
 import { chromium } from 'playwright'
+const paced = process.argv.includes('--paced')
 const b = await chromium.launch({
   headless: false,
   args: [
     '--enable-unsafe-webgpu',
-    '--disable-frame-rate-limit',
-    '--disable-gpu-vsync',
+    ...(paced ? [] : ['--disable-frame-rate-limit', '--disable-gpu-vsync']),
     '--use-angle=vulkan',
     '--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE',
     '--disable-gpu-sandbox',
@@ -35,6 +35,11 @@ try {
   await p.goto('http://127.0.0.1:5319/')
   await p.waitForSelector('button:enabled', { timeout: 60000 })
   await p.click('button')
+  console.log('display', paced ? 'browser-paced' : 'uncapped', await p.evaluate(() => {
+    const { backend, domElement } = window.ctx.renderer.raw
+    const adapter = backend.device?.adapterInfo
+    return [adapter?.vendor, adapter?.architecture, domElement.width, domElement.height]
+  }))
   const cdp = await p.context().newCDPSession(p)
   const sampleCPU = !process.argv.includes('--timing-only')
   if (sampleCPU) await cdp.send('Profiler.enable')
@@ -50,7 +55,7 @@ try {
       post: [-1.8, -86, 3, 0.27, 0],
       lookout: [40.32, -110.07, 4, 2.615, -0.245],
       village: [117, -180, 6, -0.35, 0],
-      church: [5, -230, 7, 0, -0.29],
+      church: [5, -230, 9, 0, -0.29],
     }[phase]
     if (viewpoint)
       await p.evaluate(([x, z, step, yaw, pitch]) => {
@@ -69,7 +74,10 @@ try {
       const start = performance.now(),
         frames = []
       const startZ = window.landing.run.z
-      const { scene, camera } = window.ctx
+      const { scene, camera, renderer } = window.ctx
+      // Each resolved timestamp can remain current across several animation callbacks.
+      const gpu = []
+      let lastSample = renderer.gpuFrameSample()?.frame ?? -1
       const root = scene.getObjectByName('FirstPerson')
       const relative = camera.matrixWorld.clone()
       let maxDrift = 0
@@ -100,6 +108,11 @@ try {
       try {
         while (performance.now() - start < 4100) {
           await new Promise(requestAnimationFrame)
+          const sample = renderer.gpuFrameSample()
+          if (sample && sample.frame > lastSample) {
+            lastSample = sample.frame
+            gpu.push(sample.ms)
+          }
           if (delivered === intervals.length) continue
           const t = performance.now()
           frames.push(t - prev)
@@ -112,9 +125,12 @@ try {
       if (!intervals.length || !triangles) throw Error('No main camera renders')
       intervals.sort((a, b) => a - b)
       frames.sort((a, b) => a - b)
+      gpu.sort((a, b) => a - b)
 
       if (window.landing.run.status !== 'Running') throw Error('Mission ended while sampling')
       return {
+        gpuSamples: gpu.length,
+        gpuP95: gpu[Math.floor(gpu.length * 0.95)] ?? null,
         maxDrift,
         distance: Math.abs(window.landing.run.z - startZ),
         fps: (frames.length * 1000) / (performance.now() - start),
@@ -133,7 +149,7 @@ try {
       await p.keyboard.up('Shift')
       if (result.distance < 5) throw Error(phase + ' did not advance')
     }
-    // Interleave a zero-draw baseline on the same display. Simulation still runs.
+    // Interleave a hidden-scene baseline on the same display. Simulation still runs.
     if (process.argv.includes('--control')) {
       const baseline = await p.evaluate(async () => {
         const { scene, renderer } = window.ctx

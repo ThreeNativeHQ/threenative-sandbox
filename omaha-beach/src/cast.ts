@@ -5,7 +5,7 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
   const mixer = new T.AnimationMixer(figure)
   const byName = new Map(clips.map((clip) => [clip.name, clip]))
   // Crossfading joint rotations bends the legs more than interpolating the baked hip heights.
-  const boots: { shin: T.Bone; sole: T.Vector3[]; center: T.Vector3 }[] = []
+  const boots: { shin: T.Bone; sole: T.Vector3[]; heights: Float32Array }[] = []
   figure.traverse((mesh) => {
     if (!(mesh instanceof T.SkinnedMesh) || !mesh.name.startsWith('DrawCall_0')) return
     const { bones, boneInverses } = mesh.skeleton
@@ -17,7 +17,7 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
         if (position.getY(i) < 0.09 && skinIndex.getX(i) === index)
           sole.push(new T.Vector3().fromBufferAttribute(position, i).applyMatrix4(boneInverses[index]))
       }
-      if (sole.length) boots.push({ shin, sole, center: new T.Box3().setFromPoints(sole).getCenter(new T.Vector3()) })
+      if (sole.length) boots.push({ shin, sole, heights: new Float32Array(sole.length) })
     }
   })
   const feet = boots.map(() => new T.Vector3())
@@ -49,20 +49,32 @@ export function createCast(figure: T.Object3D, clips: T.AnimationClip[]) {
         orientation.makeRotationFromQuaternion(figure.parent.quaternion).multiply(figure.matrix)
       let floor = Infinity
       for (let i = 0; i < boots.length; i++) {
-        const { shin, sole, center } = boots[i]
+        const { shin, sole, heights } = boots[i]
         local.identity()
         for (let bone: T.Object3D | null = shin; bone && bone !== figure; bone = bone.parent) {
           bone.updateMatrix()
           local.premultiply(bone.matrix)
         }
         local.premultiply(orientation)
-        const foot = feet[i].copy(center).applyMatrix4(local)
-        foot.y = Infinity
-        for (const vertex of sole) {
-          point.copy(vertex).applyMatrix4(local)
-          foot.y = Math.min(foot.y, slope ? point.dot(slope) : point.y)
+        let low = Infinity
+        for (let j = 0; j < sole.length; j++) {
+          point.copy(sole[j]).applyMatrix4(local)
+          heights[j] = slope ? point.dot(slope) : point.y
+          low = Math.min(low, heights[j])
         }
-        floor = Math.min(floor, foot.y)
+        floor = Math.min(floor, low)
+        if (!slope) continue
+        // Follow the heel-to-toe roll without snapping between individual tread vertices.
+        const foot = feet[i].set(0, 0, 0)
+        let weight = 0
+        for (let j = 0; j < sole.length; j++) {
+          const w = 0.012 - (heights[j] - low)
+          if (w <= 0) continue
+          foot.addScaledVector(sole[j], w)
+          weight += w
+        }
+        foot.divideScalar(weight).applyMatrix4(local)
+        foot.y = low
       }
       figure.position.y = -floor
       if (slope) {

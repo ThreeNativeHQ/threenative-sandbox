@@ -330,6 +330,21 @@ test('static batches outside the eye still cast into the light, but distant ones
   assert.ok(wall.visible && wall.castShadow && wall.layers.test(camera.layers))
 })
 
+test('hidden village details skip culling work until the bluff clears', () => {
+  const group = new T.Group()
+  const mesh = new T.Mesh(new T.BoxGeometry())
+  mesh.position.z = -4
+  group.add(mesh)
+  const camera = new T.PerspectiveCamera()
+  const cull = coastVisibility([], [mesh], new T.DirectionalLight())
+  group.visible = mesh.visible = false
+  cull(camera)
+  assert.equal(mesh.visible, false)
+  group.visible = true
+  cull(camera)
+  assert.equal(mesh.visible, true)
+})
+
 test('offshore spray fans out when seen from either shore or sea', async (t) => {
   const server = await createServer({
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },

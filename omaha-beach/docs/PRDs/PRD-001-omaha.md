@@ -307,3 +307,33 @@ The first shadow pass extended beyond the roof. Trimming the shading to the maso
 Before the final hem refinement, Chrome profile 190 averaged 85.1 FPS at the surf, 83.6 at the lookout, 99.5 in the village and 94.5 at the church. The 95th percentile took 38.9–42.0 ms. Low-draw control frames took 18.3–18.7 ms at the same percentile. The village drew 189 calls per frame, up from 187 in profile 183.
 
 The western keyboard route, delivery, pause, timeout and restart passed on run 192. All 45 tests and the production build passed with the existing bundler warnings. The local gallery played the sweep and decoded all 104 stills, ten blast frames and 14 spray frames.
+
+## Beach visibility and village footfalls
+
+The three villages’ gravel and mud ridges now share the same visibility boundary as the villages. Six beach cameras each dropped 136,250 triangles. All 17 fixed views matched pixel for pixel between 195 and 196. The reviewer confirmed identical surf, bluff, transition and village pairs. The comparison preceded the boot shading change.
+
+The same review flagged a Colleville soldier. His planted sole was 14 mm into the road, but the shadow followed the boot center through the heel-to-toe roll. The updated contact follows the weighted sole vertices within 12 mm of the lowest point. Across 32 matched frames the median horizontal distance from the lowest vertex to the nearest foot shadow fell from 138 mm to 3 mm. The reviewer passed the visible footfalls. The foreground obscures part of the stride. The regression test requires planted tread within 85 mm of the shadow center because the sole mesh has perimeter vertices. The old clip code missed by 125 mm and 118 mm on the two rigs.
+
+## Browser pacing at 1440 × 810
+
+The profiler now records the adapter, canvas size and distinct resolved GPU timestamps. Run 197 used uncapped Chromium with DevTools CPU profiling. Run 203 used browser pacing without CPU sampling after the boot corrections. Both used a private virtual display and NVIDIA Turing. These are separate diagnostics. They cannot isolate the effect of one change. GPU timestamps measure execution only. The render interval also includes waits. Neither measures a physical display.
+
+| Phase | 197 FPS | 197 render p95 ms | 197 GPU p95 ms | 203 FPS | 203 render p95 ms | 203 GPU p95 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| surf | 75.1 | 43.8 | 5.9 | 23.2 | 55.5 | 23.0 |
+| walk | 78.3 | 44.9 | 5.3 | 22.9 | 49.6 | 25.5 |
+| sprint | 60.7 | 53.6 | 6.8 | 22.9 | 53.6 | 10.7 |
+| overview | 69.8 | 47.1 | 6.9 | 21.7 | 50.8 | 11.8 |
+| hill | 73.6 | 41.5 | 4.2 | 22.0 | 51.6 | 12.7 |
+| post | 83.2 | 41.4 | 4.9 | 24.1 | 50.4 | 18.1 |
+| lookout | 72.7 | 43.5 | 4.2 | 21.5 | 60.2 | 9.5 |
+| village | 79.1 | 42.8 | 7.7 | 24.3 | 45.0 | 22.1 |
+| church | 78.8 | 44.5 | 5.2 | 23.4 | 54.6 | 20.6 |
+
+Run 197 had 27–41 unique GPU samples per phase. With the scene hidden, animation callback p95 ranged from 18.9 to 20.0 ms.
+
+Run 203 had 11–13 unique GPU samples per phase. With the scene hidden, animation callback p95 ranged from 39.6 to 52.2 ms.
+
+The mission browser flags reproduced the slowdown in run 204. The surf averaged 22.4 FPS and the lookout 24.4 FPS. The hidden controls still took 46.9 ms and 41.7 ms at p95. These runs do not establish a steady 60 FPS.
+
+All 46 tests and the production build passed with existing bundler warnings. Eastern mission 202 passed delivery, timeout, pause and restart. The gallery decoded 112 stills and 24 effect frames and played both videos.

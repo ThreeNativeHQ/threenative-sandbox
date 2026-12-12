@@ -45,6 +45,7 @@ export function coastVisibility(strips, details, sun) {
     const light = sun.shadow.getFrustum()
     for (let i = 0; i < details.length; i++) {
       const mesh = details[i]
+      if (mesh.parent?.visible === false) continue
       const inView = frustum.intersectsBox(boxes[i])
       mesh.castShadow = casters[i] && light.intersectsBox(boxes[i])
       mesh.visible = inView || mesh.castShadow

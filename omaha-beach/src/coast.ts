@@ -272,10 +272,10 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
   wash.receiveShadow = true
   scene.add(wash)
   staticMeshes.push(wash)
+  const roadDetails: T.Mesh[] = []
   for (const bank of gravelBanks(parcels)) {
     const ridge = new T.Mesh(mudRidges(bank, ground), groundMaterial)
     ridge.castShadow = ridge.receiveShadow = true
-    scene.add(ridge)
     const chips = new T.InstancedMesh(pebble, rock, bank.length)
     bank.forEach(([x, z], i) => {
       const r = 0.011 + 0.044 * sin(i * 17.23) ** 4
@@ -287,8 +287,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       chips.setColorAt(i, tint.setScalar(1.06 + 2.35 * sin(i * 13.27) ** 2))
     })
     chips.receiveShadow = true
-    scene.add(chips)
-    staticMeshes.push(chips, ridge)
+    roadDetails.push(ridge, chips)
   }
   // Splintered driftwood and shingle accumulate around the impact rims.
   for (const [cx, cz, r] of craters) {
@@ -477,13 +476,14 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
       receiveShadow: true,
     }))
   }
-  const [rocks, buildings] = await Promise.all([scans,country])
+  const [rocks, hinterland] = await Promise.all([scans,country])
+  hinterland.add(...roadDetails)
+  const buildings = hinterland.children.filter((o): o is T.Mesh => o instanceof T.Mesh)
   const cull = coastVisibility([...strips, sea.mesh], [...rocks, ...buildings, ...staticMeshes], sun)
   ctx.beforeRender(() => {
     sea.setDistance(-camera.position.z)
     cull(camera)
   })
-  const hinterland = scene.getObjectByName('Inland')
   fallen(scene, ground, ranger)
   const animateEffects = await effects(scene, ground, wreck.scene, camera, armor.scene)
   const fabric = surface(wall, 0x747158),
@@ -537,7 +537,8 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     vp = new T.Matrix4(),
     bound = new T.Sphere(new T.Vector3(), 1.45)
   const enemyFabric = new Map<T.Material, T.MeshStandardMaterial>()
-  const shades = new T.InstancedMesh(disc, shadowMat, troopCount * 3)
+  const shades = new T.InstancedMesh(disc, shadowMat.clone(), troopCount * 3)
+  shades.material.opacity = 0.66
   shades.frustumCulled = false
   shades.count = 0
   scene.add(shades)
@@ -702,8 +703,8 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
     itinerary: typeof route,
     impact: (x: number, z: number) => void,
   ) => {
-    // The bluff occludes all inland hedgerows at beach level.
-    if (hinterland) hinterland.visible = camera.position.z < -60 || camera.position.y > 7
+    // The bluff occludes villages and their gravel roads at beach level.
+    hinterland.visible = camera.position.z < -60 || camera.position.y > 7
     const frame = Math.floor(t * 30 + 1e-6)
     if (frame !== shadowFrame) {
       // Snap in light space so moving across the beach never slides the shadow texels.
@@ -800,7 +801,7 @@ export async function coast(ctx: Pick<ICtx, 'scene' | 'camera' | 'interpolate' |
           const size = 1 - foot.y / 0.16
           if (size <= 0) continue
           const fx = x + foot.x, fz = p + foot.z
-          contact(fx, ground(fx, fz) + 0.012, fz, size * 0.17, size * 0.24)
+          contact(fx, ground(fx, fz) + 0.012, fz, size * 0.21, size * 0.29)
         }
       }
     }

@@ -1258,5 +1258,5 @@ export async function inland(
   }
   dressVillage(group, ground, props.scene, boards, masonry)
   await ferns
-  return group.children.filter((o): o is T.Mesh => o instanceof T.Mesh)
+  return group
 }
