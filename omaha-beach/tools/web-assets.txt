@@ -77,12 +77,11 @@ vfx/flame02.webp
 village/families.jpg
 village/gravel_road.jpg
 village/gravel_road_nor_gl.jpg
+village/houses.glb
 village/ledger.jpg
 village/plaster_stone_wall_02.jpg
 village/plaster_stone_wall_02_nor_gl.jpg
 village/plastered_wall_03.jpg
-village/roof_slates_03.jpg
-village/roof_slates_03_nor_gl.jpg
 village/wood_planks_grey.jpg
 village/wood_planks_grey_nor_gl.jpg
 wild_rooibos_bush.glb

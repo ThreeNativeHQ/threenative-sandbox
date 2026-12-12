@@ -22,3 +22,20 @@
 - Universal Animation Library_Standard_.zip: Quaternius Universal Animation Library 1 by quaternius (cc0, https://quaternius.itch.io/universal-animation-library)
 - Universal Animation Library 2_Standard_.zip: Quaternius Universal Animation Library 2 by quaternius (cc0, https://quaternius.itch.io/universal-animation-library-2)
 [MG42](https://sketchfab.com/3d-models/mg42-325abbe1c6614dd58480db5557c4c7a2) by [AlbertoGalindo3D](https://sketchfab.com/AlbertoGalindo3D) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Blender adaptation adds separate cosmetic belt and support meshes. The preview uses studio lighting.
+
+## Village kit
+
+The Blender village and its game exports incorporate these [Poly Haven](https://polyhaven.com/) textures and furnishings via ThreeNative Assets (CC0).
+
+- [Rock 08](https://polyhaven.com/a/rock_08), [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02), [Rough Plasterbrick 05](https://polyhaven.com/a/rough_plasterbrick_05), [Rough Wood](https://polyhaven.com/a/rough_wood), [Church Bricks 03](https://polyhaven.com/a/church_bricks_03), [Rough Block Wall](https://polyhaven.com/a/rough_block_wall) by Rob Tuytel.
+- [Old Stone Wall](https://polyhaven.com/a/old_stone_wall), [Old Stone Wall 02](https://polyhaven.com/a/old_stone_wall_02) by Charlotte Baglioni.
+- [Damaged Plaster](https://polyhaven.com/a/damaged_plaster) by Amal Kumar.
+- [Green Chair 01](https://polyhaven.com/a/GreenChair_01), [Painted Wooden Cabinet](https://polyhaven.com/a/painted_wooden_cabinet), [Gothic Bed 01](https://polyhaven.com/a/GothicBed_01), [Painted Wooden Nightstand](https://polyhaven.com/a/painted_wooden_nightstand), [Painted Wooden Cabinet 02](https://polyhaven.com/a/painted_wooden_cabinet_02) by Kirill Sannikov.
+- [Painted Wooden Chair 01](https://polyhaven.com/a/painted_wooden_chair_01), [Jug 01](https://polyhaven.com/a/jug_01) by Kuutti Siitonen.
+- [Wooden Table 02](https://polyhaven.com/a/wooden_table_02) by Serhii Khromov.
+- [Lantern 01](https://polyhaven.com/a/Lantern_01) by Rajil Jose Macatangay.
+- [Tea Set 01](https://polyhaven.com/a/tea_set_01) by James Ray Cock, Rico Cilliers, Jurita Burger.
+- [Brass Pot 01](https://polyhaven.com/a/brass_pot_01) by Rico Cilliers.
+- [Wooden Bookshelf Worn](https://polyhaven.com/a/wooden_bookshelf_worn) by Ulan Cabanilla.
+- [Mantel Clock 01](https://polyhaven.com/a/mantel_clock_01) by Yann Kervran, Rico Cilliers.
+- [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01) by James Ray Cock.

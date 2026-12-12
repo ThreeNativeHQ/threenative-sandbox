@@ -278,11 +278,3 @@ export function isRoad(x, z, margin = 0) {
   }
   return false
 }
-
-// Distance down the front slope from the ridge to the first surviving slate.
-export function missingSlate(x, offset, span) {
-  const radius = Math.abs(offset + 1.6)
-  if (radius >= 1.94) return 0
-  const ragged = 0.44 * Math.sin(offset * 43 + x) + 0.23 * Math.cos(offset * 17 - x)
-  return Math.max(0, Math.min(span - 0.3, span * 0.84 - radius ** 2 * 0.74 + ragged))
-}
