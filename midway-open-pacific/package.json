@@ -19,7 +19,7 @@
     "verify": "pnpm typecheck && node tools/cook-rear-station.mjs --check && pnpm verify:audio && pnpm verify:hud"
   },
   "dependencies": {
-    "@threenative/core": "0.3.40",
+    "@threenative/core": "file:vendor/threenative-core-0.3.41-chromestart-c0fae3db68ee.tgz",
     "@threenative/physics": "0.3.40",
     "@threenative/ui": "0.3.40",
     "react": "19.2.0",
@@ -31,7 +31,7 @@
     "@gltf-transform/cli": "4.4.2",
     "@tailwindcss/vite": "4.3.3",
     "@threenative/assets": "0.3.42",
-    "@threenative/playtest": "0.3.40",
+    "@threenative/playtest": "file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz",
     "@threenative/runtime-native": "0.3.41",
     "@types/react": "19.2.0",
     "@types/react-dom": "19.2.0",
