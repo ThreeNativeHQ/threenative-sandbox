@@ -24,6 +24,7 @@ const built = await build({
     resolveDir: root,
   },
   bundle: true,
+  define: { "import.meta.env.VITE_MIDWAY_FPS": JSON.stringify("0") },
   format: "esm",
   platform: "node",
   target: "node20",
@@ -419,7 +420,7 @@ const sceneStaged = [];
 const sceneBridge = createUiBridge((patch) => sceneStaged.push(JSON.parse(JSON.stringify(patch))));
 setShell(sceneBridge.shell);
 // A scene reaching its terminal tick, with only the collaborators `update` touches.
-const terminal = Object.create(Midway.prototype);
+const terminal = new Midway();
 terminal.battle = {
   status: "debrief",
   player: { mode: "service", gunner: false },
