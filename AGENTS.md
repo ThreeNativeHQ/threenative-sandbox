@@ -58,10 +58,6 @@ ignores `screenshots/*` too — captures are local debugging evidence, not the d
 only tracked file there is the `screenshots/.gitkeep` marker. Only your own game folder goes in
 the commit: a sibling folder with uncommitted work belongs to another lane.
 
-## Asset Library first
-
-Before adding any asset to a game, register it in that game’s Asset Library and verify that it appears and previews correctly through the DEV pill. Only then reference it in gameplay, scenery, or a shipping build. This applies to imported, generated, and reused assets, including every individual module in a kit.
-
 ## Working here
 
 Every command runs inside a game folder — there is no root build.
