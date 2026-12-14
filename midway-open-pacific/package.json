@@ -15,8 +15,9 @@
     "test": "node tools/cook-rear-station.mjs && vite build && threenative-playtest --scenario \"playtests/*.playtest.json\" --browser-recipe webgpu --headed --server-command \"pnpm dev --host 127.0.0.1 --port $PORT --strictPort\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify:audio": "node scripts/check-audio.mjs",
+    "verify:dev-pill": "node scripts/check-dev-pill.mjs",
     "verify:hud": "node scripts/check-hud-transport.mjs",
-    "verify": "pnpm typecheck && node tools/cook-rear-station.mjs --check && pnpm verify:audio && pnpm verify:hud"
+    "verify": "pnpm typecheck && node tools/cook-rear-station.mjs --check && pnpm verify:audio && pnpm verify:dev-pill && pnpm verify:hud"
   },
   "dependencies": {
     "@threenative/core": "file:vendor/threenative-core-0.3.41-safari-f483b7b656e2.tgz",
