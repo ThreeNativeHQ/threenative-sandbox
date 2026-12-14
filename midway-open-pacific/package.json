@@ -19,7 +19,7 @@
     "verify": "pnpm typecheck && node tools/cook-rear-station.mjs --check && pnpm verify:audio && pnpm verify:hud"
   },
   "dependencies": {
-    "@threenative/core": "file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz",
+    "@threenative/core": "file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz",
     "@threenative/physics": "0.3.40",
     "@threenative/ui": "0.3.40",
     "react": "19.2.0",

@@ -20,14 +20,14 @@ importers:
   .:
     dependencies:
       '@threenative/core':
-        specifier: file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz
-        version: file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
+        specifier: file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz
+        version: file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
       '@threenative/physics':
         specifier: 0.3.40
-        version: 0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
+        version: 0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       '@threenative/ui':
         specifier: 0.3.40
-        version: 0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+        version: 0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
       react:
         specifier: 19.2.0
         version: 19.2.0
@@ -49,13 +49,13 @@ importers:
         version: 4.3.3(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
       '@threenative/assets':
         specifier: 0.3.42
-        version: 0.3.42(ac3f2f8662dccb7f3b1087724b3b282a)
+        version: 0.3.42(0d29d82010ee383649d4d8f7b859793a)
       '@threenative/playtest':
         specifier: file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz
         version: file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       '@threenative/runtime-native':
         specifier: file:vendor/threenative-runtime-native-0.3.41-safari-2a01057746f8.tgz
-        version: file:vendor/threenative-runtime-native-0.3.41-safari-2a01057746f8.tgz(7c4aa85837ea516f4c3f1fff289d88df)
+        version: file:vendor/threenative-runtime-native-0.3.41-safari-2a01057746f8.tgz(fd7841fecf94ce82cbb7a485b564c23a)
       '@types/react':
         specifier: 19.2.0
         version: 19.2.0
@@ -70,7 +70,7 @@ importers:
         version: 6.0.5(vite@8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1))
       create-threenative:
         specifier: file:vendor/create-threenative-0.2.45-safari-aba137db6483.tgz
-        version: file:vendor/create-threenative-0.2.45-safari-aba137db6483.tgz(@threenative/assets@0.3.42(ac3f2f8662dccb7f3b1087724b3b282a))(@types/node@26.5.1)(eslint@10.14.0(jiti@2.7.0))
+        version: file:vendor/create-threenative-0.2.45-safari-aba137db6483.tgz(@threenative/assets@0.3.42(0d29d82010ee383649d4d8f7b859793a))(@types/node@26.5.1)(eslint@10.14.0(jiti@2.7.0))
       esbuild:
         specifier: 0.27.0
         version: 0.27.0
@@ -1121,8 +1121,8 @@ packages:
       react-reconciler:
         optional: true
 
-  '@threenative/core@file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz':
-    resolution: {integrity: sha512-vqZjo8PdD/wjm+tGj84xaDbQ7eYxalcqR1BhAvVZk8SPwQMcFTq1z6EP00UnhKBqm8o5RMutHG3xzxwolS5qfw==, tarball: file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz}
+  '@threenative/core@file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz':
+    resolution: {integrity: sha512-AElzie9L3kATra/vXQCWxLeRyIn+W0LUUyDWriAa6GhXlnZLhbZlgXwqnLseqA0LW0RHXRXIsUoccK1jTBwUbA==, tarball: file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz}
     version: 0.3.41
     peerDependencies:
       '@threenative/playtest': '>=0.3.41 <0.4.0'
@@ -3695,12 +3695,12 @@ snapshots:
       tailwindcss: 4.3.3
       vite: 8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1)
 
-  '@threenative/assets@0.3.42(abe630cc98bfb33bc7a322e11671dd6b)':
+  '@threenative/assets@0.3.42(0d29d82010ee383649d4d8f7b859793a)':
     dependencies:
       '@gltf-transform/core': 4.4.2
       '@gltf-transform/extensions': 4.4.2
       '@gltf-transform/functions': 4.4.2(@types/node@26.5.1)
-      '@threenative/terrain': 0.1.36(c35706c5c4836ec8955333a508b85732)
+      '@threenative/terrain': 0.1.36(2f7b28cf0c76d42c8e5b34d724d3cd57)
       '@wasm-audio-decoders/ogg-vorbis': 0.1.20
       draco3dgltf: 1.5.7
       jpeg-js: 0.4.4
@@ -3720,12 +3720,12 @@ snapshots:
       - '@types/node'
       - vite
 
-  '@threenative/assets@0.3.42(ac3f2f8662dccb7f3b1087724b3b282a)':
+  '@threenative/assets@0.3.42(975a01be83a25bf13d44b04ee27f786a)':
     dependencies:
       '@gltf-transform/core': 4.4.2
       '@gltf-transform/extensions': 4.4.2
       '@gltf-transform/functions': 4.4.2(@types/node@26.5.1)
-      '@threenative/terrain': 0.1.36(42bbd8c4d0f11f3683b63bd57182327f)
+      '@threenative/terrain': 0.1.36(ed0b844a67a5aba4308611a1a23e6c56)
       '@wasm-audio-decoders/ogg-vorbis': 0.1.20
       draco3dgltf: 1.5.7
       jpeg-js: 0.4.4
@@ -3768,7 +3768,7 @@ snapshots:
       - supports-color
       - use-sync-external-store
 
-  '@threenative/core@file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)':
+  '@threenative/core@file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)':
     dependencies:
       chrome-devtools-mcp: 1.11.0
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
@@ -3793,10 +3793,10 @@ snapshots:
 
   '@threenative/jspeg@0.1.0': {}
 
-  '@threenative/physics@0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))':
+  '@threenative/physics@0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))':
     dependencies:
       '@dimforge/rapier3d-compat': 0.19.3
-      '@threenative/core': file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
+      '@threenative/core': file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
       recast-navigation: 0.43.1
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
 
@@ -3807,9 +3807,9 @@ snapshots:
       playwright: 1.62.1
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
 
-  '@threenative/runtime-native@file:vendor/threenative-runtime-native-0.3.41-safari-2a01057746f8.tgz(7c4aa85837ea516f4c3f1fff289d88df)':
+  '@threenative/runtime-native@file:vendor/threenative-runtime-native-0.3.41-safari-2a01057746f8.tgz(fd7841fecf94ce82cbb7a485b564c23a)':
     dependencies:
-      '@threenative/assets': 0.3.42(abe630cc98bfb33bc7a322e11671dd6b)
+      '@threenative/assets': 0.3.42(975a01be83a25bf13d44b04ee27f786a)
       '@threenative/core': 0.3.40(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
       '@threenative/three-native': 0.3.40(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       esbuild: 0.27.0
@@ -3833,24 +3833,24 @@ snapshots:
       - use-sync-external-store
       - vite
 
-  '@threenative/terrain@0.1.36(42bbd8c4d0f11f3683b63bd57182327f)':
+  '@threenative/terrain@0.1.36(2f7b28cf0c76d42c8e5b34d724d3cd57)':
     dependencies:
       sharp: 0.35.4(@types/node@26.5.1)
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
     optionalDependencies:
-      '@threenative/core': file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
-      '@threenative/physics': 0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
+      '@threenative/core': file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
+      '@threenative/physics': 0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       vite: 8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@types/node'
 
-  '@threenative/terrain@0.1.36(c35706c5c4836ec8955333a508b85732)':
+  '@threenative/terrain@0.1.36(ed0b844a67a5aba4308611a1a23e6c56)':
     dependencies:
       sharp: 0.35.4(@types/node@26.5.1)
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
     optionalDependencies:
       '@threenative/core': 0.3.40(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
-      '@threenative/physics': 0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
+      '@threenative/physics': 0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2))
       vite: 8.2.0(patch_hash=c99095f3002ba7f0997f348d6c1bcf5952587ed5dee18c058269c0d634d146c1)(@types/node@26.5.1)(esbuild@0.27.0)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@types/node'
@@ -3859,9 +3859,9 @@ snapshots:
     dependencies:
       three: 0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)
 
-  '@threenative/ui@0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
+  '@threenative/ui@0.3.40(@threenative/core@file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)':
     dependencies:
-      '@threenative/core': file:vendor/threenative-core-0.3.41-safari-3be6f7d69af1.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
+      '@threenative/core': file:vendor/threenative-core-0.3.41-safari-c51295c3da94.tgz(@threenative/playtest@file:vendor/threenative-playtest-0.3.41-chromestart-d72e154c30c0.tgz(playwright@1.62.1)(three@0.187.0(patch_hash=710526ebf1f037057079e79b7a3e956df66eedabb630e2439b78747f4d5873f2)))(@types/node@26.5.1)(@types/react@19.2.0)(playwright@1.62.1)(react-reconciler@0.33.0(react@19.2.0))(react@19.2.0)
       react: 19.2.0
       react-dom: 19.2.0(react@19.2.0)
 
@@ -4154,14 +4154,14 @@ snapshots:
       object-assign: 4.1.1
       vary: 1.1.2
 
-  create-threenative@file:vendor/create-threenative-0.2.45-safari-aba137db6483.tgz(@threenative/assets@0.3.42(ac3f2f8662dccb7f3b1087724b3b282a))(@types/node@26.5.1)(eslint@10.14.0(jiti@2.7.0)):
+  create-threenative@file:vendor/create-threenative-0.2.45-safari-aba137db6483.tgz(@threenative/assets@0.3.42(0d29d82010ee383649d4d8f7b859793a))(@types/node@26.5.1)(eslint@10.14.0(jiti@2.7.0)):
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.14.0(jiti@2.7.0))
       '@gltf-transform/core': 4.4.2
       '@gltf-transform/extensions': 4.4.2
       '@gltf-transform/functions': 4.4.2(@types/node@26.5.1)
       '@jridgewell/trace-mapping': 0.3.31
-      '@threenative/assets': 0.3.42(ac3f2f8662dccb7f3b1087724b3b282a)
+      '@threenative/assets': 0.3.42(0d29d82010ee383649d4d8f7b859793a)
       draco3dgltf: 1.5.7
       eslint-plugin-react-hooks: 7.1.1(eslint@10.14.0(jiti@2.7.0))
       ktx-parse: 1.1.0
